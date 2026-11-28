@@ -763,6 +763,23 @@
   var TAXI_DATA = "18IAvYJbZ2D8TKcmIEhLbtjOZNsVbPLbhn9cWCnU7Osg";
   var TAXI_CACHE = {rows: null, header: null, err: null, loading: false};
   var T1_GID = "186456877", T1_CACHE = {rows: null, header: null, err: null, loading: false};
+  /* Uber lane (Nov 28): "Uber Driver Data" sheet, built from JD's Uber data export. Trips = one row per
+     trip with net pay; Monthly = formulas over Trips plus online hours. */
+  var UBER_DATA = "1fJISZSql81aR3jJkKO5KDktWjKdC0nA7gGrcJWlm7Gc", UB_TRIPS_GID = "2036276489", UB_MON_GID = "1861697620";
+  var UB_T = {rows: null, header: null, err: null, loading: false}, UB_M = {rows: null, header: null, err: null, loading: false};
+  function ubAmt(v) {
+    if (v == null || v === "") return 0;
+    if (typeof v === "number") return v;
+    var s = String(v).trim(), neg = /^\(.*\)$/.test(s) || /^-\s*\$?\d/.test(s);
+    var n = Number(s.replace(/[$,()\s-]/g, ""));
+    return isNaN(n) ? 0 : (neg ? -n : n);
+  }
+  function ubTime(v) {
+    if (v == null || v === "") return null;
+    var t = ms(v);
+    if (t == null && typeof v === "string") t = ms(v.replace(" ", "T"));
+    return t;
+  }
 
   CC.views.UberTaxi = function (api) {
     /* 2026-11-28, JD: Taxi One (his own Square account) always runs under Taxi Zero (his dad's
@@ -825,16 +842,68 @@
         last: taxi[taxi.length - 1] || null};
     }
 
+    function uberModel() {
+      if (!UB_T.rows) return null;
+      var hd = UB_T.header || [], iT = col(hd, "Request time"), iC = col(hd, "Completed"), iN = col(hd, "Net earnings"),
+        iP = col(hd, "Product"), iTip = col(hd, "Tips");
+      var yr = new Date().getFullYear(), years = {}, months = MON.map(function () { return {n: 0, amt: 0}; }), done = [];
+      UB_T.rows.forEach(function (r) {
+        var t = iT != null ? ubTime(r[iT]) : null; if (!t) return;
+        var d = new Date(t), y = String(d.getFullYear()), net = iN != null ? ubAmt(r[iN]) : 0;
+        var c = iC != null && (r[iC] === true || String(r[iC]) === "1");
+        var o = years[y] || (years[y] = {y: y, n: 0, net: 0, tips: 0});
+        o.net += net; o.tips += iTip != null ? ubAmt(r[iTip]) : 0;
+        if (c) { o.n++; done.push({t: t, net: net, prod: iP != null ? String(r[iP] || "") : ""}); }
+        if (d.getFullYear() === yr) { months[d.getMonth()].amt += net; if (c) months[d.getMonth()].n++; }
+      });
+      done.sort(function (a, b) { return a.t - b.t; });
+      var hrs = {yr: 0, yrTrip: 0, all: 0, allTrip: 0, netAll: 0};
+      if (UB_M.rows) {
+        var mh = UB_M.header || [], iM = col(mh, "Month"), iH = col(mh, "Online hours"), iTH = col(mh, "On-trip hours"), iMN = col(mh, "Net earnings");
+        UB_M.rows.forEach(function (r) {
+          var mo = iM != null ? String(r[iM] || "") : "", h1 = iH != null ? ubAmt(r[iH]) : 0, h2 = iTH != null ? ubAmt(r[iTH]) : 0;
+          hrs.all += h1; hrs.allTrip += h2; hrs.netAll += iMN != null ? ubAmt(r[iMN]) : 0;
+          if (mo.indexOf(String(yr)) === 0) { hrs.yr += h1; hrs.yrTrip += h2; }
+        });
+      }
+      var list = Object.keys(years).sort().map(function (k) { return years[k]; });
+      return {yr: yr, years: list, months: months, recent: done.slice(-6).reverse(), last: done[done.length - 1] || null,
+        cur: years[String(yr)] || {y: String(yr), n: 0, net: 0, tips: 0}, hrs: hrs,
+        allN: done.length, allNet: list.reduce(function (a, y) { return a + y.net; }, 0)};
+    }
+
+    function monthStrip(months, yr, fmtSub) {
+      var curM = new Date().getMonth(), mxN = Math.max.apply(null, months.map(function (x) { return x.n; }).concat([1]));
+      return h("div", {class: "tx-months"}, months.map(function (x, i) {
+        var fut = i > curM;
+        return h("div", {class: "tx-m" + (fut ? " fut" : "") + (x.n ? "" : " zero"), title: MON[i] + " " + yr + ": " + (fut ? "ahead" : x.n + " trip" + (x.n === 1 ? "" : "s") + (x.n ? ", " + fmtMoney(x.amt) : ""))},
+          h("i", {style: x.n ? "background:color-mix(in srgb,var(--accent) " + Math.round(30 + 70 * x.n / mxN) + "%,transparent)" : ""}, x.n ? String(x.n) : ""),
+          h("span", null, MON[i]), h("small", null, x.n ? money0(x.amt) : ""));
+      }));
+    }
+    function yearBars(list, valOf, subOf, titleOf) {
+      var mx = Math.max.apply(null, list.map(valOf).concat([1]));
+      return h("div", {class: "tx-ybars"}, list.map(function (y) {
+        var v = valOf(y);
+        return h("div", {class: "tx-ycol", title: titleOf(y)},
+          h("b", null, money0(v)),
+          h("i", {style: "height:" + Math.max(3, Math.max(0, v) / mx * 100).toFixed(1) + "%"}),
+          h("span", null, y.y), h("small", null, subOf(y)));
+      }));
+    }
+    function sinceTile(label, last, warnDays) {
+      var days = last ? Math.floor((Date.now() - last.t) / 86400000) : null;
+      return tile(label, days == null ? "—" : days + "d", last ? new Date(last.t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "no trips", days != null && days > warnDays ? "watch" : null);
+    }
+
     function paint() {
-      var m = model(), tiles = [];
+      var m = model(), u = uberModel(), tiles = [];
       if (m) {
         var ytd = m.years.filter(function (y) { return y.y === String(m.yr); })[0];
-        var allOrders = m.years.reduce(function (a, y) { return a + y.orders; }, 0);
-        var lastDays = m.last ? Math.floor((Date.now() - m.last.t) / 86400000) : null;
         tiles.push(tile("Taxi trips " + m.yr, ytd ? ytd.orders : 0, ytd ? money0(ytd.sales) + " collected" : "none yet"));
-        tiles.push(tile("Since last trip", lastDays == null ? "—" : lastDays + "d", m.last ? new Date(m.last.t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "no trips", lastDays != null && lastDays > 45 ? "watch" : null));
-        tiles.push(tile("All-time taxi trips", allOrders, m.years.length ? "since " + m.years[0].y : ""));
-        tiles.push(tile("Uber trips", m.uber.length || "—", m.uber.length ? "logged" : "no trip feed yet"));
+        tiles.push(sinceTile("Since last taxi trip", m.last, 45));
+        tiles.push(tile("Uber trips " + m.yr, u ? u.cur.n : (UB_T.err ? "!" : "…"), u ? money0(u.cur.net) + " net" : (UB_T.err ? "couldn't load" : "loading")));
+        tiles.push(u ? sinceTile("Since last Uber trip", u.last, 30) : tile("Since last Uber trip", "…", "loading"));
       } else if (TAXI_CACHE.err) tiles.push(tile("Uber / Taxi", "!", TAXI_CACHE.err, "watch"));
       else tiles.push(tile("Uber / Taxi", "…", "loading"));
       tilesWrap.innerHTML = ""; tilesWrap.appendChild(tileGrid(tiles));
@@ -844,22 +913,17 @@
         body.appendChild(mod("Taxi", null, null, TAXI_CACHE.err ? modPlaceholder("Couldn't load trips", TAXI_CACHE.err) : modPlaceholder(readingText("trips", TAXI_CACHE))));
         return;
       }
-      /* 1. Taxi by year */
-      var yBody;
-      if (m.years.length) {
-        var mxS = Math.max.apply(null, m.years.map(function (y) { return y.sales; }).concat([1]));
-        yBody = h("div", {class: "tx-years"},
-          h("div", {class: "tx-ybars"}, m.years.map(function (y) {
-            return h("div", {class: "tx-ycol", title: y.y + ": " + y.orders + " trips, " + fmtMoney(y.sales) + " collected" + (y.net != null ? ", " + fmtMoney(y.net) + " after Square fees" : "") + (y.note ? " (" + y.note + ")" : "")},
-              h("b", null, money0(y.sales)),
-              h("i", {style: "height:" + Math.max(3, y.sales / mxS * 100).toFixed(1) + "%"}),
-              h("span", null, y.y), h("small", null, y.orders + " trips"));
-          })),
-          h("div", {class: "hc-foot"}, "Taxi One Square totals per year (" + (m.years[0].note || "first year partial") + " for " + m.years[0].y + ") · runs under Taxi Zero · hover a year for net after fees"));
-      } else yBody = modPlaceholder("No yearly totals yet");
+      /* Row 1, Taxi lane: by-year bars with this year's month strip under them, recent trips beside */
+      var curM = new Date().getMonth();
+      var active = m.months.filter(function (x, i) { return i <= curM && x.n; }).length;
+      var yBody = h("div", {class: "tx-years"},
+        m.years.length ? yearBars(m.years, function (y) { return y.sales; }, function (y) { return y.orders + " trips"; },
+          function (y) { return y.y + ": " + y.orders + " trips, " + fmtMoney(y.sales) + " collected" + (y.net != null ? ", " + fmtMoney(y.net) + " after Square fees" : "") + (y.note ? " (" + y.note + ")" : ""); }) : modPlaceholder("No yearly totals yet"),
+        h("div", {class: "tx-sub"}, h("span", null, m.yr + " by month"), h("span", null, active + " of " + (curM + 1) + " months with a trip")),
+        monthStrip(m.months, m.yr),
+        h("div", {class: "hc-foot"}, "Taxi One Square totals per year" + (m.years.length ? " (" + (m.years[0].note || "first year partial") + " for " + m.years[0].y + ")" : "") + " · runs under Taxi Zero · Facebook group sweep: " + m.hits4 + " taxi mention" + (m.hits4 === 1 ? "" : "s") + " in 4 weeks"));
       body.appendChild(mod("Taxi by year", null, h("span", {class: "hc-r"}, "Taxi One + Zero"), yBody, false));
 
-      /* 2. Last trips */
       var recent = m.taxi.slice(-6).reverse();
       body.appendChild(mod("Recent taxi trips", null, null, recent.length ? h("div", {class: "cat-feed"}, recent.map(function (x) {
         var pay = /Credit|Debit|Cash/.exec(x.det);
@@ -869,23 +933,42 @@
           h("span", {class: "cat-feed-time"}, ago(x.t)));
       })) : modPlaceholder("No trips logged")));
 
-      /* 3. This year by month */
-      var curM = new Date().getMonth(), mxN = Math.max.apply(null, m.months.map(function (x) { return x.n; }).concat([1]));
-      var strip = h("div", {class: "tx-months"}, m.months.map(function (x, i) {
-        var fut = i > curM;
-        return h("div", {class: "tx-m" + (fut ? " fut" : "") + (x.n ? "" : " zero"), title: MON[i] + " " + m.yr + ": " + (fut ? "ahead" : x.n + " trip" + (x.n === 1 ? "" : "s") + (x.n ? ", " + fmtMoney(x.amt) : ""))},
-          h("i", {style: x.n ? "background:color-mix(in srgb,var(--accent) " + Math.round(30 + 70 * x.n / mxN) + "%,transparent)" : ""}, x.n ? String(x.n) : ""),
-          h("span", null, MON[i]), h("small", null, x.n ? money0(x.amt) : ""));
-      }));
-      var active = m.months.filter(function (x, i) { return i <= curM && x.n; }).length;
-      body.appendChild(mod(m.yr + " by month", null, h("span", {class: "hc-r"}, active + " of " + (curM + 1) + " months with a trip"), h("div", null, strip,
-        h("div", {class: "hc-foot"}, "number = trips · shade = busier month · Facebook group sweep: " + m.hits4 + " taxi mention" + (m.hits4 === 1 ? "" : "s") + " in the last 4 weeks")), false));
+      /* Row 2, Uber lane: net by year with the month strip, then pace and recent trips */
+      if (!u) {
+        var ph = UB_T.err ? modPlaceholder("Couldn't load Uber trips", UB_T.err) : modPlaceholder(readingText("Uber trips", UB_T));
+        body.appendChild(mod("Uber by year", null, null, ph, false));
+        body.appendChild(mod("Uber pace", null, null, h("div")));
+      } else {
+        var uAct = u.months.filter(function (x, i) { return i <= curM && x.n; }).length;
+        body.appendChild(mod("Uber by year", null, h("span", {class: "hc-r"}, "net after Uber's fee"), h("div", {class: "tx-years"},
+          yearBars(u.years, function (y) { return y.net; }, function (y) { return y.n + " trips"; },
+            function (y) { return y.y + ": " + y.n + " trips, " + fmtMoney(y.net) + " net, " + fmtMoney(y.tips) + " in tips"; }),
+          h("div", {class: "tx-sub"}, h("span", null, u.yr + " by month"), h("span", null, uAct + " of " + (curM + 1) + " months with a trip")),
+          monthStrip(u.months, u.yr),
+          h("div", {class: "hc-foot"}, "From the Uber data export · net = fares + tips + incentives, minus Uber's fee · hover a year for tips")), false));
 
-      /* 4. Uber */
-      var lastMark = m.uberMarks.map(function (x) { return x.t; }).filter(Boolean).sort(function (a, b) { return b - a; })[0];
-      body.appendChild(mod("Uber", null, null, m.uber.length
-        ? h("div", {class: "cat-feed"}, m.uber.slice(-6).reverse().map(function (x) { return h("div", {class: "cat-feed-item"}, h("span", {class: "cat-feed-user"}, new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric"})), h("span", {class: "cat-feed-name"}, fmtMoney(x.amt)), h("span", {class: "cat-feed-time"}, ago(x.t))); }))
-        : modPlaceholder("No Uber trip data yet", m.uberMarks.length + " weekly statement emails seen" + (lastMark ? ", latest " + new Date(lastMark).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "") + ". The amounts live in the Uber driver app, so trips show here once a statement export is captured.")));
+        var hr = u.hrs, perHr = hr.yr ? u.cur.net / hr.yr : 0, perHrAll = hr.all ? hr.netAll / hr.all : 0;
+        var perTrip = u.cur.n ? u.cur.net / u.cur.n : 0, perTripAll = u.allN ? u.allNet / u.allN : 0;
+        var onTrip = hr.yr ? hr.yrTrip / hr.yr : 0, onTripAll = hr.all ? hr.allTrip / hr.all : 0;
+        function meterStat(label, val, ref, txt, refTxt) {
+          var mx = Math.max(val, ref, 0.0001);
+          return h("div", {class: "ub-st"},
+            h("span", {class: "ub-l"}, label), h("b", null, txt),
+            h("div", {class: "ub-bar"}, h("i", {style: "width:" + (val / mx * 100).toFixed(1) + "%"}), h("em", {style: "left:" + (ref / mx * 100).toFixed(1) + "%"})),
+            h("small", null, "line = lifetime " + refTxt));
+        }
+        body.appendChild(mod("Uber pace " + u.yr, null, null, h("div", {class: "ub-pace"},
+          h("div", {class: "ub-stats"},
+            meterStat("Per online hour", perHr, perHrAll, fmtMoney(perHr), fmtMoney(perHrAll)),
+            meterStat("Per trip", perTrip, perTripAll, fmtMoney(perTrip), fmtMoney(perTripAll)),
+            meterStat("Time on a trip", onTrip, onTripAll, Math.round(onTrip * 100) + "%", Math.round(onTripAll * 100) + "%")),
+          h("div", {class: "cat-feed"}, u.recent.map(function (x) {
+            return h("div", {class: "cat-feed-item"},
+              h("span", {class: "cat-feed-user"}, new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric"})),
+              h("span", {class: "cat-feed-name"}, fmtMoney(x.net) + (x.prod ? " · " + x.prod : "")),
+              h("span", {class: "cat-feed-time"}, ago(x.t)));
+          })))));
+      }
 
       var yNow = m.years.filter(function (y) { return y.y === String(m.yr); })[0] || {orders: 0, sales: 0};
       var lastPay = m.last && m.last.det ? (/Credit|Debit|Cash/.exec(m.last.det) || [""])[0].toLowerCase() : "";
@@ -894,14 +977,14 @@
         {w: "stat", span: 1, icon: "car", q: "Rides " + m.yr, a: String(yNow.orders), sub: "Taxi One + Zero"},
         {w: "stat", span: 1, icon: "cash", q: "Collected " + m.yr, a: yNow.sales ? money0(yNow.sales) : "—", sub: "taxi fares"},
         {w: "bars", q: m.yr + " rides by month", values: m.months.map(function (x) { return x.n; }), labels: MON.map(function (x) { return x.charAt(0); }), a: (m.months.filter(function (x) { return x.n; }).length) + " active months"},
-        {w: "stat", icon: "car", q: "Uber", a: m.uber.length ? m.uber.length + " rides" : "No trip feed yet", sub: m.uber.length ? "" : m.uberMarks.length + " weekly statements seen, amounts not captured", k: m.uber.length ? null : "off"}
+        {w: "stat", icon: "car", q: "Uber " + m.yr, a: u ? u.cur.n + " rides" : "Loading", sub: u ? money0(u.cur.net) + " net" + (u.last ? " · last " + ago(u.last.t) : "") : "", k: u ? null : "off"}
       ]);
       if (CC.setCatSummary) {
         var y0 = m.years.filter(function (y) { return y.y === String(m.yr); })[0];
         CC.setCatSummary("Uber / Taxi", (y0 ? y0.orders : 0) + " taxi trips in " + m.yr + (m.last ? " · last " + ago(m.last.t) : ""), false, [
           {value: y0 ? String(y0.orders) : "0", label: "Taxi trips " + m.yr},
           {value: y0 ? money0(y0.sales) : "—", label: "Collected " + m.yr},
-          {value: String(m.years.reduce(function (a, y) { return a + y.orders; }, 0)), label: "All-time trips"}
+          {value: u ? String(u.cur.n) : "—", label: "Uber trips " + m.yr}
         ]);
       }
     }
@@ -911,6 +994,10 @@
       loadSheet(TAXI_DATA, "0", api, TAXI_CACHE, paint, 2000, "Taxi Raw");
     if (!T1_CACHE.rows && !T1_CACHE.err)
       loadSheet(TAXI_DATA, T1_GID, api, T1_CACHE, paint, 200, "Taxi One (Square)");
+    if (!UB_T.rows && !UB_T.err)
+      loadSheet(UBER_DATA, UB_TRIPS_GID, api, UB_T, paint, 4000, "Uber Trips");
+    if (!UB_M.rows && !UB_M.err)
+      loadSheet(UBER_DATA, UB_MON_GID, api, UB_M, paint, 400, "Uber Monthly");
 
     return page;
   };

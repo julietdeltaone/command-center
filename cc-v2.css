@@ -692,3 +692,19 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .hh-two>.hh-fill{min-height:0;height:100%}
 .hh-sleep .hh-strips,.hh-act .hh-strips{flex:1 1 auto;justify-content:space-evenly;min-height:0}
 .hh-sleep .hh-cells{height:clamp(22px,4.2vh,40px)}
+/* Uber / Taxi lanes (Nov 28): month strip label inside the by-year cards, Uber pace meters */
+.tx-sub{display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.ub-pace{display:flex;flex-direction:column;gap:10px;height:100%}
+.ub-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ub-st{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.ub-l{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ub-st b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.ub-bar{position:relative;height:6px;border-radius:3px;background:var(--line2,rgba(255,255,255,.07));margin-top:2px}
+.ub-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:color-mix(in srgb,var(--accent) 80%,transparent)}
+.ub-bar em{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text);opacity:.7}
+.ub-st small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ub-pace .cat-feed{flex:1 1 auto;min-height:0;overflow:auto}
+.tx-years .tx-ybars{min-height:70px}
+.tx-years .tx-months{margin:2px 0 4px}
+.tx-years .tx-m i{max-height:clamp(24px,4.4vh,50px);aspect-ratio:auto;height:clamp(24px,4.4vh,50px)}
+.tx-years .hc-foot{flex:0 0 auto}
