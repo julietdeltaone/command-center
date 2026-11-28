@@ -57,8 +57,20 @@
 
   /* ---------- small chart kit ---------- */
   function linFit(pts) { var n = pts.length; if (n < 3) return null; var sx = 0, sy = 0, sxy = 0, sxx = 0; pts.forEach(function (p) { sx += p[0]; sy += p[1]; sxy += p[0] * p[1]; sxx += p[0] * p[0]; }); var b = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1); return {b: b, a: (sy - b * sx) / n}; }
+  /* Charts fill their box: draw at the box's real pixel size (no stretched text), redraw on resize. */
   function lineChart(series, opt) {
-    var W = 600, H = opt.h || 170, P = {l: 34, r: 10, t: 10, b: 20}, all = [];
+    var box = h("div", {class: "hh-fill"}), last = "";
+    function draw() {
+      var w = Math.round(box.clientWidth), hh = Math.round(box.clientHeight);
+      if (w < 40 || hh < 40) return; var key = w + "x" + hh; if (key === last) return; last = key;
+      box.innerHTML = ""; box.appendChild(lineSvg(series, {w: w, h: hh}));
+    }
+    requestAnimationFrame(draw);
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(box);
+    return box;
+  }
+  function lineSvg(series, opt) {
+    var W = opt.w || 600, H = opt.h || 170, P = {l: 34, r: 10, t: 10, b: 20}, all = [];
     series.forEach(function (se) { se.pts.forEach(function (p) { all.push(p); }); (se.proj || []).forEach(function (p) { all.push(p); }); });
     if (!all.length) return h("div", {class: "hh-empty"}, "No data yet");
     var x0 = Math.min.apply(null, all.map(function (p) { return p[0]; })), x1 = Math.max.apply(null, all.map(function (p) { return p[0]; }));
