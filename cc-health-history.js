@@ -175,7 +175,7 @@
     function paint() {
       grid.innerHTML = "";
       [heart(), sleep(paint), strength(paint), activity(), mix()].forEach(function (m) { grid.appendChild(m); });
-      var anySample = Object.keys(TABS).some(function (k) { return C[k].rows && !C[k].rows.length; });
+      var anySample = Object.keys(TABS).some(function (k) { return k !== "workouts" && (C[k].err || (C[k].rows && !C[k].rows.length)); });
       banner.innerHTML = ""; if (anySample) banner.appendChild(h("div", null, h("b", null, "Sample data."), " Your real history appears here as soon as Luna finishes loading the Apple Health export and FitNotes into the Health History sheet."));
     }
     paint();
