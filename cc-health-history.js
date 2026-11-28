@@ -109,7 +109,7 @@
       for (var d = new Date(start); d.getFullYear() === +y; d.setDate(d.getDate() + 1)) {
         var k = dkey(d), o = byYear[y][k];
         if (o) { n++; sum += o.v; }
-        cells.push(h("i", {class: "hh-cell" + (o ? "" : " nil") + (ST.night === k ? " sel" : ""), title: k + (o ? " · " + opt.fmt(o.v) : " · no data"),
+        cells.push(h("i", {class: "hh-cell" + (o ? "" : " nil") + (onPick && ST.night === k ? " sel" : ""), title: k + (o ? " · " + opt.fmt(o.v) : " · no data"),
           style: o ? "background:color-mix(in srgb," + color + " " + Math.round(18 + 82 * Math.max(0, Math.min(1, (o.v - opt.min) / (mx - opt.min)))) + "%,transparent)" : null,
           onclick: o && onPick ? (function (oo, kk) { return function (e) { e.stopPropagation(); onPick(oo.r, kk); }; })(o, k) : null}));
       }
