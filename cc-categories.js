@@ -790,7 +790,9 @@
        Years before 2026 come from the "Taxi One (Square)" tab's By year table (Square yearly
        totals, no per-trip rows exist for 2023 to 2025). */
     var page = h("div", {class: "hp-wrap hp-canvas"});
-    page.appendChild(catHead("Uber / Taxi", "ubertaxi", api));
+    page.appendChild(h("div", {class: "hp-head", "aria-label": "Uber / Taxi"},
+      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi-history"); }}, "Weekend nights →"),
+      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi-data"); }}, "Information →")));
     var tilesWrap = h("div", {class: "hp-tilesbar"});
     page.appendChild(tilesWrap);
     var body = canvasBody("1.5fr 1fr", "1fr 1fr", []);
@@ -999,6 +1001,158 @@
     if (!UB_M.rows && !UB_M.err)
       loadSheet(UBER_DATA, UB_MON_GID, api, UB_M, paint, 400, "Uber Monthly");
 
+    return page;
+  };
+
+  /* ═══ Uber / Taxi > Weekend nights (Nov 28, JD): when is the Fri/Sat 10 PM to 2 AM window busiest,
+     and what moves it (school calendar, weather, season). Reads two tabs of Uber Driver Data:
+     Night Heat (night x hour: trips, online hours) and Weekend Nights (one row per Fri/Sat night
+     with weather and period). Busyness = trips per online hour, so nights JD drove longer don't
+     look busier just for that. One heat ramp is used for every rate on the page. ═══ */
+  var UB_HEAT_GID = "710002", UB_NIGHTS_GID = "710003";
+  var UB_H = {rows: null, header: null, err: null, loading: false}, UB_N = {rows: null, header: null, err: null, loading: false};
+  var WN_RAMP = ["#1c2333", "#3b2a5c", "#7a2f6b", "#c2414f", "#ef7a2f", "#f9c74f"];
+  function wnColor(v, mx) {
+    if (!v) return WN_RAMP[0];
+    var x = Math.min(1, v / mx) * (WN_RAMP.length - 1), i = Math.floor(x), f = x - i;
+    if (i >= WN_RAMP.length - 1) return WN_RAMP[WN_RAMP.length - 1];
+    function hx(c) { return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
+    var a = hx(WN_RAMP[i]), b = hx(WN_RAMP[i + 1]);
+    return "rgb(" + a.map(function (q, k) { return Math.round(q + (b[k] - q) * f); }).join(",") + ")";
+  }
+  function wnInk(v, mx) { return v / mx > 0.62 ? "#15161c" : "#f3f4f8"; }
+  function hrLabel(hr) { var x = hr % 12 || 12; return x + (hr >= 12 && hr < 24 ? " PM" : " AM"); }
+
+  CC.views.UberTaxiHistory = function (api) {
+    var page = h("div", {class: "hp-wrap hp-canvas wn"});
+    var tilesWrap = h("div", {class: "hp-tilesbar"});
+    page.appendChild(tilesWrap);
+    var body = canvasBody("1.55fr 1fr", "1.15fr 1fr", []);
+    page.appendChild(body);
+    var HOURS = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3], NIGHTS = ["Thu", "Fri", "Sat"], MIN_N = 10;
+
+    function model() {
+      if (!UB_H.rows || !UB_N.rows) return null;
+      var hh = UB_H.header || [], iD = col(hh, "Night of"), iHr = col(hh, "Hour"), iT = col(hh, "Trips"), iOn = col(hh, "Online hours"), iL = col(hh, "Local trips (3 mi or less)");
+      var cells = {}, slots = [];
+      UB_H.rows.forEach(function (r) {
+        var d = String(r[iD] || ""), hr = Number(r[iHr]), t = ubAmt(r[iT]), on = ubAmt(r[iOn]);
+        if (!d || isNaN(hr)) return;
+        var c = {d: d, hr: hr, t: t, on: on, loc: iL != null ? ubAmt(r[iL]) : 0, rate: on >= 3 ? t / on : 0};
+        cells[d + "|" + hr] = c; if (on >= 3) slots.push(c);
+      });
+      slots.sort(function (a, b) { return b.rate - a.rate; });
+      var nh = UB_N.header || [], c0 = col(nh, "Night of"), cN = col(nh, "Night"), cP = col(nh, "Period (approx.)"), cTe = col(nh, "Temp F, 10 PM to 2 AM"),
+        cPr = col(nh, "Precip in"), cTr = col(nh, "Trips 10 PM to 2 AM"), cLo = col(nh, "Local trips (3 mi or less)"), cOn = col(nh, "Online hours 10 PM to 2 AM");
+      var nights = UB_N.rows.map(function (r) {
+        var ds = String(r[c0] || ""), t = ubTime(ds.length <= 10 ? ds + "T12:00:00" : ds);
+        return {t: t, night: String(r[cN] || ""), period: String(r[cP] || ""), temp: ubAmt(r[cTe]), wet: ubAmt(r[cPr]) > 0.01,
+          trips: ubAmt(r[cTr]), loc: ubAmt(r[cLo]), on: ubAmt(r[cOn])};
+      }).filter(function (n) { return n.t && n.on > 0; });
+      function grp(label, test) {
+        var g = nights.filter(test), tr = 0, on = 0, lo = 0;
+        g.forEach(function (n) { tr += n.trips; on += n.on; lo += n.loc; });
+        return {label: label, n: g.length, trips: tr, rate: on ? tr / on : 0, loc: tr ? lo / tr : 0};
+      }
+      function md(n) { var d = new Date(n.t); return (d.getMonth() + 1) * 100 + d.getDate(); }
+      var all = grp("All", function () { return true; });
+      return {cells: cells, slots: slots, all: all, nights: nights,
+        fri: grp("Friday", function (n) { return n.night === "Fri"; }), sat: grp("Saturday", function (n) { return n.night === "Sat"; }),
+        season: [grp("Spring semester", function (n) { return n.period === "Spring semester"; }), grp("Fall semester", function (n) { return n.period === "Fall semester"; }),
+          grp("Halloween", function (n) { var x = md(n); return x >= 1024 && x <= 1101; }), grp("Spring break", function (n) { return n.period === "Spring break window"; }),
+          grp("Winter break", function (n) { return n.period === "Winter break"; }), grp("Summer", function (n) { return n.period === "Summer"; })],
+        weather: [grp("Below 20 F", function (n) { return n.temp < 20; }), grp("20 to 39 F", function (n) { return n.temp >= 20 && n.temp < 40; }),
+          grp("40 to 59 F", function (n) { return n.temp >= 40 && n.temp < 60; }), grp("60 F and up", function (n) { return n.temp >= 60; }),
+          grp("Rain or snow", function (n) { return n.wet; }), grp("Dry", function (n) { return !n.wet; })],
+        years: ["2022", "2023", "2024", "2025", "2026"].map(function (y) { return grp(y, function (n) { return String(new Date(n.t).getFullYear()) === y; }); })};
+    }
+
+    function rateBars(list, mx, note) {
+      return h("div", {class: "wn-bars"},
+        list.map(function (g) {
+          var low = g.n < MIN_N;
+          return h("div", {class: "wn-bar" + (low ? " low" : ""), title: g.label + ": " + g.rate.toFixed(2) + " trips per online hour over " + g.n + " nights" + (low ? " (small sample, treat as a hint)" : "")},
+            h("span", {class: "wn-bl"}, g.label),
+            h("div", {class: "wn-track"}, h("i", {style: "width:" + Math.max(2, g.rate / mx * 100).toFixed(1) + "%;background:" + wnColor(g.rate, mx)})),
+            h("b", null, g.rate.toFixed(2)),
+            h("small", null, g.n + (low ? " nights, low" : " nights")));
+        }),
+        note ? h("div", {class: "hc-foot"}, note) : null);
+    }
+
+    function paint() {
+      var m = model();
+      tilesWrap.innerHTML = ""; body.innerHTML = "";
+      if (!m) {
+        var err = UB_H.err || UB_N.err;
+        tilesWrap.appendChild(tileGrid([tile("Weekend nights", err ? "!" : "…", err ? "couldn't load" : "loading", err ? "watch" : null)]));
+        body.appendChild(mod("Weekend nights", null, null, err ? modPlaceholder("Couldn't load the night tabs", err) : modPlaceholder(readingText("night data", UB_H.rows ? UB_N : UB_H)), false));
+        return;
+      }
+      var mx = Math.max.apply(null, m.slots.map(function (s) { return s.rate; }).concat([1]));
+      var top = m.slots[0], bestN = m.sat.rate >= m.fri.rate ? m.sat : m.fri;
+      var bestSeason = m.season.filter(function (g) { return g.n >= MIN_N; }).sort(function (a, b) { return b.rate - a.rate; })[0];
+      tilesWrap.appendChild(tileGrid([
+        tile("Peak hour", top ? top.d + " " + hrLabel(top.hr) : "—", top ? top.rate.toFixed(2) + " trips per online hour" : ""),
+        tile("Busier night", bestN.label, m.sat.rate.toFixed(2) + " Sat vs " + m.fri.rate.toFixed(2) + " Fri, per hour"),
+        tile("Local runs", Math.round(m.all.loc * 100) + "%", "of window trips are 3 mi or less"),
+        tile("Best stretch", bestSeason ? bestSeason.label : "—", bestSeason ? bestSeason.rate.toFixed(2) + " per hour vs " + m.all.rate.toFixed(2) + " overall" : "")]));
+
+      /* 1. Heat map: night x hour */
+      var grid = h("div", {class: "wn-heat", style: "grid-template-columns:44px repeat(" + HOURS.length + ",minmax(0,1fr))"});
+      grid.appendChild(h("span"));
+      HOURS.forEach(function (hr) { grid.appendChild(h("span", {class: "wn-hh" + (hr >= 22 || hr < 2 ? " win" : "")}, hrLabel(hr).replace(" ", ""))); });
+      NIGHTS.forEach(function (d) {
+        grid.appendChild(h("span", {class: "wn-rl"}, d));
+        HOURS.forEach(function (hr) {
+          var c = m.cells[d + "|" + hr] || {t: 0, on: 0, rate: 0}, thin = c.on < 3;
+          grid.appendChild(h("div", {class: "wn-c" + (thin ? " thin" : "") + (top && c === top ? " peak" : ""),
+            style: thin ? "" : "background:" + wnColor(c.rate, mx) + ";color:" + wnInk(c.rate, mx),
+            title: d + " night, " + hrLabel(hr) + ": " + c.t + " trips in " + c.on.toFixed(1) + " online hours" + (thin ? " (under 3 hours online, not rated)" : ", " + c.rate.toFixed(2) + " per hour")},
+            h("b", null, thin ? "" : c.rate.toFixed(1)), h("small", null, c.t ? c.t + (c.t === 1 ? " trip" : " trips") : "")));
+        });
+      });
+      var legend = h("div", {class: "wn-legend"}, h("span", null, "slower"),
+        h("div", {class: "wn-ramp", style: "background:linear-gradient(90deg," + WN_RAMP.join(",") + ")"}), h("span", null, "faster"),
+        h("span", {class: "wn-key"}, h("i", {class: "wn-win"}), "your 10 PM to 2 AM window"));
+      body.appendChild(mod("When requests come fastest", null, h("span", {class: "hc-r"}, "trips per online hour, all years"),
+        h("div", {class: "wn-heatwrap"}, grid, legend,
+          h("div", {class: "hc-foot"}, "Night = the evening it starts (Sat 1 AM is late Saturday night). Cells with under 3 online hours are left blank. From " + m.nights.length + " Fri and Sat nights in the Uber export.")), false));
+
+      /* 2. Top slots to be out */
+      var tops = m.slots.filter(function (s) { return NIGHTS.indexOf(s.d) > 0; }).slice(0, 6);
+      body.appendChild(mod("Be online for these", null, null, h("div", {class: "wn-rank"},
+        tops.map(function (s, i) {
+          return h("div", {class: "wn-rk"},
+            h("span", {class: "wn-rn"}, String(i + 1)),
+            h("span", {class: "wn-rt"}, s.d + " " + hrLabel(s.hr) + " to " + hrLabel((s.hr + 1) % 24)),
+            h("div", {class: "wn-track"}, h("i", {style: "width:" + (s.rate / mx * 100).toFixed(1) + "%;background:" + wnColor(s.rate, mx)})),
+            h("b", null, s.rate.toFixed(2)));
+        }),
+        h("div", {class: "hc-foot"}, "Friday and Saturday only. Bar width uses the same scale as the heat map."))));
+
+      /* 3. School calendar and season, weather, year trend */
+      var mxG = Math.max.apply(null, m.season.concat(m.weather, m.years).map(function (g) { return g.rate; }).concat([1]));
+      var cards = h("div", {class: "wn-trio"},
+        h("div", {class: "wn-sub"}, h("div", {class: "wn-st"}, "School calendar"), rateBars(m.season, mxG, "Dates approximate (typical SUNY Potsdam and Clarkson calendar)")),
+        h("div", {class: "wn-sub"}, h("div", {class: "wn-st"}, "Weather, 10 PM to 2 AM"), rateBars(m.weather, mxG, "Open-Meteo history for Potsdam. Cold nights are also mostly in-session nights")),
+        h("div", {class: "wn-sub"}, h("div", {class: "wn-st"}, "By year"), rateBars(m.years, mxG, "Same window, same measure")));
+      body.appendChild(mod("What moves it", null, h("span", {class: "hc-r"}, "trips per online hour · faded = under " + MIN_N + " nights"), cards, false));
+
+      /* 4. Read-out */
+      var sp = m.season[0], fa = m.season[1], cold = m.weather[1], warm = m.weather[3], wet = m.weather[4], dry = m.weather[5];
+      function line(k, txt, tone) { return h("div", {class: "wn-ro " + tone}, h("i"), h("span", {class: "wn-rok"}, k), h("span", null, txt)); }
+      body.appendChild(mod("Read-out", null, null, h("div", {class: "wn-ros"},
+        line("Strong", "Spring semester nights run " + (sp.rate / Math.max(fa.rate, 0.01)).toFixed(1) + "x the pace of fall nights (" + sp.n + " and " + fa.n + " nights).", "good"),
+        line("Strong", "Best hour: " + (tops[0] ? tops[0].d + " " + hrLabel(tops[0].hr) : "—") + (tops[1] ? ", then " + tops[1].d + " " + hrLabel(tops[1].hr) : "") + (tops[2] ? " and " + tops[2].d + " " + hrLabel(tops[2].hr) : "") + ". The 1 AM hour leads because of the run-up to 2 AM bar close.", "good"),
+        line("Likely", "Cold beats warm: 20 to 39 F nights " + cold.rate.toFixed(2) + " vs " + warm.rate.toFixed(2) + " at 60 F and up. Partly the school calendar, since warm nights fall in summer and early fall.", "watch"),
+        line("Weak", "Rain or snow: " + wet.rate.toFixed(2) + " on wet nights vs " + dry.rate.toFixed(2) + " dry. A small lift, but only " + wet.n + " wet nights, so not reliable yet.", "low"),
+        line("Hint", "Halloween weekends (" + m.season[2].rate.toFixed(2) + ") and the mid-March spring break window (" + m.season[3].rate.toFixed(2) + ") look busy, but each has under 10 nights.", "low"),
+        line("Trend", "Pace has fallen since 2022 (" + m.years[0].rate.toFixed(2) + " then, " + m.years[4].rate.toFixed(2) + " in 2026). More drivers or fewer riders; the export can't tell which.", "watch"))));
+    }
+    paint();
+    if (!UB_H.rows && !UB_H.err) loadSheet(UBER_DATA, UB_HEAT_GID, api, UB_H, paint, 200, "Night Heat");
+    if (!UB_N.rows && !UB_N.err) loadSheet(UBER_DATA, UB_NIGHTS_GID, api, UB_N, paint, 1000, "Weekend Nights");
     return page;
   };
 

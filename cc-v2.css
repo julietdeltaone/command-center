@@ -708,3 +708,52 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .tx-years .tx-months{margin:2px 0 4px}
 .tx-years .tx-m i{max-height:clamp(24px,4.4vh,50px);aspect-ratio:auto;height:clamp(24px,4.4vh,50px)}
 .tx-years .hc-foot{flex:0 0 auto}
+/* Uber / Taxi > Weekend nights (Nov 28): one heat ramp for every rate; status tones good/watch/low */
+.wn{--wn-good:#34c38f;--wn-watch:#f0a33a;--wn-low:#7c8597;--wn-win:#f9c74f}
+.wn-heatwrap{display:flex;flex-direction:column;height:100%;gap:8px}
+.wn-heat{flex:1 1 auto;display:grid;grid-auto-rows:minmax(0,1fr);grid-template-rows:auto;gap:4px;min-height:0}
+.wn-hh{font-size:10.5px;color:var(--muted);text-align:center;align-self:end;padding-bottom:2px;border-bottom:2px solid transparent}
+.wn-hh.win{color:var(--text);border-bottom-color:var(--wn-win)}
+.wn-rl{font-size:12px;font-weight:700;align-self:center;color:var(--text)}
+.wn-c{border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:38px;border:1px solid rgba(255,255,255,.04)}
+.wn-c b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.wn-c small{font-size:9.5px;opacity:.8;line-height:1}
+.wn-c.thin{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.wn-c.peak{outline:2px solid var(--wn-win);outline-offset:1px}
+.wn-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted)}
+.wn-ramp{width:160px;height:8px;border-radius:4px}
+.wn-key{margin-left:auto;display:flex;align-items:center;gap:6px}
+.wn-win{display:inline-block;width:16px;height:2px;background:var(--wn-win)}
+.wn-rank{display:flex;flex-direction:column;gap:8px;height:100%}
+.wn-rk{display:grid;grid-template-columns:22px 128px 1fr 40px;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.wn-rn{font-size:11px;font-weight:800;color:var(--muted);text-align:center}
+.wn-rt{font-size:12.5px;font-weight:700;white-space:nowrap}
+.wn-rk b,.wn-bar b{font-size:13px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.wn-track{height:8px;border-radius:4px;background:var(--line2,rgba(255,255,255,.07));overflow:hidden}
+.wn-track i{display:block;height:100%;border-radius:4px}
+.wn-rank .hc-foot{margin-top:auto}
+.wn-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;height:100%}
+.wn-sub{display:flex;flex-direction:column;gap:6px;min-width:0}
+.wn-st{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.wn-bars{display:flex;flex-direction:column;gap:6px;flex:1 1 auto}
+.wn-bar{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 34px;grid-template-rows:auto auto;column-gap:8px;align-items:center}
+.wn-bl{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wn-bar small{grid-column:1/-1;font-size:9.5px;color:var(--muted);margin-top:-1px}
+.wn-bar.low{opacity:.5}
+.wn-bars .hc-foot{margin-top:auto}
+.wn-ros{display:flex;flex-direction:column;gap:7px;height:100%;justify-content:space-between}
+.wn-ro{display:grid;grid-template-columns:4px 56px 1fr;gap:10px;align-items:start;font-size:12px;line-height:1.4;padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}
+.wn-ro:last-child{border-bottom:0}
+.wn-ro i{align-self:stretch;border-radius:2px}
+.wn-ro.good i{background:var(--wn-good)}.wn-ro.watch i{background:var(--wn-watch)}.wn-ro.low i{background:var(--wn-low)}
+.wn-rok{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding-top:2px}
+.wn-ro.good .wn-rok{color:var(--wn-good)}.wn-ro.watch .wn-rok{color:var(--wn-watch)}.wn-ro.low .wn-rok{color:var(--wn-low)}
+.wn-ro{font-size:11.5px;line-height:1.35;padding:5px 8px 5px 0}
+.wn-ros{gap:4px}
+.wn-bar{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 34px}
+@media (max-height:960px){
+.wn-c{min-height:30px}.wn-c b{font-size:13.5px}
+.wn-bars{gap:3px}.wn-sub{gap:4px}.wn-bl{font-size:11px}.wn-bar small{font-size:9px}
+.wn-ro{font-size:11px;line-height:1.3;padding:3px 6px 3px 0}.wn-ros{gap:2px}
+.wn-rk{padding:6px 10px}
+}
