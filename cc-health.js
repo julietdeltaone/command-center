@@ -936,6 +936,7 @@
   CC.views.Health = function (api) {
     var page = h("div", {class: "hp-wrap hp-canvas hv2"});
     page.appendChild(h("div", {class: "hp-head", "aria-label": "Health"},
+      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("health-history"); }}, "History →"),
       h("button", {type: "button", class: "hp-next", onclick: function () { api.go("health-data"); }}, "Information →")));
     var tiles = h("div", {class: "kt-grid hv2-tiles"});
     page.appendChild(tiles);
