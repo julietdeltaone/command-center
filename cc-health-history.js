@@ -62,7 +62,7 @@
     series.forEach(function (se) { se.pts.forEach(function (p) { all.push(p); }); (se.proj || []).forEach(function (p) { all.push(p); }); });
     if (!all.length) return h("div", {class: "hh-empty"}, "No data yet");
     var x0 = Math.min.apply(null, all.map(function (p) { return p[0]; })), x1 = Math.max.apply(null, all.map(function (p) { return p[0]; }));
-    var svg = s("svg", {viewBox: "0 0 " + W + " " + H, class: "hh-chart", preserveAspectRatio: "none"});
+    var svg = s("svg", {viewBox: "0 0 " + W + " " + H, class: "hh-chart"});
     series.forEach(function (se, si) {
       var ys = se.pts.concat(se.proj || []).map(function (p) { return p[1]; }), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), pad = (y1 - y0) * 0.1 || 1; y0 -= pad; y1 += pad;
       function X(v) { return P.l + (v - x0) / (x1 - x0 || 1) * (W - P.l - P.r); }
@@ -169,7 +169,7 @@
   CC.views.HealthHistory = function (api) {
     var page = h("div", {class: "hp-wrap hp-canvas hh"});
     var banner = h("div", {class: "hh-banner"});
-    var grid = h("div", {class: "hh-gl"});
+    var grid = h("div", {class: "hh-grid"});
     page.appendChild(h("div", {class: "hp-head", "aria-label": "Health history"}, h("button", {type: "button", class: "hp-next", onclick: function () { api.go("health"); }}, "← Health")));
     page.appendChild(banner); page.appendChild(grid);
     function paint() {
