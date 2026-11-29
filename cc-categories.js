@@ -1135,14 +1135,16 @@
             h("b", null, fmtMoney(x.amt)), h("small", null, x.note || ""), h("em", null, ago(x.t)));
         })))));
 
-      answers("Uber / Taxi", [
+      /* report to the home card only once both lanes are in, so it never shows taxi-only totals */
+      var lanesIn = (TAXI_CACHE.rows || TAXI_CACHE.err) && (UB_T.rows || UB_T.err);
+      if (lanesIn) answers("Uber / Taxi", [
         {w: "ago", q: "Last ride", icon: "car", t: last ? last.t : null, a: last ? fmtMoney(last.amt) + " · " + lastSrc : "None on file", sub: last ? whenTxt(last.t) : ""},
         {w: "stat", span: 1, icon: "car", q: "Rides " + yr, a: String(uy.n + ty.n), sub: uy.n + " Uber · " + ty.n + " taxi"},
         {w: "stat", span: 1, icon: "cash", q: "Earned " + yr, a: money0(uy.amt + ty.amt), sub: "both lanes"},
         {w: "bars", q: yr + " rides by month", values: months.map(function (x) { return x.u + x.t; }), labels: MON.map(function (x) { return x.charAt(0); }), a: lifetime.toLocaleString() + " all time"},
         {w: "cal", q: nw.live ? "In the window now" : "Next weekend window", t: nw.t, a: nd.toLocaleDateString("en-US", {weekday: "short"}) + " 10 PM to 2 AM" + (fc ? " · " + fc.temp + "°F" + (fc.wet ? " wet" : " dry") : "")}
       ], {pct: TAXI_CACHE.err || UB_T.err ? 40 : 100, k: TAXI_CACHE.err || UB_T.err ? "warn" : "good", note: TAXI_CACHE.err || UB_T.err ? "a rides sheet failed to read" : "rides sheets read OK"});
-      if (CC.setCatSummary) CC.setCatSummary("Uber / Taxi", (uy.n + ty.n) + " rides in " + yr + (last ? " · last " + ago(last.t) : ""), false, [
+      if (lanesIn && CC.setCatSummary) CC.setCatSummary("Uber / Taxi", (uy.n + ty.n) + " rides in " + yr + (last ? " · last " + ago(last.t) : ""), false, [
         {value: String(uy.n + ty.n), label: "Rides " + yr}, {value: money0(uy.amt + ty.amt), label: "Earned " + yr}, {value: lifetime.toLocaleString(), label: "All-time rides"}]);
     }
     paint();
