@@ -1370,6 +1370,7 @@
     page.appendChild(headWrap); page.appendChild(tilesWrap); page.appendChild(body);
 
     function paintFaith() {
+      if (CC.paintFaithPage) { CC.paintFaithPage(headWrap, tilesWrap, body, {api: api, back: function () { PERS.section = null; paint(); }}); return; }
       headWrap.innerHTML = "";
       headWrap.appendChild(h("button", {type: "button", class: "hp-next", onclick: function () { PERS.section = null; paint(); }}, "← Personal"));
       tilesWrap.innerHTML = "";
@@ -1484,7 +1485,7 @@
 
       /* Faith folder — nested sub-section, one click in */
       var faithBody = h("div", {class: "hp-mod-ph", style: "cursor:pointer", onclick: function () { PERS.section = "faith"; paint(); }},
-        h("b", null, "Faith"), h("span", null, "Sermon and study tracking — placeholder, no sheet connected yet. Click to open →"));
+        h("b", null, "Faith"), h("span", null, "Sermon notes, scriptures, key points and recurring themes. Click to open →"));
 
       body.innerHTML = "";
       body.className = "hp-canvas-body"; body.style.gridTemplateColumns = "1fr 1fr"; body.style.gridTemplateRows = "1fr 1fr";
@@ -1554,8 +1555,31 @@
     {id: "device", label: "Device Status", gid: PERS_GID.device},
     {id: "network", label: "Network", gid: PERS_GID.network},
     {id: "location", label: "Location & Context", gid: PERS_GID.location, cols: colsSkip(["parked_car_location", "parked_car_notes"])},
-    {id: "events", label: "Upcoming Events", gid: PERS_GID.events}
+    {id: "events", label: "Upcoming Events", gid: PERS_GID.events},
+    /* Nov 29 (JD): Subscriptions, Expenses, MBA plan and Certification tracker live under Personal. Routines come later. */
+    {id: "subs", label: "Subscriptions", gid: "1974662941", sheetId: "1HHZsMDO_QeSRGm5oJe6TxTlo1HRBnmwZzZU75TdQvFA"},
+    {id: "expenses", label: "Expenses", gid: "1284435507", sheetId: "1YxgeLcbeBxmpIuAQ5yJhnm7TlluskW1aEpYO8GUXyfo"},
+    {id: "mba", label: "MBA Funding Plan", gid: "1070892939", sheetId: "1SQpLSTntYGTjSFNvoAlnS5a2R5pwtjvFcMMcIykhZ2w"},
+    {id: "cert", label: "Certification Tracker", gid: "1387660855", sheetId: "143pgnhR6MNi17JUsBRLWqizvfqBFQ0o8w2yCVtk_2Mw"}
   ], "PersonalData");
+
+  /* Nov 29 (JD): drone flight logs get a Business section (route business-data, opened from the Business page head). */
+  var DRONE = {
+    log2026: "1cHn4ho45cDoiSWn1rwi7fI-namUOVhIYjT7b3c_34Ao", y2017: "1yv54Trjumu81xPopQTY43x-u9QU-erxZDB3iTycNHMs",
+    y2020: "1tuCeVmn-kNpicXiV-GljeEVM7_Ntt4qERs3o8k2uDbg", y2021: "1pBY-ET9iXBPA_wndHaXpUyTrlsnyp3as_TRVq-uj31Y",
+    y2023: "1Q4gmhEwe0IwjcJvPSBUyeWpqjDfNn5k609c0qtC95DU", jd: "1pw3fvp_MCbrE-UFO2pjO6w6E65kCGc8Uc6Gvc2lmk18"
+  };
+  CC.views.BusinessData = infoPage(DRONE.log2026, [
+    {id: "d26", label: "Flight Log 2026", gid: "2100131996", sheetId: DRONE.log2026},
+    {id: "dmini", label: "DJI Mini 5 (2026)", gid: "1292543474", sheetId: DRONE.log2026},
+    {id: "dsum", label: "Stats & Summary", gid: "62553967", sheetId: DRONE.log2026},
+    {id: "dmav", label: "Mavic Pro 2 (JD Meyers)", gid: "554368720", sheetId: DRONE.jd},
+    {id: "dmini2", label: "Mini 5 (JD Meyers)", gid: "2022035639", sheetId: DRONE.jd},
+    {id: "d23", label: "2023", gid: "813811253", sheetId: DRONE.y2023},
+    {id: "d21", label: "2021", gid: "149103865", sheetId: DRONE.y2021},
+    {id: "d20", label: "2020", gid: "1869932194", sheetId: DRONE.y2020},
+    {id: "d17", label: "2017", gid: "1637083096", sheetId: DRONE.y2017}
+  ], "BusinessData");
 
 
   /* ═══════════════════════════════════════════════════════════════════
