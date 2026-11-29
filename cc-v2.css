@@ -853,3 +853,10 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .w4-s1 .w4-q span{white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
 .w4-s1 small{-webkit-line-clamp:1;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
 .w4-bars .w4-cols{min-height:34px}
+.w4-ago .w4-line.strong{-webkit-line-clamp:1}
+.wv3-body.w4-grid{gap:7px}
+.w4{padding:7px 11px}
+.w4-bars .w4-cols{min-height:26px}
+.w4-ol{gap:1px}
+.rd-months{height:92px}
+@media (max-height:960px){.rd-months{height:80px}}
