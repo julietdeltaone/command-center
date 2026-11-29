@@ -72,6 +72,7 @@
       var d0 = new Date(); d0.setHours(0, 0, 0, 0);
       var byDay = {}; C.daily.rows.forEach(function (r) { var t = dayMs(r.date); if (t) byDay[t] = r; });
       var days = []; for (var i = 6; i >= 0; i--) days.push(d0.getTime() - i * 86400000);
+      if (!ST.dayPicked) { for (var j = 0; j < 7; j++) { var rj = byDay[days[6 - j]]; if (rj && (num(rj.move_kcal) != null || num(rj.steps) != null)) { ST.day = j; break; } } ST.dayPicked = true; }
       var sel = days[6 - ST.day], r = byDay[sel] || {};
       var mv = num(r.move_kcal) != null ? num(r.move_kcal) : num(r.active_kcal), mg = num(r.move_goal_kcal) || null;
       var ex = num(r.exercise_ring_min) != null ? num(r.exercise_ring_min) : num(r.exercise_min), eg = num(r.exercise_goal_min) || 30;
@@ -85,7 +86,7 @@
         h("div", {style: "--c:#f9c74f"}, h("span", null, "Steps"), h("b", null, num(r.steps) != null ? Math.round(num(r.steps)).toLocaleString() : "—")))));
       body.appendChild(h("div", {class: "hx-days"}, days.map(function (t, i) {
         var rr = byDay[t] || {}, m2 = num(rr.move_kcal), g2 = num(rr.move_goal_kcal), pct = m2 != null && g2 ? Math.min(1, m2 / g2) : 0, idx = 6 - i;
-        return h("button", {type: "button", class: "hx-day" + (idx === ST.day ? " on" : ""), title: new Date(t).toDateString(), onclick: function () { ST.day = idx; paint(); }},
+        return h("button", {type: "button", class: "hx-day" + (idx === ST.day ? " on" : ""), title: new Date(t).toDateString(), onclick: function () { ST.day = idx; ST.dayPicked = true; paint(); }},
           h("i", {style: "--p:" + Math.round(pct * 100) + "%"}), h("span", null, new Date(t).toLocaleDateString("en-US", {weekday: "narrow"})));
       })));
     }
