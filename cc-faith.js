@@ -1,17 +1,19 @@
-/* Command Center: Faith > Sermons page (Nov 29, JD plan). Reads the "Faith Data" sheet (Sermons, Series, Themes)
-   through the keyed sheet reader. Luna's sermon routine reads the raw-notes Google Doc, enriches each sermon
-   (Overview, Key Scriptures, 2 Key Points, Application) and writes it to Sermons; this page only displays.
-   Layout follows the CBC sermon page: series header + progress, month filter, sermon list, sermon view,
-   timeline, recurring themes with counts, previous / next. A sermon with status "raw" shows as waiting
-   for enrichment (never as empty). Hooked from cc-categories.js paintFaith via CC.paintFaithPage. */
+/* Command Center: Faith > Sermons page (Nov 29, JD). Reads the "Faith Data" sheet (Sermons, Series) through the keyed
+   sheet reader. Layout follows JD's CBC Sermons page in the monthly-recap repo: header strip (church, pastor, through),
+   stats, ring of Sundays logged, series mix, month chips with counts, the month's sermon cards (date tile, title,
+   passage and series, overview, points, apply box, theme tags) and the month's Sundays list with series tags.
+   Display only. New sermons arrive as rows in Sermons (Luna's sermon routine appends them).
+   Hooked from cc-categories.js paintFaith via CC.paintFaithPage. */
 (function () {
   "use strict";
   var CC = window.CC = window.CC || {views: {}, subviews: {}};
   var FAITH = "1NM9hX1SLHXGyWW_0VuGiP9asjKfbeRcML2aJZwRNGpo";
-  var TABS = {sermons: 0, series: 101, themes: 102};
-  var C = {sermons: {}, series: {}, themes: {}};
-  var S = {sel: null, month: "All", view: "sermon"};
+  var TABS = {sermons: 1741778163, series: 101};
+  var C = {sermons: {}, series: {}};
+  var S = {month: null};
   var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var HUE = {sky: "#4aa3ff", teal: "#2dd4bf", green: "#5ec26a", amber: "#f5b041", orange: "#f08a4b", magenta: "#d36bd1", slate: "#8b95a7"};
+  var NOTES = {"2026-10-25": "Drill weekend at Camp Smith"};
 
   function h(t, p) {
     var e = document.createElement(t);
@@ -25,33 +27,60 @@
     if (!c.rows || !c.header) return [];
     var hd = c.header.map(function (x) { return String(x || "").trim().toLowerCase(); });
     return c.rows.map(function (r) { var o = {}; hd.forEach(function (k, i) { o[k] = r[i] == null ? "" : String(r[i]).trim(); }); return o; })
-      .filter(function (o) { return o.date || o.series || o.theme; });
+      .filter(function (o) { return o.date || o.series; });
   }
-  function dateOf(s) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s.date); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
-  function nice(s) { var d = dateOf(s); return d ? MON[d.getMonth()].slice(0, 3) + " " + d.getDate() : s.date; }
-  function enriched(s) { return s.status && s.status.toLowerCase() === "enriched" || !!s.overview; }
+  function parse(s) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function short(d) { return MON[d.getMonth()].slice(0, 3) + " " + d.getDate(); }
+  function sundays(year, mi) { var out = [], d = new Date(year, mi, 1); while (d.getDay() !== 0) d.setDate(d.getDate() + 1); for (; d.getMonth() === mi; d.setDate(d.getDate() + 7)) out.push(new Date(d)); return out; }
+  function svgEl(t, a) { var e = document.createElementNS("http://www.w3.org/2000/svg", t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+
+  function ring(pct, color, label) {
+    var r = 24, c = 2 * Math.PI * r, s = svgEl("svg", {width: 62, height: 62, viewBox: "0 0 62 62"});
+    s.appendChild(svgEl("circle", {cx: 31, cy: 31, r: r, fill: "none", stroke: "var(--line2,rgba(255,255,255,.12))", "stroke-width": 6}));
+    s.appendChild(svgEl("circle", {cx: 31, cy: 31, r: r, fill: "none", stroke: color, "stroke-width": 6, "stroke-linecap": "round", "stroke-dasharray": (c * pct / 100) + " " + c, transform: "rotate(-90 31 31)"}));
+    var t = svgEl("text", {x: 31, y: 36, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: "currentColor"}); t.textContent = label; s.appendChild(t);
+    return s;
+  }
+  function donut(segs, total) {
+    var r = 24, c = 2 * Math.PI * r, off = 0, s = svgEl("svg", {width: 62, height: 62, viewBox: "0 0 62 62"});
+    segs.forEach(function (g) {
+      var len = c * g.n / total;
+      s.appendChild(svgEl("circle", {cx: 31, cy: 31, r: r, fill: "none", stroke: g.color, "stroke-width": 8, "stroke-dasharray": len + " " + (c - len), "stroke-dashoffset": -off, transform: "rotate(-90 31 31)"}));
+      off += len;
+    });
+    var t = svgEl("text", {x: 31, y: 36, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "currentColor"}); t.textContent = String(total); s.appendChild(t);
+    return s;
+  }
 
   function injectCss() {
     if (document.getElementById("fz-css")) return;
     var st = document.createElement("style"); st.id = "fz-css";
     st.textContent =
-      ".fz{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;height:100%;min-height:0}" +
-      ".fz-top{grid-column:1/-1;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}" +
-      ".fz-top h2{margin:0;font-size:18px;font-weight:650;color:var(--text)}.fz-top small{display:block;color:var(--muted);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase}" +
-      ".fz-prog{flex:1 1 220px;min-width:160px}.fz-prog .bar{height:8px;border-radius:5px;background:var(--line2,rgba(255,255,255,.1));overflow:hidden}.fz-prog .bar i{display:block;height:100%;background:var(--accent)}.fz-prog span{font-size:11.5px;color:var(--muted)}" +
-      ".fz-tog{display:flex;gap:6px}.fz-b{border:1px solid var(--line2,var(--line));background:transparent;color:var(--muted);border-radius:8px;padding:5px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.fz-b.on{color:var(--accent);border-color:var(--accent)}" +
-      ".fz-left,.fz-right{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}" +
-      ".fz-months{display:flex;gap:6px;flex-wrap:wrap}.fz-list{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px}" +
-      ".fz-row{display:grid;grid-template-columns:54px 1fr 10px;gap:8px;align-items:center;padding:7px 8px;border:1px solid transparent;border-radius:8px;cursor:pointer;color:var(--text);font-size:12.5px}.fz-row:hover{border-color:var(--line)}.fz-row.on{border-color:var(--accent)}.fz-row b{font-family:var(--mono);font-weight:600;color:var(--muted);font-size:11.5px}" +
-      ".fz-row .dot{width:8px;height:8px;border-radius:50%;background:var(--line2,rgba(255,255,255,.2))}.fz-row .dot.ok{background:var(--accent)}" +
-      ".fz-sec{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}.fz-sec:last-child{border:0}.fz-sec h4{margin:0;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.fz-sec p{margin:0;font-size:13.5px;line-height:1.55;color:var(--text)}" +
-      ".fz-body{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px}.fz-nav{display:flex;justify-content:space-between;gap:8px}" +
-      ".fz-wait{display:flex;flex-direction:column;gap:6px;align-items:flex-start;color:var(--muted);font-size:13px}" +
-      ".fz-th{display:grid;grid-template-columns:130px 1fr 28px;gap:10px;align-items:center;font-size:12.5px;color:var(--text)}.fz-th .bar{height:8px;border-radius:5px;background:var(--line2,rgba(255,255,255,.1));overflow:hidden}.fz-th .bar i{display:block;height:100%;background:var(--accent)}" +
-      ".fz-chips{display:flex;gap:7px;flex-wrap:wrap}.fz-chip{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line2,var(--line));border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--text)}.fz-chip b{font-family:var(--mono);color:var(--accent)}" +
-      ".fz-tl{display:flex;flex-direction:column;gap:12px}.fz-tlm{display:flex;flex-direction:column;gap:6px}.fz-tlm h4{margin:0;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.fz-tlr{display:flex;gap:7px;flex-wrap:wrap}" +
-      ".fz-tlr span{width:34px;height:34px;border-radius:50%;border:1px solid var(--line2,var(--line));display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--muted);cursor:pointer}.fz-tlr span.ok{background:var(--accent);color:var(--bg,#000);border-color:var(--accent)}.fz-tlr span.on{outline:2px solid var(--text);outline-offset:2px}" +
-      "@media(max-width:760px){.fz{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr)}}";
+      ".fz{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;color:var(--text)}" +
+      ".fz-top{flex:0 0 auto;display:flex;align-items:stretch;gap:0;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}" +
+      ".fz-top>div{padding:10px 16px;display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0}.fz-top>div+div{border-left:1px solid var(--line)}" +
+      ".fz-kick{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.fz-title{font-size:21px;font-weight:700;letter-spacing:.02em;text-transform:uppercase}" +
+      ".fz-meta{display:flex;gap:16px;font-size:12.5px}.fz-meta small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}" +
+      ".fz-stats{flex-direction:row!important;align-items:center;gap:20px!important}.fz-stats b{display:block;font-size:24px;font-weight:700}.fz-stats small{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}" +
+      ".fz-ringbox{flex-direction:row!important;align-items:center;gap:12px!important}.fz-ringbox span{font-size:12px;color:var(--muted)}.fz-ringbox em{font-style:normal;display:block;color:var(--accent);font-size:11px;letter-spacing:.1em;text-transform:uppercase}" +
+      ".fz-mix{flex-direction:row!important;align-items:center;gap:12px!important}.fz-leg{display:grid;grid-template-columns:auto auto;gap:3px 14px;font-size:11.5px}.fz-leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}" +
+      ".fz-months{flex:0 0 auto;display:flex;gap:7px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}" +
+      ".fz-chip{border:1px solid var(--line2,var(--line));background:transparent;color:var(--muted);border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.fz-chip b{margin-left:6px;color:var(--text)}.fz-chip.on{color:var(--accent);border-color:var(--accent)}.fz-chip.zero{opacity:.55}" +
+      ".fz-main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr);gap:10px}" +
+      ".fz-pane{min-height:0;min-width:0;display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:10px 12px}" +
+      ".fz-pane>h3{margin:0;flex:0 0 auto;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}" +
+      ".fz-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px}" +
+      ".fz-sum{font-size:13px;color:var(--muted)}" +
+      ".fz-card{display:flex;flex-direction:column;gap:7px;padding:11px 13px;border:1px solid var(--line);border-left:3px solid var(--c,var(--accent));border-radius:11px;background:color-mix(in srgb,var(--inset,#000) 55%,transparent)}" +
+      ".fz-ch{display:flex;gap:12px;align-items:center}.fz-date{flex:0 0 auto;text-align:center;border:1px solid var(--line2,var(--line));border-radius:8px;padding:4px 9px;font-family:var(--mono);line-height:1.15}.fz-date small{display:block;font-size:9.5px;color:var(--muted);letter-spacing:.1em}.fz-date b{font-size:18px}" +
+      ".fz-ch h4{margin:0;font-size:15.5px}.fz-ch p{margin:2px 0 0;font-size:12px;color:var(--muted)}" +
+      ".fz-ov{margin:0;font-size:13px;line-height:1.5}.fz-pts{margin:0;padding-left:18px;font-size:12.8px;line-height:1.5;display:flex;flex-direction:column;gap:3px}" +
+      ".fz-apply{padding:7px 10px;border-radius:8px;background:color-mix(in srgb,var(--c,var(--accent)) 14%,transparent);font-size:12.8px}.fz-apply b{font-size:10px;letter-spacing:.12em;margin-right:8px;color:var(--c,var(--accent))}" +
+      ".fz-tags{display:flex;gap:6px;flex-wrap:wrap}.fz-tag{border:1px solid var(--line2,var(--line));border-radius:5px;padding:2px 7px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}" +
+      ".fz-sun{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;padding:7px 8px;border:1px solid var(--line);border-radius:9px;font-size:12.5px;cursor:pointer}.fz-sun>b{font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:600}" +
+      ".fz-sun em{font-style:normal;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--c,var(--line2));color:var(--c,var(--muted));border-radius:4px;padding:1px 6px;margin-right:7px}" +
+      "@media(max-width:900px){.fz-main{grid-template-columns:1fr}.fz-top>div+div{border-left:0;border-top:1px solid var(--line)}}";
     document.head.appendChild(st);
   }
 
@@ -64,82 +93,68 @@
 
     function paint() {
       host.innerHTML = "";
-      var err = C.sermons.err;
-      if (err) { host.appendChild(h("div", {class: "fz-top"}, "Faith sheet unavailable: " + err)); return; }
-      if (!C.sermons.rows) { host.appendChild(h("div", {class: "fz-top"}, "Reading the Faith sheet…")); return; }
-      var all = table(C.sermons).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-      var series = table(C.series)[0] || {};
-      var done = all.filter(enriched).length;
-      var cur = all.filter(function (s) { return s.date === S.sel; })[0] || all[0];
-      if (cur) S.sel = cur.date;
-      var idx = cur ? all.indexOf(cur) : 0, total = Math.max(+series.planned_count || 0, all.length), pct = total ? Math.round((idx + 1) / total * 100) : 0;
-      var months = []; all.forEach(function (s) { var d = dateOf(s); if (d) { var m = MON[d.getMonth()]; if (months.indexOf(m) < 0) months.push(m); } });
-      var shown = all.filter(function (s) { var d = dateOf(s); return S.month === "All" || (d && MON[d.getMonth()] === S.month); });
+      if (C.sermons.err) { host.appendChild(h("div", {class: "fz-top"}, h("div", null, "Faith sheet unavailable: " + C.sermons.err))); return; }
+      if (!C.sermons.rows) { host.appendChild(h("div", {class: "fz-top"}, h("div", null, "Reading the Faith sheet…"))); return; }
+      var all = table(C.sermons).filter(function (s) { return parse(s.date); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      var seriesRows = table(C.series), hue = {};
+      seriesRows.forEach(function (r) { hue[r.series] = r.hue; });
+      function colorOf(name) { return HUE[hue[name]] || HUE.slate; }
+      if (!all.length) { host.appendChild(h("div", {class: "fz-top"}, h("div", null, "No sermons logged yet."))); return; }
+      var first = all[0], last = all[all.length - 1], lastDate = parse(last.date), year = lastDate.getFullYear();
+      var byDate = {}, seriesCount = {}, order = [];
+      all.forEach(function (s) { byDate[s.date] = s; if (!seriesCount[s.series]) order.push(s.series); seriesCount[s.series] = (seriesCount[s.series] || 0) + 1; });
+      var totalSundays = 0, months = [];
+      for (var mi = 0; mi <= lastDate.getMonth(); mi++) {
+        var list = all.filter(function (s) { return parse(s.date).getMonth() === mi; });
+        var suns = sundays(year, mi).filter(function (d) { return d <= lastDate || d.getMonth() === lastDate.getMonth(); });
+        totalSundays += suns.length;
+        months.push({mi: mi, list: list, suns: suns});
+      }
+      var pct = totalSundays ? Math.round(all.length / totalSundays * 100) : 0;
+      if (S.month == null || S.month > lastDate.getMonth()) S.month = lastDate.getMonth();
+      var cur = months[S.month];
+      var monthsLogged = months.filter(function (m) { return m.list.length; }).length;
+      var pastor = (seriesRows[0] && seriesRows[0].pastor) || first.speaker || "";
 
+      var legend = h("div", {class: "fz-leg"});
+      order.forEach(function (n) { legend.appendChild(h("span", null, h("i", {style: "background:" + colorOf(n)}), n)); });
       host.appendChild(h("div", {class: "fz-top"},
-        h("div", null, h("small", null, (all[0] && all[0].church || "Church") + " · " + (all[0] ? all[0].date.slice(0, 4) : "")), h("h2", null, series.series || "Sermons"), series.subtitle ? h("small", {style: "text-transform:none;letter-spacing:0"}, series.subtitle) : null),
-        h("div", {class: "fz-prog"}, h("div", {class: "bar"}, h("i", {style: "width:" + pct + "%"})), h("span", null, "Sermon " + (idx + 1) + " of " + total + " \u00b7 " + pct + "%  \u00b7  " + done + " enriched")),
-        h("div", {class: "fz-tog"},
-          h("button", {type: "button", class: "fz-b" + (S.view === "sermon" ? " on" : ""), onclick: function () { S.view = "sermon"; paint(); }}, "Sermon view"),
-          h("button", {type: "button", class: "fz-b" + (S.view === "glance" ? " on" : ""), onclick: function () { S.view = "glance"; paint(); }}, "Series at a glance"))));
+        h("div", null, h("div", {class: "fz-kick"}, year + " recaps / sermons"), h("div", {class: "fz-title"}, "CBC Sermons " + year),
+          h("div", {class: "fz-meta"}, h("span", null, h("small", null, "Church"), (seriesRows[0] && seriesRows[0].church) || "Calvary Baptist"), h("span", null, h("small", null, "Pastor"), pastor), h("span", null, h("small", null, "Through"), short(lastDate)))),
+        h("div", {class: "fz-stats"}, h("span", null, h("small", null, "Sermons"), h("b", null, String(all.length))), h("span", null, h("small", null, "Series"), h("b", null, String(order.length))), h("span", null, h("small", null, "Months"), h("b", null, String(monthsLogged)))),
+        h("div", {class: "fz-ringbox"}, ring(pct, "var(--accent)", String(pct)), h("span", null, h("em", null, "Logged"), all.length + " of " + totalSundays + " Sundays")),
+        h("div", {class: "fz-mix"}, donut(order.map(function (n) { return {n: seriesCount[n], color: colorOf(n)}; }), all.length), legend)));
 
-      var left = h("div", {class: "fz-left"});
       var mrow = h("div", {class: "fz-months"});
-      ["All"].concat(months).forEach(function (m) { mrow.appendChild(h("button", {type: "button", class: "fz-b" + (S.month === m ? " on" : ""), onclick: function () { S.month = m; paint(); }}, m)); });
-      left.appendChild(mrow);
-      var list = h("div", {class: "fz-list"});
-      shown.forEach(function (s) {
-        list.appendChild(h("div", {class: "fz-row" + (s.date === S.sel ? " on" : ""), onclick: function () { S.sel = s.date; S.view = "sermon"; paint(); }},
-          h("b", null, nice(s)), h("span", null, s.title || (s.speaker ? s.speaker : "Awaiting enrichment")), h("i", {class: "dot" + (enriched(s) ? " ok" : ""), title: enriched(s) ? "Enriched" : "Raw notes only"})));
+      months.forEach(function (m) {
+        mrow.appendChild(h("button", {type: "button", class: "fz-chip" + (m.mi === S.month ? " on" : "") + (m.list.length ? "" : " zero"), onclick: function () { S.month = m.mi; paint(); }}, MON[m.mi].slice(0, 3), h("b", null, String(m.list.length))));
       });
-      left.appendChild(list);
-      host.appendChild(left);
+      host.appendChild(mrow);
 
-      var right = h("div", {class: "fz-right"}), bd = h("div", {class: "fz-body"});
-      right.appendChild(bd);
-      if (S.view === "glance") glance(bd, all, series); else sermonView(bd, cur);
-      if (S.view === "sermon" && cur) {
-        var i = all.indexOf(cur);
-        right.appendChild(h("div", {class: "fz-nav"},
-          h("button", {type: "button", class: "fz-b", onclick: function () { if (i > 0) { S.sel = all[i - 1].date; paint(); } }}, "← Previous"),
-          h("button", {type: "button", class: "fz-b", onclick: function () { if (i < all.length - 1) { S.sel = all[i + 1].date; paint(); } }}, "Next →")));
-      }
-      host.appendChild(right);
-    }
-
-    function sermonView(bd, s) {
-      if (!s) { bd.appendChild(h("div", {class: "fz-wait"}, "No sermons yet.")); return; }
-      bd.appendChild(h("div", {class: "fz-sec"}, h("h4", null, nice(s) + " · " + (s.church || "")), h("p", {style: "font-size:17px;font-weight:650"}, s.title || "Untitled sermon")));
-      if (!enriched(s)) {
-        bd.appendChild(h("div", {class: "fz-wait"}, h("b", null, "Waiting for enrichment"), h("span", null, "The raw notes are in the Google Doc. The sermon routine will write the overview, scriptures, key points and application here.")));
-        return;
-      }
-      bd.appendChild(h("div", {class: "fz-sec"}, h("h4", null, "Overview"), h("p", null, s.overview)));
-      bd.appendChild(h("div", {class: "fz-sec"}, h("h4", null, "Key scriptures"), h("p", null, s.scriptures)));
-      bd.appendChild(h("div", {class: "fz-sec"}, h("h4", null, "Key points"),
-        h("p", null, h("b", null, s.point1_title), " ", s.point1), h("p", null, h("b", null, s.point2_title), " ", s.point2)));
-      bd.appendChild(h("div", {class: "fz-sec"}, h("h4", null, "Application"), h("p", null, s.application)));
-    }
-
-    function glance(bd, all, series) {
-      var counts = {};
-      all.forEach(function (s) { (s.themes || "").split(/[,;]/).forEach(function (t) { t = t.trim(); if (t) counts[t] = (counts[t] || 0) + 1; }); });
-      var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }), max = names.length ? counts[names[0]] : 1;
-      var tl = h("div", {class: "fz-tl"}), byM = {};
-      all.forEach(function (s) { var d = dateOf(s); if (!d) return; (byM[d.getMonth()] = byM[d.getMonth()] || []).push(s); });
-      Object.keys(byM).forEach(function (m) {
-        var r = h("div", {class: "fz-tlr"});
-        byM[m].forEach(function (s) { r.appendChild(h("span", {class: (enriched(s) ? "ok" : "") + (s.date === S.sel ? " on" : ""), title: nice(s), onclick: function () { S.sel = s.date; S.view = "sermon"; paint(); }}, String(dateOf(s).getDate()))); });
-        tl.appendChild(h("div", {class: "fz-tlm"}, h("h4", null, MON[m]), r));
+      var left = h("div", {class: "fz-pane"}, h("h3", null, h("span", null, MON[cur.mi] + " sermons"), h("span", null, cur.list.length + (cur.list.length === 1 ? " sermon" : " sermons"))));
+      var sc = h("div", {class: "fz-scroll"});
+      var sers = {}; cur.list.forEach(function (s) { sers[s.series] = 1; });
+      sc.appendChild(h("div", {class: "fz-sum"}, cur.list.length ? cur.list.length + (cur.list.length === 1 ? " sermon" : " sermons") + " logged in " + MON[cur.mi] + ", from " + Object.keys(sers).join(" and ") + "." : "No sermon notes were recorded in " + MON[cur.mi] + "."));
+      cur.list.forEach(function (s) {
+        var d = parse(s.date), c = colorOf(s.series), pts = (s.points || "").split("||").map(function (x) { return x.trim(); }).filter(Boolean);
+        var tags = (s.themes || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+        sc.appendChild(h("div", {class: "fz-card", style: "--c:" + c},
+          h("div", {class: "fz-ch"}, h("div", {class: "fz-date"}, h("small", null, "SUN"), h("b", null, String(d.getDate())), h("small", null, MON[d.getMonth()].slice(0, 3).toUpperCase())),
+            h("div", null, h("h4", null, s.title || "Untitled sermon"), h("p", null, [s.scriptures, s.series].filter(Boolean).join(" · ")))),
+          s.overview ? h("p", {class: "fz-ov"}, s.overview) : null,
+          pts.length ? h("ul", {class: "fz-pts"}, pts.map(function (p) { return h("li", null, p); })) : null,
+          s.application ? h("div", {class: "fz-apply"}, h("b", null, "APPLY"), s.application) : null,
+          tags.length ? h("div", {class: "fz-tags"}, tags.map(function (t) { return h("span", {class: "fz-tag"}, t); })) : null));
       });
-      bd.appendChild(h("div", {class: "fz-sec"}, h("h4", null, "Sermon timeline"), tl));
-      var th = h("div", {class: "fz-sec"}, h("h4", null, "Recurring themes"));
-      if (!names.length) th.appendChild(h("div", {class: "fz-wait"}, "Themes appear once sermons are enriched."));
-      var chips = h("div", {class: "fz-chips"});
-      names.slice(0, 12).forEach(function (n) { chips.appendChild(h("span", {class: "fz-chip"}, n, h("b", null, String(counts[n])))); });
-      if (names.length) th.appendChild(chips);
-      names.slice(0, 6).forEach(function (n) { th.appendChild(h("div", {class: "fz-th"}, h("span", null, n), h("div", {class: "bar"}, h("i", {style: "width:" + Math.round(counts[n] / max * 100) + "%"})), h("b", null, String(counts[n])))); });
-      bd.appendChild(th);
+      left.appendChild(sc); host.appendChild(h("div", {class: "fz-main"}, left, (function () {
+        var right = h("div", {class: "fz-pane"}, h("h3", null, h("span", null, MON[cur.mi] + " Sundays"), h("span", null, cur.suns.length + " Sundays")));
+        var rs = h("div", {class: "fz-scroll"});
+        cur.suns.forEach(function (d) {
+          var s = byDate[iso(d)];
+          rs.appendChild(h("div", {class: "fz-sun", style: s ? "--c:" + colorOf(s.series) : ""}, h("b", null, short(d).toUpperCase()), h("span", null, s ? h("em", null, s.series === "Fruit of the Spirit" ? "Fruit" : s.series === "Guest speaker" ? "Guest" : s.series.split(" ")[0]) : null, s ? s.title : (NOTES[iso(d)] || "No notes"))));
+        });
+        right.appendChild(rs); return right;
+      })()));
     }
 
     paint();
