@@ -371,7 +371,7 @@
      (the trend). Transactions: Plaid sign convention, positive = money out. Own-account transfers and
      card payments (TRANSFER_IN / TRANSFER_OUT / LOAN_PAYMENTS) are left out of spending and income.
      Recurring (Active only) + Liabilities due dates drive upcoming bills. Display only, no advice. */
-  var FIN_TABS = {acc: "717880774", bal: "1698478831", tx: "1882002263", rec: "2042122858", liab: "2005722675", hold: "179835261"};
+  var FIN_TABS = {acc: "717880774", bal: "1698478831", tx: "1882002263", rec: "2042122858", liab: "2005722675", hold: "179835261", man: "2006436469"};
   var FIN = {}; Object.keys(FIN_TABS).forEach(function (k) { FIN[k] = {rows: null, header: null, err: null, loading: false}; });
   function finRows(k) {
     var c = FIN[k]; if (!c.rows) return [];
@@ -415,6 +415,12 @@
     });
     bills.sort(function (a, b) { return a.t - b.t; });
     var hold = finRows("hold").map(function (r) { return {tk: r["Ticker"], v: num(r["Value"]) || 0, acct: r["Account"]}; }).sort(function (a, b) { return b.v - a.v; });
+    /* manual, hand-updated holdings (Manual Holdings tab). Cash-type rows count toward Cash and net worth. */
+    finRows("man").forEach(function (r) {
+      if (!r["Ticker"]) return;
+      var v = num(r["Value"]) || 0; hold.push({tk: r["Account"], v: v, acct: "manual", manual: true}); if (/cash/i.test(r["Type"] || "")) cash += v; else inv += v;
+    });
+    hold.sort(function (a, b) { return b.v - a.v; });
     var byDate = {}; finRows("bal").forEach(function (r) {
       var d = r["Date"], cur = num(r["Current"]) || 0, a = acc.filter(function (x) { return x["Mask"] == r["Mask"]; })[0], ty = a ? a["Type"] : "";
       byDate[d] = (byDate[d] || 0) + (ty === "credit" ? -cur : cur);
@@ -440,7 +446,7 @@
       tilesWrap.innerHTML = "";
       tilesWrap.appendChild(tileGrid([
         tile("Net worth", m.ready ? m0(m.net) : "…", "cash + invested − cards", m.ready ? (m.net >= 0 ? "good" : "watch") : ""),
-        tile("Cash", m.ready ? m0(m.cash) : "…", "checking and savings"),
+        tile("Cash", m.ready ? m0(m.cash) : "…", "checking, savings and manual"),
         tile("Invested", m.ready ? m0(m.inv) : "…", "M1 brokerage + Roth IRA"),
         tile("Cards owe", m.ready ? m0(m.owe) : "…", m.limit ? Math.round(m.owe / m.limit * 100) + "% of " + m0(m.limit) + " limit" : "", m.limit && m.owe / m.limit > 0.3 ? "watch" : ""),
         tile("Spent, 30 days", FIN.tx.rows ? m0(m.spend30) : "…", "excludes transfers and card payments"),
@@ -480,7 +486,7 @@
         h("div", {class: "fin2-hlist"}, m.hold.map(function (x, i) { return h("div", {class: "fin2-hrow"}, h("i", {style: "background:" + PAL[i % PAL.length]}), h("b", null, x.tk), h("small", null, String(x.acct || "").replace(/ ··\d+$/, "")), h("span", null, m0(x.v) + " · " + Math.round(x.v / totH * 100) + "%")); })),
         h("div", {class: "fin2-trend"}, m.trend.length > 1 ? sparkLine(m.trend.map(function (x) { return x.v; })) : h("small", null, "Net worth trend builds one point per day from the Balances tab (" + m.trend.length + " so far).")))
         : modPlaceholder(readingText("holdings", FIN.hold));
-      body.appendChild(mod("Investments", null, h("span", {class: "hc-r"}, totH ? m0(totH) + " in " + m.hold.length + " funds" : ""), holdBody, false));
+      body.appendChild(mod("Investments", null, h("span", {class: "hc-r"}, totH ? m0(totH) + " in " + m.hold.length + " holdings" : ""), holdBody, false));
 
       /* Wall card */
       if (m.ready) {
@@ -514,7 +520,8 @@
     {id: "transactions", label: "Transactions", gid: "1882002263", cap: 5000},
     {id: "recurring", label: "Recurring", gid: "2042122858"},
     {id: "liabilities", label: "Liabilities", gid: "2005722675"},
-    {id: "holdings", label: "Holdings", gid: "179835261"}
+    {id: "holdings", label: "Holdings", gid: "179835261"},
+    {id: "manual", label: "Manual holdings", gid: "2006436469"}
   ], "FinanceData");
 
 
