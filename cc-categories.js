@@ -320,8 +320,8 @@
         var wkAll = m.weeks(m.rows, 8), lastAll = m.rows[0];
         answers("Social", [
           {w: "ago", q: "Last unfollow", icon: "down", t: lastAll ? lastAll.t : null, a: lastAll ? who(lastAll) : "None on file", sub: lastAll ? lastAll.p + (lastAll.acct && lastAll.acct !== "friends" ? " · left " + lastAll.acct : "") : ""},
-          {w: "stat", span: 1, icon: "users", q: "Instagram, 30 days", a: String(m.within(m.ig, 30).length), sub: lastIg ? "last " + ago(lastIg.t) : "unfollows", k: m.within(m.ig, 7).length > 3 ? "warn" : null},
-          {w: "stat", span: 1, icon: "users", q: "Facebook, 30 days", a: String(m.within(m.fb, 30).length), sub: lastFb ? "last " + ago(lastFb.t) : "unfriends"},
+          {w: "stat", span: 1, icon: "users", q: "Instagram 30d", a: String(m.within(m.ig, 30).length), sub: lastIg ? "last " + ago(lastIg.t) : "unfollows", k: m.within(m.ig, 7).length > 3 ? "warn" : null},
+          {w: "stat", span: 1, icon: "users", q: "Facebook 30d", a: String(m.within(m.fb, 30).length), sub: lastFb ? "last " + ago(lastFb.t) : "unfriends"},
           {w: "bars", q: "Unfollows per week", values: wkAll, labels: wkAll.map(function (v, i) { return i === 7 ? "now" : ""; }), a: wkAll.reduce(function (x, y) { return x + y; }, 0) + " in 8 weeks"},
           {w: "stat", icon: "trend", q: "Instagram followers", a: me && me.followers != null ? me.followers.toLocaleString() : "Reading…", sub: me && me.g30 != null ? (me.g30 >= 0 ? "+" : "") + me.g30 + " in the last 30 days" : "", k: me && me.g30 != null ? (me.g30 >= 0 ? "good" : "warn") : null}
         ], SOC_UNFOLLOWERS_CACHE.err ? CC.feedHealth(null, 6, SOC_UNFOLLOWERS_CACHE.err) : CC.feedHealth(m.rows[0] ? m.rows[0].t : null, 72));
@@ -487,8 +487,8 @@
         var nb = m.bills[0];
         answers("Finance", [
           {w: "stat", icon: "bank", q: "Net worth", a: m0(m.net), sub: "cash " + m0(m.cash) + " · invested " + m0(m.inv) + " · cards " + m0(m.owe), k: m.net >= 0 ? "good" : "bad"},
-          {w: "stat", span: 1, icon: "cash", q: "Spent, 30 days", a: FIN.tx.rows ? m0(m.spend30) : "…", sub: "no transfers"},
-          {w: "stat", span: 1, icon: "trend", q: "Income, 30 days", a: FIN.tx.rows ? m0(m.income30) : "…", sub: m.cats[0] ? "top spend: " + m.cats[0].k : ""},
+          {w: "stat", span: 1, icon: "cash", q: "Spent 30d", a: FIN.tx.rows ? m0(m.spend30) : "…", sub: "no transfers"},
+          {w: "stat", span: 1, icon: "trend", q: "Income 30d", a: FIN.tx.rows ? m0(m.income30) : "…", sub: "money in"},
           {w: "cal", q: "Next bill", t: nb ? nb.t : null, a: nb ? nb.name + (nb.amt ? " · " + m0(nb.amt) : "") : "None coming up"},
           {w: "bars", q: "Spending per week", values: m.weeks.map(Math.round), labels: m.weeks.map(function (v, i) { return i === 7 ? "now" : ""; }), a: m0(m.weeks.reduce(function (a, b) { return a + b; }, 0)) + " in 8 weeks"}
         ], CC.feedHealth(m.updated, 12, FIN.acc.err));
@@ -781,237 +781,15 @@
     return t;
   }
 
-  CC.views.UberTaxi = function (api) {
-    /* 2026-11-28, JD: Taxi One (his own Square account) always runs under Taxi Zero (his dad's
-       taxi), so the page shows one Taxi lane, not two; Uber is the second lane. The sheet keeps
-       the source labels (square_taxi_one, taxi_zero_sweep, uber_email) so each stays traceable.
-       Fixes the old page counting every Taxi Raw row as a trip: Uber statement emails and the
-       weekly Facebook sweeps are notices, not rides. Only kind trip_payment / trip / ride counts.
-       Years before 2026 come from the "Taxi One (Square)" tab's By year table (Square yearly
-       totals, no per-trip rows exist for 2023 to 2025). */
-    var page = h("div", {class: "hp-wrap hp-canvas"});
-    page.appendChild(h("div", {class: "hp-head", "aria-label": "Uber / Taxi"},
-      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi-history"); }}, "Weekend nights →"),
-      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi-data"); }}, "Information →")));
-    var tilesWrap = h("div", {class: "hp-tilesbar"});
-    page.appendChild(tilesWrap);
-    var body = canvasBody("1.5fr 1fr", "1fr 1fr", []);
-    page.appendChild(body);
-    var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    function money0(n) { return "$" + Math.round(n || 0).toLocaleString("en-US"); }
-
-    function model() {
-      if (!TAXI_CACHE.rows) return null;
-      var hdr = TAXI_CACHE.header, iAmt = col(hdr, "amount"), iDate = col(hdr, "event_time"), iKind = col(hdr, "kind"),
-        iSrc = col(hdr, "source"), iDet = col(hdr, "detail"), iWk = col(hdr, "week_or_date");
-      var trips = [], uberMarks = [], sweeps = [];
-      TAXI_CACHE.rows.forEach(function (r) {
-        var kind = iKind != null ? String(r[iKind] || "") : "", src = iSrc != null ? String(r[iSrc] || "") : "";
-        var t = iDate != null ? ms(r[iDate]) : null;
-        if (/^(trip_payment|trip|ride)$/i.test(kind)) {
-          if (t) trips.push({t: t, amt: numAt(r, iAmt) || 0, src: src, uber: /uber/i.test(src), det: iDet != null ? String(r[iDet] || "") : ""});
-        } else if (/uber/i.test(src)) uberMarks.push({t: t});
-        else if (/sweep/i.test(kind)) {
-          var m = /(\d+) keyword hits?/.exec(iDet != null ? String(r[iDet] || "") : "");
-          sweeps.push({t: t || (iWk != null ? ms(r[iWk]) : null), hits: m ? Number(m[1]) : 0});
-        }
-      });
-      trips.sort(function (a, b) { return a.t - b.t; });
-      var taxi = trips.filter(function (x) { return !x.uber; }), uber = trips.filter(function (x) { return x.uber; });
-      /* yearly totals: Square history table first, then any year it doesn't cover from Taxi Raw */
-      var years = {};
-      if (T1_CACHE.rows) {
-        var all = [T1_CACHE.header || []].concat(T1_CACHE.rows), on = false;
-        all.forEach(function (r) {
-          var a = String(r[0] == null ? "" : r[0]).trim();
-          if (a === "Year") { on = true; return; }
-          if (!on) return;
-          if (/^\d{4}$/.test(a)) years[a] = {y: a, orders: Number(r[1]) || 0, sales: Number(String(r[2]).replace(/[$,]/g, "")) || 0, tips: Number(r[3]) || 0, net: Number(String(r[5]).replace(/[$,]/g, "")) || 0, note: r[6] || "", from: "square"};
-          else if (a && !/^all time/i.test(a)) on = false;
-        });
-      }
-      taxi.forEach(function (x) {
-        var y = String(new Date(x.t).getFullYear());
-        if (years[y] && years[y].from === "square") return;
-        var o = years[y] || (years[y] = {y: y, orders: 0, sales: 0, tips: 0, net: null, note: "from trip rows", from: "raw"});
-        o.orders++; o.sales += x.amt;
-      });
-      var yr = new Date().getFullYear(), months = MON.map(function () { return {n: 0, amt: 0}; });
-      taxi.forEach(function (x) { var d = new Date(x.t); if (d.getFullYear() === yr) { months[d.getMonth()].n++; months[d.getMonth()].amt += x.amt; } });
-      var since = Date.now() - 28 * 86400000;
-      return {taxi: taxi, uber: uber, uberMarks: uberMarks, sweeps: sweeps, years: Object.keys(years).sort().map(function (k) { return years[k]; }),
-        months: months, yr: yr, hits4: sweeps.filter(function (s) { return s.t && s.t >= since; }).reduce(function (a, s) { return a + s.hits; }, 0),
-        last: taxi[taxi.length - 1] || null};
-    }
-
-    function uberModel() {
-      if (!UB_T.rows) return null;
-      var hd = UB_T.header || [], iT = col(hd, "Request time"), iC = col(hd, "Completed"), iN = col(hd, "Net earnings"),
-        iP = col(hd, "Product"), iTip = col(hd, "Tips");
-      var yr = new Date().getFullYear(), years = {}, months = MON.map(function () { return {n: 0, amt: 0}; }), done = [];
-      UB_T.rows.forEach(function (r) {
-        var t = iT != null ? ubTime(r[iT]) : null; if (!t) return;
-        var d = new Date(t), y = String(d.getFullYear()), net = iN != null ? ubAmt(r[iN]) : 0;
-        var c = iC != null && (r[iC] === true || String(r[iC]) === "1");
-        var o = years[y] || (years[y] = {y: y, n: 0, net: 0, tips: 0});
-        o.net += net; o.tips += iTip != null ? ubAmt(r[iTip]) : 0;
-        if (c) { o.n++; done.push({t: t, net: net, prod: iP != null ? String(r[iP] || "") : ""}); }
-        if (d.getFullYear() === yr) { months[d.getMonth()].amt += net; if (c) months[d.getMonth()].n++; }
-      });
-      done.sort(function (a, b) { return a.t - b.t; });
-      var hrs = {yr: 0, yrTrip: 0, all: 0, allTrip: 0, netAll: 0};
-      if (UB_M.rows) {
-        var mh = UB_M.header || [], iM = col(mh, "Month"), iH = col(mh, "Online hours"), iTH = col(mh, "On-trip hours"), iMN = col(mh, "Net earnings");
-        UB_M.rows.forEach(function (r) {
-          var mo = iM != null ? String(r[iM] || "") : "", h1 = iH != null ? ubAmt(r[iH]) : 0, h2 = iTH != null ? ubAmt(r[iTH]) : 0;
-          hrs.all += h1; hrs.allTrip += h2; hrs.netAll += iMN != null ? ubAmt(r[iMN]) : 0;
-          if (mo.indexOf(String(yr)) === 0) { hrs.yr += h1; hrs.yrTrip += h2; }
-        });
-      }
-      var list = Object.keys(years).sort().map(function (k) { return years[k]; });
-      return {yr: yr, years: list, months: months, recent: done.slice(-6).reverse(), last: done[done.length - 1] || null,
-        cur: years[String(yr)] || {y: String(yr), n: 0, net: 0, tips: 0}, hrs: hrs,
-        allN: done.length, allNet: list.reduce(function (a, y) { return a + y.net; }, 0)};
-    }
-
-    function monthStrip(months, yr, fmtSub) {
-      var curM = new Date().getMonth(), mxN = Math.max.apply(null, months.map(function (x) { return x.n; }).concat([1]));
-      return h("div", {class: "tx-months"}, months.map(function (x, i) {
-        var fut = i > curM;
-        return h("div", {class: "tx-m" + (fut ? " fut" : "") + (x.n ? "" : " zero"), title: MON[i] + " " + yr + ": " + (fut ? "ahead" : x.n + " trip" + (x.n === 1 ? "" : "s") + (x.n ? ", " + fmtMoney(x.amt) : ""))},
-          h("i", {style: x.n ? "background:color-mix(in srgb,var(--accent) " + Math.round(30 + 70 * x.n / mxN) + "%,transparent)" : ""}, x.n ? String(x.n) : ""),
-          h("span", null, MON[i]), h("small", null, x.n ? money0(x.amt) : ""));
-      }));
-    }
-    function yearBars(list, valOf, subOf, titleOf) {
-      var mx = Math.max.apply(null, list.map(valOf).concat([1]));
-      return h("div", {class: "tx-ybars"}, list.map(function (y) {
-        var v = valOf(y);
-        return h("div", {class: "tx-ycol", title: titleOf(y)},
-          h("b", null, money0(v)),
-          h("i", {style: "height:" + Math.max(3, Math.max(0, v) / mx * 100).toFixed(1) + "%"}),
-          h("span", null, y.y), h("small", null, subOf(y)));
-      }));
-    }
-    function sinceTile(label, last, warnDays) {
-      var days = last ? Math.floor((Date.now() - last.t) / 86400000) : null;
-      return tile(label, days == null ? "—" : days + "d", last ? new Date(last.t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "no trips", days != null && days > warnDays ? "watch" : null);
-    }
-
-    function paint() {
-      var m = model(), u = uberModel(), tiles = [];
-      if (m) {
-        var ytd = m.years.filter(function (y) { return y.y === String(m.yr); })[0];
-        tiles.push(tile("Taxi trips " + m.yr, ytd ? ytd.orders : 0, ytd ? money0(ytd.sales) + " collected" : "none yet"));
-        tiles.push(sinceTile("Since last taxi trip", m.last, 45));
-        tiles.push(tile("Uber trips " + m.yr, u ? u.cur.n : (UB_T.err ? "!" : "…"), u ? money0(u.cur.net) + " net" : (UB_T.err ? "couldn't load" : "loading")));
-        tiles.push(u ? sinceTile("Since last Uber trip", u.last, 30) : tile("Since last Uber trip", "…", "loading"));
-      } else if (TAXI_CACHE.err) tiles.push(tile("Uber / Taxi", "!", TAXI_CACHE.err, "watch"));
-      else tiles.push(tile("Uber / Taxi", "…", "loading"));
-      tilesWrap.innerHTML = ""; tilesWrap.appendChild(tileGrid(tiles));
-
-      body.innerHTML = "";
-      if (!m) {
-        body.appendChild(mod("Taxi", null, null, TAXI_CACHE.err ? modPlaceholder("Couldn't load trips", TAXI_CACHE.err) : modPlaceholder(readingText("trips", TAXI_CACHE))));
-        return;
-      }
-      /* Row 1, Taxi lane: by-year bars with this year's month strip under them, recent trips beside */
-      var curM = new Date().getMonth();
-      var active = m.months.filter(function (x, i) { return i <= curM && x.n; }).length;
-      var yBody = h("div", {class: "tx-years"},
-        m.years.length ? yearBars(m.years, function (y) { return y.sales; }, function (y) { return y.orders + " trips"; },
-          function (y) { return y.y + ": " + y.orders + " trips, " + fmtMoney(y.sales) + " collected" + (y.net != null ? ", " + fmtMoney(y.net) + " after Square fees" : "") + (y.note ? " (" + y.note + ")" : ""); }) : modPlaceholder("No yearly totals yet"),
-        h("div", {class: "tx-sub"}, h("span", null, m.yr + " by month"), h("span", null, active + " of " + (curM + 1) + " months with a trip")),
-        monthStrip(m.months, m.yr),
-        h("div", {class: "hc-foot"}, "Taxi One Square totals per year" + (m.years.length ? " (" + (m.years[0].note || "first year partial") + " for " + m.years[0].y + ")" : "") + " · runs under Taxi Zero · Facebook group sweep: " + m.hits4 + " taxi mention" + (m.hits4 === 1 ? "" : "s") + " in 4 weeks"));
-      body.appendChild(mod("Taxi by year", null, h("span", {class: "hc-r"}, "Taxi One + Zero"), yBody, false));
-
-      var recent = m.taxi.slice(-6).reverse();
-      body.appendChild(mod("Recent taxi trips", null, null, recent.length ? h("div", {class: "cat-feed"}, recent.map(function (x) {
-        var pay = /Credit|Debit|Cash/.exec(x.det);
-        return h("div", {class: "cat-feed-item"},
-          h("span", {class: "cat-feed-user"}, new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric"})),
-          h("span", {class: "cat-feed-name"}, fmtMoney(x.amt) + (pay ? " · " + pay[0].toLowerCase() : "")),
-          h("span", {class: "cat-feed-time"}, ago(x.t)));
-      })) : modPlaceholder("No trips logged")));
-
-      /* Row 2, Uber lane: net by year with the month strip, then pace and recent trips */
-      if (!u) {
-        var ph = UB_T.err ? modPlaceholder("Couldn't load Uber trips", UB_T.err) : modPlaceholder(readingText("Uber trips", UB_T));
-        body.appendChild(mod("Uber by year", null, null, ph, false));
-        body.appendChild(mod("Uber pace", null, null, h("div")));
-      } else {
-        var uAct = u.months.filter(function (x, i) { return i <= curM && x.n; }).length;
-        body.appendChild(mod("Uber by year", null, h("span", {class: "hc-r"}, "net after Uber's fee"), h("div", {class: "tx-years"},
-          yearBars(u.years, function (y) { return y.net; }, function (y) { return y.n + " trips"; },
-            function (y) { return y.y + ": " + y.n + " trips, " + fmtMoney(y.net) + " net, " + fmtMoney(y.tips) + " in tips"; }),
-          h("div", {class: "tx-sub"}, h("span", null, u.yr + " by month"), h("span", null, uAct + " of " + (curM + 1) + " months with a trip")),
-          monthStrip(u.months, u.yr),
-          h("div", {class: "hc-foot"}, "From the Uber data export · net = fares + tips + incentives, minus Uber's fee · hover a year for tips")), false));
-
-        var hr = u.hrs, perHr = hr.yr ? u.cur.net / hr.yr : 0, perHrAll = hr.all ? hr.netAll / hr.all : 0;
-        var perTrip = u.cur.n ? u.cur.net / u.cur.n : 0, perTripAll = u.allN ? u.allNet / u.allN : 0;
-        var onTrip = hr.yr ? hr.yrTrip / hr.yr : 0, onTripAll = hr.all ? hr.allTrip / hr.all : 0;
-        function meterStat(label, val, ref, txt, refTxt) {
-          var mx = Math.max(val, ref, 0.0001);
-          return h("div", {class: "ub-st"},
-            h("span", {class: "ub-l"}, label), h("b", null, txt),
-            h("div", {class: "ub-bar"}, h("i", {style: "width:" + (val / mx * 100).toFixed(1) + "%"}), h("em", {style: "left:" + (ref / mx * 100).toFixed(1) + "%"})),
-            h("small", null, "line = lifetime " + refTxt));
-        }
-        body.appendChild(mod("Uber pace " + u.yr, null, null, h("div", {class: "ub-pace"},
-          h("div", {class: "ub-stats"},
-            meterStat("Per online hour", perHr, perHrAll, fmtMoney(perHr), fmtMoney(perHrAll)),
-            meterStat("Per trip", perTrip, perTripAll, fmtMoney(perTrip), fmtMoney(perTripAll)),
-            meterStat("Time on a trip", onTrip, onTripAll, Math.round(onTrip * 100) + "%", Math.round(onTripAll * 100) + "%")),
-          h("div", {class: "cat-feed"}, u.recent.map(function (x) {
-            return h("div", {class: "cat-feed-item"},
-              h("span", {class: "cat-feed-user"}, new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric"})),
-              h("span", {class: "cat-feed-name"}, fmtMoney(x.net) + (x.prod ? " · " + x.prod : "")),
-              h("span", {class: "cat-feed-time"}, ago(x.t)));
-          })))));
-      }
-
-      var yNow = m.years.filter(function (y) { return y.y === String(m.yr); })[0] || {orders: 0, sales: 0};
-      var lastPay = m.last && m.last.det ? (/Credit|Debit|Cash/.exec(m.last.det) || [""])[0].toLowerCase() : "";
-      answers("Uber / Taxi", [
-        {w: "ago", q: "Last ride", icon: "car", t: m.last ? m.last.t : null, a: m.last ? fmtMoney(m.last.amt) + (lastPay ? " · " + lastPay : "") : "None on file", sub: m.last ? whenTxt(m.last.t) : ""},
-        {w: "stat", span: 1, icon: "car", q: "Rides " + m.yr, a: String(yNow.orders), sub: "Taxi One + Zero"},
-        {w: "stat", span: 1, icon: "cash", q: "Collected " + m.yr, a: yNow.sales ? money0(yNow.sales) : "—", sub: "taxi fares"},
-        {w: "bars", q: m.yr + " rides by month", values: m.months.map(function (x) { return x.n; }), labels: MON.map(function (x) { return x.charAt(0); }), a: (m.months.filter(function (x) { return x.n; }).length) + " active months"},
-        {w: "stat", icon: "car", q: "Uber " + m.yr, a: u ? u.cur.n + " rides" : "Loading", sub: u ? money0(u.cur.net) + " net" + (u.last ? " · last " + ago(u.last.t) : "") : "", k: u ? null : "off"}
-      ]);
-      if (CC.setCatSummary) {
-        var y0 = m.years.filter(function (y) { return y.y === String(m.yr); })[0];
-        CC.setCatSummary("Uber / Taxi", (y0 ? y0.orders : 0) + " taxi trips in " + m.yr + (m.last ? " · last " + ago(m.last.t) : ""), false, [
-          {value: y0 ? String(y0.orders) : "0", label: "Taxi trips " + m.yr},
-          {value: y0 ? money0(y0.sales) : "—", label: "Collected " + m.yr},
-          {value: u ? String(u.cur.n) : "—", label: "Uber trips " + m.yr}
-        ]);
-      }
-    }
-    paint();
-
-    if (!TAXI_CACHE.rows && !TAXI_CACHE.err)
-      loadSheet(TAXI_DATA, "0", api, TAXI_CACHE, paint, 2000, "Taxi Raw");
-    if (!T1_CACHE.rows && !T1_CACHE.err)
-      loadSheet(TAXI_DATA, T1_GID, api, T1_CACHE, paint, 200, "Taxi One (Square)");
-    if (!UB_T.rows && !UB_T.err)
-      loadSheet(UBER_DATA, UB_TRIPS_GID, api, UB_T, paint, 4000, "Uber Trips");
-    if (!UB_M.rows && !UB_M.err)
-      loadSheet(UBER_DATA, UB_MON_GID, api, UB_M, paint, 400, "Uber Monthly");
-
-    return page;
-  };
-
-  /* ═══ Uber / Taxi > Weekend nights (Nov 28, JD): when is the Fri/Sat 10 PM to 2 AM window busiest,
-     and what moves it (school calendar, weather, season). Reads two tabs of Uber Driver Data:
-     Night Heat (night x hour: trips, online hours) and Weekend Nights (one row per Fri/Sat night
-     with weather and period). Busyness = trips per online hour, so nights JD drove longer don't
-     look busier just for that. One heat ramp is used for every rate on the page. ═══ */
+  /* ═══ Shared weekend-nights data (Nov 28/29). Two tabs of Uber Driver Data: Night Heat (night x hour:
+     trips, online hours) and Weekend Nights (one row per Fri/Sat night, 10 PM to 2 AM, with weather and
+     an approximate school-calendar period). Busyness = trips per online hour, so nights JD drove longer
+     don't look busier just for that. Used by the Rides page (playbook) and the Weekend nights report. ═══ */
   var UB_HEAT_GID = "710002", UB_NIGHTS_GID = "710003";
   var UB_H = {rows: null, header: null, err: null, loading: false}, UB_N = {rows: null, header: null, err: null, loading: false};
-  var WN_RAMP = ["#1c2333", "#3b2a5c", "#7a2f6b", "#c2414f", "#ef7a2f", "#f9c74f"];
+  var WN_RAMP = ["#1c2333", "#3b2a5c", "#7a2f6b", "#c2414f", "#ef7a2f", "#f9c74f"], WN_MIN = 10;
+  var RIDE_COL = {uber: "#4fa3e0", taxi: "#f0a33a"};
+  var PER_COL = {"Spring semester": "#4fbfb0", "Fall semester": "#f0a33a", other: "#7c8597"};
   function wnColor(v, mx) {
     if (!v) return WN_RAMP[0];
     var x = Math.min(1, v / mx) * (WN_RAMP.length - 1), i = Math.floor(x), f = x - i;
@@ -1022,84 +800,410 @@
   }
   function wnInk(v, mx) { return v / mx > 0.62 ? "#15161c" : "#f3f4f8"; }
   function hrLabel(hr) { var x = hr % 12 || 12; return x + (hr >= 12 && hr < 24 ? " PM" : " AM"); }
+  /* Same typical-calendar windows the sheet's "Period (approx.)" column was built with */
+  function periodOf(d) {
+    var y = d.getFullYear(), md = (d.getMonth() + 1) * 100 + d.getDate();
+    var nov1 = new Date(y, 10, 1), tg = new Date(y, 10, 1 + ((4 - nov1.getDay() + 7) % 7) + 21);
+    var dd = (d - tg) / 86400000;
+    if (dd >= -1.5 && dd <= 3.5) return "Thanksgiving break";
+    var aug31 = new Date(y, 7, 31), ms0 = new Date(y, 7, 31 - ((aug31.getDay() - 6 + 7) % 7));
+    if (d >= ms0 && md <= 1215) return "Fall semester";
+    if (md >= 1216 || md <= 114) return "Winter break";
+    if (md >= 308 && md <= 322) return "Spring break window";
+    if (md <= 510) return "Spring semester";
+    return "Summer";
+  }
+  var TEMP_BANDS = [["Below 20 F", -999, 20], ["20 to 39 F", 20, 40], ["40 to 59 F", 40, 60], ["60 F and up", 60, 999]];
+  function bandOf(t) { for (var i = 0; i < TEMP_BANDS.length; i++) if (t >= TEMP_BANDS[i][1] && t < TEMP_BANDS[i][2]) return i; return 0; }
+  function wnModel() {
+    if (!UB_H.rows || !UB_N.rows) return null;
+    var hh = UB_H.header || [], iD = col(hh, "Night of"), iHr = col(hh, "Hour"), iT = col(hh, "Trips"), iOn = col(hh, "Online hours"), iL = col(hh, "Local trips (3 mi or less)");
+    var cells = {}, slots = [];
+    UB_H.rows.forEach(function (r) {
+      var d = String(r[iD] || ""), hr = Number(r[iHr]), t = ubAmt(r[iT]), on = ubAmt(r[iOn]);
+      if (!d || isNaN(hr)) return;
+      var c = {d: d, hr: hr, t: t, on: on, loc: iL != null ? ubAmt(r[iL]) : 0, rate: on >= 3 ? t / on : 0};
+      cells[d + "|" + hr] = c; if (on >= 3) slots.push(c);
+    });
+    slots.sort(function (a, b) { return b.rate - a.rate; });
+    var nh = UB_N.header || [], c0 = col(nh, "Night of"), cN = col(nh, "Night"), cP = col(nh, "Period (approx.)"), cTe = col(nh, "Temp F, 10 PM to 2 AM"),
+      cPr = col(nh, "Precip in"), cTr = col(nh, "Trips 10 PM to 2 AM"), cLo = col(nh, "Local trips (3 mi or less)"), cOn = col(nh, "Online hours 10 PM to 2 AM");
+    var nights = UB_N.rows.map(function (r) {
+      var ds = String(r[c0] || ""), t = ubTime(ds.length <= 10 ? ds + "T12:00:00" : ds);
+      return {t: t, ds: ds.slice(0, 10), night: String(r[cN] || ""), period: String(r[cP] || ""), temp: ubAmt(r[cTe]), wet: ubAmt(r[cPr]) > 0.01,
+        trips: ubAmt(r[cTr]), loc: ubAmt(r[cLo]), on: ubAmt(r[cOn])};
+    }).filter(function (n) { return n.t && n.on > 0; });
+    nights.forEach(function (n) { n.rate = n.trips / n.on; n.mo = new Date(n.t).getMonth(); });
+    function grp(label, test) {
+      var g = nights.filter(test), tr = 0, on = 0, lo = 0;
+      g.forEach(function (n) { tr += n.trips; on += n.on; lo += n.loc; });
+      return {label: label, n: g.length, trips: tr, rate: on ? tr / on : 0, loc: tr ? lo / tr : 0};
+    }
+    function md(n) { var d = new Date(n.t); return (d.getMonth() + 1) * 100 + d.getDate(); }
+    function sem(n) { return n.period === "Spring semester" || n.period === "Fall semester" ? n.period : "other"; }
+    var MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var PROWS = ["Spring semester", "Fall semester", "other"];
+    /* simple correlation of temperature with pace, every night counted once */
+    var xs = nights.map(function (n) { return n.temp; }), ys = nights.map(function (n) { return n.rate; }), N = nights.length;
+    var mx0 = xs.reduce(function (a, b) { return a + b; }, 0) / (N || 1), my0 = ys.reduce(function (a, b) { return a + b; }, 0) / (N || 1), sxy = 0, sxx = 0, syy = 0;
+    for (var k = 0; k < N; k++) { sxy += (xs[k] - mx0) * (ys[k] - my0); sxx += (xs[k] - mx0) * (xs[k] - mx0); syy += (ys[k] - my0) * (ys[k] - my0); }
+    return {cells: cells, slots: slots, nights: nights, all: grp("All", function () { return true; }),
+      fri: grp("Friday", function (n) { return n.night === "Fri"; }), sat: grp("Saturday", function (n) { return n.night === "Sat"; }),
+      season: [grp("Spring semester", function (n) { return n.period === "Spring semester"; }), grp("Fall semester", function (n) { return n.period === "Fall semester"; }),
+        grp("Halloween", function (n) { var x = md(n); return x >= 1024 && x <= 1101; }), grp("Spring break", function (n) { return n.period === "Spring break window"; }),
+        grp("Winter break", function (n) { return n.period === "Winter break"; }), grp("Summer", function (n) { return n.period === "Summer"; })],
+      weather: TEMP_BANDS.map(function (b, i) { return grp(b[0], function (n) { return bandOf(n.temp) === i; }); })
+        .concat([grp("Rain or snow", function (n) { return n.wet; }), grp("Dry", function (n) { return !n.wet; })]),
+      months: MONS.map(function (mn, i) { return grp(mn, function (n) { return n.mo === i; }); }),
+      years: ["2022", "2023", "2024", "2025", "2026"].map(function (y) { return grp(y, function (n) { return String(new Date(n.t).getFullYear()) === y; }); }),
+      matrix: PROWS.map(function (p) { return {label: p === "other" ? "Breaks and summer" : p, key: p, cells: TEMP_BANDS.map(function (b, i) { return grp(p + " " + b[0], function (n) { return sem(n) === p && bandOf(n.temp) === i; }); })}; }),
+      sem: sem, r: sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0, slope: sxx ? sxy / sxx : 0, mx0: mx0, my0: my0,
+      periodRate: function (p) { var g = grp(p, function (n) { return n.period === p; }); return g; }};
+  }
+  function wnLoad(api, done) {
+    if (!UB_H.rows && !UB_H.err) loadSheet(UBER_DATA, UB_HEAT_GID, api, UB_H, done, 200, "Night Heat");
+    if (!UB_N.rows && !UB_N.err) loadSheet(UBER_DATA, UB_NIGHTS_GID, api, UB_N, done, 1000, "Weekend Nights");
+  }
+  /* Next Fri or Sat 10 PM to 2 AM window. Returns {t: start ms, live: true when inside it now}. */
+  function nextWindow(now) {
+    var d = new Date(now), dow = d.getDay(), hr = d.getHours();
+    if ((dow === 5 || dow === 6) && hr >= 22) return {t: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 22).getTime(), live: true};
+    if ((dow === 6 || dow === 0) && hr < 2) return {t: new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 22).getTime(), live: true};
+    for (var i = 0; i < 8; i++) {
+      var c = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 22);
+      if ((c.getDay() === 5 || c.getDay() === 6) && c.getTime() > now) return {t: c.getTime(), live: false};
+    }
+    return {t: now, live: false};
+  }
+  /* Live forecast for the next window, read in the viewer's browser from Open-Meteo (free, no key). */
+  var WX = {data: null, err: null, loading: false};
+  function wxLoad(done) {
+    if (WX.data || WX.err || WX.loading) return;
+    WX.loading = true;
+    fetch("https://api.open-meteo.com/v1/forecast?latitude=44.67&longitude=-74.98&hourly=temperature_2m,precipitation&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=8")
+      .then(function (r) { return r.json(); })
+      .then(function (j) { WX.loading = false; if (j && j.hourly && j.hourly.time) WX.data = j.hourly; else WX.err = "no forecast"; done(); })
+      .catch(function () { WX.loading = false; WX.err = "forecast unavailable"; done(); });
+  }
+  function wxFor(startMs) {
+    if (!WX.data) return null;
+    var temps = [], precip = 0;
+    WX.data.time.forEach(function (s, i) {
+      var t = new Date(s).getTime();
+      if (t >= startMs && t < startMs + 4 * 3600000) { temps.push(WX.data.temperature_2m[i]); precip += WX.data.precipitation[i] || 0; }
+    });
+    if (!temps.length) return null;
+    return {temp: Math.round(temps.reduce(function (a, b) { return a + b; }, 0) / temps.length), wet: precip > 0.01, precip: precip};
+  }
+  function inTxt(t, now) {
+    var hrs = (t - now) / 3600000;
+    if (hrs <= 0) return "now";
+    if (hrs < 1) return "in " + Math.max(1, Math.round(hrs * 60)) + " min";
+    if (hrs < 20) return "in " + Math.round(hrs) + " h";
+    var days = Math.round(hrs / 24);
+    return days <= 1 ? "tomorrow" : "in " + days + " days";
+  }
 
-  CC.views.UberTaxiHistory = function (api) {
-    var page = h("div", {class: "hp-wrap hp-canvas wn"});
+  /* ═══ Rides (Nov 29, JD: "don't segregate the two, just do rides in general"). One landing page for
+     Uber and Taxi together: this year's totals, a heat map of every ride with a time, rides by year,
+     recent rides, and a short playbook for the next weekend window drawn from the weekend-nights
+     analysis plus a live forecast. Taxi One always runs under Taxi Zero (one taxi lane). Years before
+     2026 for taxi come from the "Taxi One (Square)" By year table (no per-trip rows exist for them),
+     so the heat map counts Uber trips from the export plus 2026 taxi trips. ═══ */
+  CC.views.UberTaxi = function (api) {
+    var page = h("div", {class: "hp-wrap hp-canvas rd"});
+    page.appendChild(h("div", {class: "hp-head", "aria-label": "Rides"},
+      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi-history"); }}, "Weekend report →"),
+      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi-data"); }}, "Information →")));
     var tilesWrap = h("div", {class: "hp-tilesbar"});
     page.appendChild(tilesWrap);
-    var body = canvasBody("1.55fr 1fr", "1.15fr 1fr", []);
+    var body = canvasBody("1.62fr 1fr", "1.08fr 1fr", []);
     page.appendChild(body);
-    var HOURS = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3], NIGHTS = ["Thu", "Fri", "Sat"], MIN_N = 10;
+    var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    function money0(n) { return "$" + Math.round(n || 0).toLocaleString("en-US"); }
 
-    function model() {
-      if (!UB_H.rows || !UB_N.rows) return null;
-      var hh = UB_H.header || [], iD = col(hh, "Night of"), iHr = col(hh, "Hour"), iT = col(hh, "Trips"), iOn = col(hh, "Online hours"), iL = col(hh, "Local trips (3 mi or less)");
-      var cells = {}, slots = [];
-      UB_H.rows.forEach(function (r) {
-        var d = String(r[iD] || ""), hr = Number(r[iHr]), t = ubAmt(r[iT]), on = ubAmt(r[iOn]);
-        if (!d || isNaN(hr)) return;
-        var c = {d: d, hr: hr, t: t, on: on, loc: iL != null ? ubAmt(r[iL]) : 0, rate: on >= 3 ? t / on : 0};
-        cells[d + "|" + hr] = c; if (on >= 3) slots.push(c);
+    function taxiModel() {
+      if (!TAXI_CACHE.rows) return null;
+      var hdr = TAXI_CACHE.header, iAmt = col(hdr, "amount"), iDate = col(hdr, "event_time"), iKind = col(hdr, "kind"),
+        iSrc = col(hdr, "source"), iDet = col(hdr, "detail");
+      var taxi = [];
+      TAXI_CACHE.rows.forEach(function (r) {
+        var kind = iKind != null ? String(r[iKind] || "") : "", src = iSrc != null ? String(r[iSrc] || "") : "";
+        var t = iDate != null ? ms(r[iDate]) : null;
+        if (/^(trip_payment|trip|ride)$/i.test(kind) && !/uber/i.test(src) && t)
+          taxi.push({t: t, amt: numAt(r, iAmt) || 0, det: iDet != null ? String(r[iDet] || "") : ""});
       });
-      slots.sort(function (a, b) { return b.rate - a.rate; });
-      var nh = UB_N.header || [], c0 = col(nh, "Night of"), cN = col(nh, "Night"), cP = col(nh, "Period (approx.)"), cTe = col(nh, "Temp F, 10 PM to 2 AM"),
-        cPr = col(nh, "Precip in"), cTr = col(nh, "Trips 10 PM to 2 AM"), cLo = col(nh, "Local trips (3 mi or less)"), cOn = col(nh, "Online hours 10 PM to 2 AM");
-      var nights = UB_N.rows.map(function (r) {
-        var ds = String(r[c0] || ""), t = ubTime(ds.length <= 10 ? ds + "T12:00:00" : ds);
-        return {t: t, night: String(r[cN] || ""), period: String(r[cP] || ""), temp: ubAmt(r[cTe]), wet: ubAmt(r[cPr]) > 0.01,
-          trips: ubAmt(r[cTr]), loc: ubAmt(r[cLo]), on: ubAmt(r[cOn])};
-      }).filter(function (n) { return n.t && n.on > 0; });
-      function grp(label, test) {
-        var g = nights.filter(test), tr = 0, on = 0, lo = 0;
-        g.forEach(function (n) { tr += n.trips; on += n.on; lo += n.loc; });
-        return {label: label, n: g.length, trips: tr, rate: on ? tr / on : 0, loc: tr ? lo / tr : 0};
+      taxi.sort(function (a, b) { return a.t - b.t; });
+      var years = {};
+      if (T1_CACHE.rows) {
+        var all = [T1_CACHE.header || []].concat(T1_CACHE.rows), on = false;
+        all.forEach(function (r) {
+          var a = String(r[0] == null ? "" : r[0]).trim();
+          if (a === "Year") { on = true; return; }
+          if (!on) return;
+          if (/^\d{4}$/.test(a)) years[a] = {y: a, n: Number(r[1]) || 0, amt: Number(String(r[2]).replace(/[$,]/g, "")) || 0, from: "square"};
+          else if (a && !/^all time/i.test(a)) on = false;
+        });
       }
-      function md(n) { var d = new Date(n.t); return (d.getMonth() + 1) * 100 + d.getDate(); }
-      var all = grp("All", function () { return true; });
-      return {cells: cells, slots: slots, all: all, nights: nights,
-        fri: grp("Friday", function (n) { return n.night === "Fri"; }), sat: grp("Saturday", function (n) { return n.night === "Sat"; }),
-        season: [grp("Spring semester", function (n) { return n.period === "Spring semester"; }), grp("Fall semester", function (n) { return n.period === "Fall semester"; }),
-          grp("Halloween", function (n) { var x = md(n); return x >= 1024 && x <= 1101; }), grp("Spring break", function (n) { return n.period === "Spring break window"; }),
-          grp("Winter break", function (n) { return n.period === "Winter break"; }), grp("Summer", function (n) { return n.period === "Summer"; })],
-        weather: [grp("Below 20 F", function (n) { return n.temp < 20; }), grp("20 to 39 F", function (n) { return n.temp >= 20 && n.temp < 40; }),
-          grp("40 to 59 F", function (n) { return n.temp >= 40 && n.temp < 60; }), grp("60 F and up", function (n) { return n.temp >= 60; }),
-          grp("Rain or snow", function (n) { return n.wet; }), grp("Dry", function (n) { return !n.wet; })],
-        years: ["2022", "2023", "2024", "2025", "2026"].map(function (y) { return grp(y, function (n) { return String(new Date(n.t).getFullYear()) === y; }); })};
+      taxi.forEach(function (x) {
+        var y = String(new Date(x.t).getFullYear());
+        if (years[y] && years[y].from === "square") return;
+        var o = years[y] || (years[y] = {y: y, n: 0, amt: 0, from: "raw"});
+        o.n++; o.amt += x.amt;
+      });
+      return {taxi: taxi, years: years, last: taxi[taxi.length - 1] || null};
+    }
+    function uberModel() {
+      if (!UB_T.rows) return null;
+      var hd = UB_T.header || [], iT = col(hd, "Request time"), iC = col(hd, "Completed"), iN = col(hd, "Net earnings"),
+        iP = col(hd, "Product"), iTip = col(hd, "Tips"), iMi = col(hd, "Miles");
+      var years = {}, done = [];
+      UB_T.rows.forEach(function (r) {
+        var t = iT != null ? ubTime(r[iT]) : null; if (!t) return;
+        var y = String(new Date(t).getFullYear()), net = iN != null ? ubAmt(r[iN]) : 0;
+        var c = iC != null && (r[iC] === true || String(r[iC]) === "1" || /^true$/i.test(String(r[iC])));
+        var o = years[y] || (years[y] = {y: y, n: 0, amt: 0, tips: 0});
+        o.amt += net; o.tips += iTip != null ? ubAmt(r[iTip]) : 0;
+        if (c) { o.n++; done.push({t: t, amt: net, prod: iP != null ? String(r[iP] || "") : "", mi: iMi != null ? ubAmt(r[iMi]) : 0}); }
+      });
+      done.sort(function (a, b) { return a.t - b.t; });
+      var hrs = {yr: 0, all: 0, netAll: 0}, yr = new Date().getFullYear();
+      if (UB_M.rows) {
+        var mh = UB_M.header || [], iM = col(mh, "Month"), iH = col(mh, "Online hours"), iMN = col(mh, "Net earnings");
+        UB_M.rows.forEach(function (r) {
+          var mo = iM != null ? String(r[iM] || "") : "", h1 = iH != null ? ubAmt(r[iH]) : 0;
+          hrs.all += h1; hrs.netAll += iMN != null ? ubAmt(r[iMN]) : 0;
+          if (mo.indexOf(String(yr)) === 0) hrs.yr += h1;
+        });
+      }
+      return {years: years, done: done, last: done[done.length - 1] || null, hrs: hrs};
     }
 
-    function rateBars(list, mx, note) {
-      return h("div", {class: "wn-bars"},
-        list.map(function (g) {
-          var low = g.n < MIN_N;
-          return h("div", {class: "wn-bar" + (low ? " low" : ""), title: g.label + ": " + g.rate.toFixed(2) + " trips per online hour over " + g.n + " nights" + (low ? " (small sample, treat as a hint)" : "")},
-            h("span", {class: "wn-bl"}, g.label),
-            h("div", {class: "wn-track"}, h("i", {style: "width:" + Math.max(2, g.rate / mx * 100).toFixed(1) + "%;background:" + wnColor(g.rate, mx)})),
-            h("b", null, g.rate.toFixed(2)),
-            h("small", null, g.n + (low ? " nights, low" : " nights")));
-        }),
-        note ? h("div", {class: "hc-foot"}, note) : null);
+    function heatModel(tx, ub) {
+      var grid = DOW.map(function () { return new Array(24).fill(0); }), n = 0;
+      function add(t) {
+        var d = new Date(t), hr = d.getHours();
+        if (hr < 6) d = new Date(t - 86400000); // after midnight counts toward the evening it started
+        grid[(d.getDay() + 6) % 7][(hr - 6 + 24) % 24]++; n++;
+      }
+      if (ub) ub.done.forEach(function (x) { add(x.t); });
+      if (tx) tx.taxi.forEach(function (x) { add(x.t); });
+      var mx = 1; grid.forEach(function (r) { r.forEach(function (v) { if (v > mx) mx = v; }); });
+      return {grid: grid, n: n, mx: mx};
+    }
+
+    function heatMap(hm) {
+      var HRS = []; for (var i = 0; i < 24; i++) HRS.push((i + 6) % 24);
+      var g = h("div", {class: "rd-heat", style: "grid-template-columns:34px repeat(24,minmax(0,1fr))"});
+      g.appendChild(h("span"));
+      HRS.forEach(function (hr, i) {
+        var lab = hr % 3 === 0 ? (hr === 0 ? "12a" : hr === 12 ? "12p" : (hr % 12) + (hr < 12 ? "a" : "p")) : "";
+        g.appendChild(h("span", {class: "rd-hh" + (hr >= 22 || hr < 2 ? " win" : "")}, lab));
+      });
+      DOW.forEach(function (d, di) {
+        g.appendChild(h("span", {class: "rd-rl" + (di === 4 || di === 5 ? " wk" : "")}, d));
+        HRS.forEach(function (hr, i) {
+          var v = hm.grid[di][i], inWin = (di === 4 || di === 5) && (hr >= 22 || hr < 2);
+          g.appendChild(h("div", {class: "rd-c" + (inWin ? " win" : ""), style: v ? "background:" + wnColor(v, hm.mx) + ";color:" + wnInk(v, hm.mx) : "",
+            title: d + " " + hrLabel(hr) + (hr < 6 ? " (late " + d + " night)" : "") + ": " + v + " ride" + (v === 1 ? "" : "s")}, v ? String(v) : ""));
+        });
+      });
+      return g;
+    }
+
+    function yearStack(rows) {
+      var mx = Math.max.apply(null, rows.map(function (y) { return y.u + y.t; }).concat([1]));
+      return h("div", {class: "rd-years"}, rows.map(function (y) {
+        var tot = y.u + y.t;
+        return h("div", {class: "rd-ycol", title: y.y + ": " + tot + " rides (" + y.u + " Uber, " + y.t + " taxi), " + money0(y.amt) + " earned"},
+          h("b", null, String(tot)),
+          h("div", {class: "rd-ystack", style: "height:" + Math.max(3, tot / mx * 100).toFixed(1) + "%"},
+            y.t ? h("i", {style: "flex:" + y.t + ";background:" + RIDE_COL.taxi}) : null,
+            y.u ? h("i", {style: "flex:" + y.u + ";background:" + RIDE_COL.uber}) : null),
+          h("span", null, y.y), h("small", null, money0(y.amt)));
+      }));
+    }
+    function monthStack(months, yr) {
+      var curM = new Date().getMonth(), mx = Math.max.apply(null, months.map(function (x) { return x.u + x.t; }).concat([1]));
+      return h("div", {class: "rd-months"}, months.map(function (x, i) {
+        var tot = x.u + x.t, fut = i > curM;
+        return h("div", {class: "rd-m" + (fut ? " fut" : ""), title: MON[i] + " " + yr + ": " + (fut ? "ahead" : tot + " rides (" + x.u + " Uber, " + x.t + " taxi)")},
+          h("div", {class: "rd-mbar"}, tot ? h("div", {class: "rd-mstack", style: "height:" + Math.max(8, tot / mx * 100).toFixed(1) + "%"},
+            x.t ? h("i", {style: "flex:" + x.t + ";background:" + RIDE_COL.taxi}) : null,
+            x.u ? h("i", {style: "flex:" + x.u + ";background:" + RIDE_COL.uber}) : null) : null),
+          h("b", null, tot ? String(tot) : ""), h("span", null, MON[i].charAt(0)));
+      }));
+    }
+    function key() {
+      return h("span", {class: "rd-key"}, h("i", {style: "background:" + RIDE_COL.uber}), "Uber", h("i", {style: "background:" + RIDE_COL.taxi}), "Taxi");
     }
 
     function paint() {
-      var m = model();
+      var tx = taxiModel(), ub = uberModel(), w = wnModel(), now = Date.now(), yr = new Date().getFullYear(), Y = String(yr);
+      tilesWrap.innerHTML = ""; body.innerHTML = "";
+      if (!tx && !ub) {
+        var err = TAXI_CACHE.err || UB_T.err;
+        tilesWrap.appendChild(tileGrid([tile("Rides", err ? "!" : "…", err ? "couldn't load" : "loading", err ? "watch" : null)]));
+        body.appendChild(mod("Rides", null, null, err ? modPlaceholder("Couldn't load rides", err) : modPlaceholder(readingText("rides", TAXI_CACHE.rows ? UB_T : TAXI_CACHE)), false));
+        return;
+      }
+      var uy = ub ? (ub.years[Y] || {n: 0, amt: 0, tips: 0}) : {n: 0, amt: 0, tips: 0}, ty = tx ? (tx.years[Y] || {n: 0, amt: 0}) : {n: 0, amt: 0};
+      var allYears = {};
+      [ub ? ub.years : {}, tx ? tx.years : {}].forEach(function (src, k) {
+        Object.keys(src).forEach(function (y) {
+          var o = allYears[y] || (allYears[y] = {y: y, u: 0, t: 0, amt: 0});
+          if (k === 0) o.u += src[y].n; else o.t += src[y].n;
+          o.amt += src[y].amt;
+        });
+      });
+      var yrows = Object.keys(allYears).sort().map(function (k) { return allYears[k]; }).filter(function (y) { return y.u + y.t > 0; });
+      var lifetime = yrows.reduce(function (a, y) { return a + y.u + y.t; }, 0);
+      var lastU = ub && ub.last, lastT = tx && tx.last, last = !lastU ? lastT : !lastT ? lastU : (lastU.t > lastT.t ? lastU : lastT);
+      var lastSrc = last ? (last === lastU ? "Uber" : "Taxi") : "";
+      var days = last ? Math.floor((now - last.t) / 86400000) : null;
+
+      tilesWrap.appendChild(tileGrid([
+        tile("Rides " + yr, uy.n + ty.n, uy.n + " Uber · " + ty.n + " taxi"),
+        tile("Earned " + yr, money0(uy.amt + ty.amt), money0(uy.amt) + " Uber net · " + money0(ty.amt) + " taxi"),
+        tile("All-time rides", lifetime.toLocaleString(), yrows.length ? "since " + yrows[0].y + " · both lanes" : ""),
+        tile("Since last ride", days == null ? "—" : days + "d", last ? lastSrc + " · " + new Date(last.t).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "none on file", days != null && days > 30 ? "watch" : null)]));
+
+      /* 1. Heat map of every ride with a time */
+      var hm = heatModel(tx, ub);
+      body.appendChild(mod("When rides happen", null, h("span", {class: "hc-r"}, hm.n.toLocaleString() + " rides with a time, all years"),
+        h("div", {class: "rd-heatwrap"}, heatMap(hm),
+          h("div", {class: "wn-legend"}, h("span", null, "fewer"),
+            h("div", {class: "wn-ramp", style: "background:linear-gradient(90deg," + WN_RAMP.join(",") + ")"}), h("span", null, "more"),
+            h("span", {class: "wn-key"}, h("i", {class: "wn-win"}), "Fri and Sat, 10 PM to 2 AM")),
+          h("div", {class: "hc-foot"}, "Uber trips from the export plus " + (tx ? tx.taxi.length : 0) + " taxi trips logged with a time. Hours after midnight count toward the evening they started.")), false));
+
+      /* 2. Playbook for the next weekend window */
+      var nw = nextWindow(now), nd = new Date(nw.t), fc = wxFor(nw.t), per = periodOf(nd);
+      var pb = h("div", {class: "rd-pb"});
+      pb.appendChild(h("div", {class: "rd-next"},
+        h("div", {class: "w4-calpage"}, h("i", null, MON[nd.getMonth()].toUpperCase()), h("b", null, String(nd.getDate()))),
+        h("div", {class: "rd-next-t"},
+          h("span", {class: "rd-l"}, nw.live ? "In the window now" : "Next weekend window"),
+          h("b", null, nw.live ? "Until 2 AM" : inTxt(nw.t, now)),
+          h("small", null, nd.toLocaleDateString("en-US", {weekday: "long"}) + ", 10 PM to 2 AM")),
+        h("div", {class: "rd-wx"}, fc ? [h("b", null, fc.temp + "°F"), h("small", null, fc.wet ? "rain or snow" : "dry")] :
+          [h("b", null, "—"), h("small", null, WX.err ? "no forecast" : "forecast…")])));
+      function tip(k, tone, txt) { return h("div", {class: "wn-ro " + tone}, h("i"), h("span", {class: "wn-rok"}, k), h("span", null, txt)); }
+      if (w) {
+        var top = w.slots.filter(function (s) { return s.d !== "Thu"; }), avg = w.all.rate;
+        var pg = per === "Spring break window" ? w.season[3] : w.periodRate(per);
+        var tips = [tip("Hours", "good", "Be out 11 PM to 2 AM. " + (top[0] ? top[0].d + " " + hrLabel(top[0].hr) : "1 AM") + " is the peak (" + (top[0] ? top[0].rate.toFixed(2) : "") + " rides per online hour), the run-up to bar close.")];
+        if (pg && pg.n >= 3) tips.push(tip("Calendar", pg.rate >= avg ? "good" : "watch", per + ": " + pg.rate.toFixed(2) + " per hour on past nights, " + (pg.rate >= avg ? "above" : "below") + " the " + avg.toFixed(2) + " average."));
+        else tips.push(tip("Calendar", "low", per + ": too few past nights to call (" + (pg ? pg.n : 0) + ")."));
+        if (fc) {
+          var bg = w.weather[bandOf(fc.temp)];
+          tips.push(tip("Weather", bg.rate >= avg ? "good" : "watch", fc.temp + " F forecast. " + bg.label + " nights run " + bg.rate.toFixed(2) + " per hour" + (bg.rate >= avg ? ", busier than average." : ", slower than average.")));
+        } else tips.push(tip("Weather", "low", "Cold nights (20 to 39 F) have run fastest: " + w.weather[1].rate.toFixed(2) + " per hour vs " + w.weather[3].rate.toFixed(2) + " at 60 F and up."));
+        tips.push(tip("Local", "low", Math.round(w.all.loc * 100) + "% of window rides are 3 mi or less, the in-town Potsdam runs."));
+        pb.appendChild(h("div", {class: "wn-ros rd-tips"}, tips));
+      } else pb.appendChild(modPlaceholder(UB_H.err || UB_N.err ? "Couldn't load the weekend data" : readingText("weekend data", UB_H.rows ? UB_N : UB_H)));
+      pb.appendChild(h("button", {type: "button", class: "rd-link", onclick: function () { api.go("ubertaxi-history"); }}, "Full weekend report →"));
+      body.appendChild(mod("Weekend playbook", null, null, pb, false));
+
+      /* 3. Rides by year, this year by month */
+      var months = MON.map(function () { return {u: 0, t: 0}; });
+      if (ub) ub.done.forEach(function (x) { var d = new Date(x.t); if (d.getFullYear() === yr) months[d.getMonth()].u++; });
+      if (tx) tx.taxi.forEach(function (x) { var d = new Date(x.t); if (d.getFullYear() === yr) months[d.getMonth()].t++; });
+      body.appendChild(mod("Rides by year", null, key(), h("div", {class: "rd-yr"},
+        yearStack(yrows),
+        h("div", {class: "tx-sub"}, h("span", null, yr + " by month"), h("span", null, months.filter(function (x) { return x.u + x.t; }).length + " months with a ride")),
+        monthStack(months, yr),
+        h("div", {class: "hc-foot"}, "Earned = Uber net after its fee plus taxi fares collected. Taxi years before " + yr + " are Square yearly totals.")), false));
+
+      /* 4. Recent rides, both lanes, with Uber pace */
+      var recent = [];
+      if (ub) ub.done.slice(-8).forEach(function (x) { recent.push({t: x.t, amt: x.amt, src: "uber", note: x.mi ? x.mi.toFixed(1) + " mi" : x.prod}); });
+      if (tx) tx.taxi.slice(-8).forEach(function (x) { var p = /Credit|Debit|Cash/.exec(x.det); recent.push({t: x.t, amt: x.amt, src: "taxi", note: p ? p[0].toLowerCase() : ""}); });
+      recent.sort(function (a, b) { return b.t - a.t; });
+      var perHr = ub && ub.hrs.yr ? uy.amt / ub.hrs.yr : 0, perHrAll = ub && ub.hrs.all ? ub.hrs.netAll / ub.hrs.all : 0;
+      var rideAvg = (uy.n + ty.n) ? (uy.amt + ty.amt) / (uy.n + ty.n) : 0;
+      body.appendChild(mod("Recent rides", null, null, h("div", {class: "rd-rec"},
+        h("div", {class: "rd-mini"},
+          h("div", null, h("span", null, "Uber per online hour"), h("b", null, fmtMoney(perHr)), h("small", null, "lifetime " + fmtMoney(perHrAll))),
+          h("div", null, h("span", null, "Per ride " + yr), h("b", null, fmtMoney(rideAvg)), h("small", null, "both lanes")),
+          h("div", null, h("span", null, "Uber tips " + yr), h("b", null, money0(uy.tips)), h("small", null, uy.n ? Math.round(uy.tips / Math.max(1, uy.amt) * 100) + "% of net" : ""))),
+        h("div", {class: "rd-feed"}, recent.slice(0, 6).map(function (x) {
+          return h("div", {class: "rd-fi"},
+            h("span", {class: "rd-src", style: "--c:" + RIDE_COL[x.src]}, x.src === "uber" ? "Uber" : "Taxi"),
+            h("span", {class: "rd-fd"}, new Date(x.t).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"})),
+            h("b", null, fmtMoney(x.amt)), h("small", null, x.note || ""), h("em", null, ago(x.t)));
+        })))));
+
+      answers("Uber / Taxi", [
+        {w: "ago", q: "Last ride", icon: "car", t: last ? last.t : null, a: last ? fmtMoney(last.amt) + " · " + lastSrc : "None on file", sub: last ? whenTxt(last.t) : ""},
+        {w: "stat", span: 1, icon: "car", q: "Rides " + yr, a: String(uy.n + ty.n), sub: uy.n + " Uber · " + ty.n + " taxi"},
+        {w: "stat", span: 1, icon: "cash", q: "Earned " + yr, a: money0(uy.amt + ty.amt), sub: "both lanes"},
+        {w: "bars", q: yr + " rides by month", values: months.map(function (x) { return x.u + x.t; }), labels: MON.map(function (x) { return x.charAt(0); }), a: lifetime.toLocaleString() + " all time"},
+        {w: "cal", q: nw.live ? "In the window now" : "Next weekend window", t: nw.t, a: nd.toLocaleDateString("en-US", {weekday: "short"}) + " 10 PM to 2 AM" + (fc ? " · " + fc.temp + "°F" + (fc.wet ? " wet" : " dry") : "")}
+      ], {pct: TAXI_CACHE.err || UB_T.err ? 40 : 100, k: TAXI_CACHE.err || UB_T.err ? "warn" : "good", note: TAXI_CACHE.err || UB_T.err ? "a rides sheet failed to read" : "rides sheets read OK"});
+      if (CC.setCatSummary) CC.setCatSummary("Uber / Taxi", (uy.n + ty.n) + " rides in " + yr + (last ? " · last " + ago(last.t) : ""), false, [
+        {value: String(uy.n + ty.n), label: "Rides " + yr}, {value: money0(uy.amt + ty.amt), label: "Earned " + yr}, {value: lifetime.toLocaleString(), label: "All-time rides"}]);
+    }
+    paint();
+    if (!TAXI_CACHE.rows && !TAXI_CACHE.err) loadSheet(TAXI_DATA, "0", api, TAXI_CACHE, paint, 2000, "Taxi Raw");
+    if (!T1_CACHE.rows && !T1_CACHE.err) loadSheet(TAXI_DATA, T1_GID, api, T1_CACHE, paint, 200, "Taxi One (Square)");
+    if (!UB_T.rows && !UB_T.err) loadSheet(UBER_DATA, UB_TRIPS_GID, api, UB_T, paint, 4000, "Uber Trips");
+    if (!UB_M.rows && !UB_M.err) loadSheet(UBER_DATA, UB_MON_GID, api, UB_M, paint, 400, "Uber Monthly");
+    wnLoad(api, paint); wxLoad(paint);
+    return page;
+  };
+
+  /* ═══ Rides > Weekend report (Nov 28/29, JD). A one-time style report on the Fri/Sat 10 PM to 2 AM
+     window: when it is busiest, and what moves it. Nov 29: "what moves it" gets the room (calendar x
+     weather grid, every night plotted, month by month); the top-hours list moved to the Rides playbook. ═══ */
+  CC.views.UberTaxiHistory = function (api) {
+    var page = h("div", {class: "hp-wrap hp-canvas wn"});
+    page.appendChild(h("div", {class: "hp-head", "aria-label": "Weekend report"},
+      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi"); }}, "← Rides")));
+    var tilesWrap = h("div", {class: "hp-tilesbar"});
+    page.appendChild(tilesWrap);
+    var body = canvasBody("1.2fr 1fr 1fr", "1fr 1fr", []);
+    page.appendChild(body);
+    var HOURS = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3], NIGHTS = ["Thu", "Fri", "Sat"];
+
+    function scatter(m, W, H) {
+      W = W || 360; H = H || 200;
+      var L = 30, R = 8, T = 8, B = 22, x0 = -10, x1 = 85;
+      var ymax = Math.ceil(Math.max.apply(null, m.nights.map(function (n) { return n.rate; }).concat([1])));
+      function X(v) { return L + (Math.max(x0, Math.min(x1, v)) - x0) / (x1 - x0) * (W - L - R); }
+      function Y(v) { return T + (1 - Math.min(v, ymax) / ymax) * (H - T - B); }
+      var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="wn-sc" role="img" aria-label="Each night: temperature against trips per online hour">';
+      for (var gy = 0; gy <= ymax; gy++) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(gy) + '" y2="' + Y(gy) + '" class="g"/><text x="' + (L - 6) + '" y="' + (Y(gy) + 3) + '" text-anchor="end">' + gy + '</text>';
+      [0, 20, 40, 60, 80].forEach(function (gx) { s += '<line y1="' + T + '" y2="' + (H - B) + '" x1="' + X(gx) + '" x2="' + X(gx) + '" class="g"/><text x="' + X(gx) + '" y="' + (H - 6) + '" text-anchor="middle">' + gx + '°F</text>'; });
+      m.nights.forEach(function (n) {
+        var c = PER_COL[m.sem(n)];
+        s += '<circle cx="' + X(n.temp).toFixed(1) + '" cy="' + Y(n.rate).toFixed(1) + '" r="3.4" fill="' + c + '" fill-opacity=".8"><title>' + n.ds + ' (' + n.night + '): ' + Math.round(n.temp) + ' F, ' + n.rate.toFixed(2) + ' per hour, ' + n.period + '</title></circle>';
+      });
+      var ya = m.my0 + m.slope * (x0 - m.mx0), yb = m.my0 + m.slope * (x1 - m.mx0);
+      s += '<line x1="' + X(x0) + '" y1="' + Y(Math.max(0, ya)) + '" x2="' + X(x1) + '" y2="' + Y(Math.max(0, yb)) + '" class="fit"/>';
+      return s + "</svg>";
+    }
+
+    function paint() {
+      var m = wnModel();
       tilesWrap.innerHTML = ""; body.innerHTML = "";
       if (!m) {
         var err = UB_H.err || UB_N.err;
-        tilesWrap.appendChild(tileGrid([tile("Weekend nights", err ? "!" : "…", err ? "couldn't load" : "loading", err ? "watch" : null)]));
-        body.appendChild(mod("Weekend nights", null, null, err ? modPlaceholder("Couldn't load the night tabs", err) : modPlaceholder(readingText("night data", UB_H.rows ? UB_N : UB_H)), false));
+        tilesWrap.appendChild(tileGrid([tile("Weekend report", err ? "!" : "…", err ? "couldn't load" : "loading", err ? "watch" : null)]));
+        body.appendChild(mod("Weekend report", null, null, err ? modPlaceholder("Couldn't load the night tabs", err) : modPlaceholder(readingText("night data", UB_H.rows ? UB_N : UB_H)), false));
         return;
       }
       var mx = Math.max.apply(null, m.slots.map(function (s) { return s.rate; }).concat([1]));
-      var top = m.slots[0], bestN = m.sat.rate >= m.fri.rate ? m.sat : m.fri;
-      var bestSeason = m.season.filter(function (g) { return g.n >= MIN_N; }).sort(function (a, b) { return b.rate - a.rate; })[0];
+      var top = m.slots[0], sp = m.season[0], fa = m.season[1], cold = m.weather[1], warm = m.weather[3], wet = m.weather[4], dry = m.weather[5];
       tilesWrap.appendChild(tileGrid([
         tile("Peak hour", top ? top.d + " " + hrLabel(top.hr) : "—", top ? top.rate.toFixed(2) + " trips per online hour" : ""),
-        tile("Busier night", bestN.label, m.sat.rate.toFixed(2) + " Sat vs " + m.fri.rate.toFixed(2) + " Fri, per hour"),
-        tile("Local runs", Math.round(m.all.loc * 100) + "%", "of window trips are 3 mi or less"),
-        tile("Best stretch", bestSeason ? bestSeason.label : "—", bestSeason ? bestSeason.rate.toFixed(2) + " per hour vs " + m.all.rate.toFixed(2) + " overall" : "")]));
+        tile("Spring vs fall", (sp.rate / Math.max(fa.rate, 0.01)).toFixed(1) + "x", sp.rate.toFixed(2) + " vs " + fa.rate.toFixed(2) + " per hour"),
+        tile("Cold vs warm", (cold.rate / Math.max(warm.rate, 0.01)).toFixed(1) + "x", "20 to 39 F vs 60 F and up"),
+        tile("Local runs", Math.round(m.all.loc * 100) + "%", "of window trips are 3 mi or less")]));
 
-      /* 1. Heat map: night x hour */
-      var grid = h("div", {class: "wn-heat", style: "grid-template-columns:44px repeat(" + HOURS.length + ",minmax(0,1fr))"});
+      /* 1. Heat map: night x hour (spans two columns) */
+      var grid = h("div", {class: "wn-heat", style: "grid-template-columns:40px repeat(" + HOURS.length + ",minmax(0,1fr))"});
       grid.appendChild(h("span"));
       HOURS.forEach(function (hr) { grid.appendChild(h("span", {class: "wn-hh" + (hr >= 22 || hr < 2 ? " win" : "")}, hrLabel(hr).replace(" ", ""))); });
       NIGHTS.forEach(function (d) {
@@ -1112,59 +1216,104 @@
             h("b", null, thin ? "" : c.rate.toFixed(1)), h("small", null, c.t ? c.t + (c.t === 1 ? " trip" : " trips") : "")));
         });
       });
-      var legend = h("div", {class: "wn-legend"}, h("span", null, "slower"),
-        h("div", {class: "wn-ramp", style: "background:linear-gradient(90deg," + WN_RAMP.join(",") + ")"}), h("span", null, "faster"),
-        h("span", {class: "wn-key"}, h("i", {class: "wn-win"}), "your 10 PM to 2 AM window"));
-      body.appendChild(mod("When requests come fastest", null, h("span", {class: "hc-r"}, "trips per online hour, all years"),
-        h("div", {class: "wn-heatwrap"}, grid, legend,
-          h("div", {class: "hc-foot"}, "Night = the evening it starts (Sat 1 AM is late Saturday night). Cells with under 3 online hours are left blank. From " + m.nights.length + " Fri and Sat nights in the Uber export.")), false));
+      var heat = mod("When requests come fastest", null, h("span", {class: "hc-r"}, "trips per online hour, all years"),
+        h("div", {class: "wn-heatwrap"}, grid,
+          h("div", {class: "wn-legend"}, h("span", null, "slower"), h("div", {class: "wn-ramp", style: "background:linear-gradient(90deg," + WN_RAMP.join(",") + ")"}), h("span", null, "faster"),
+            h("span", {class: "wn-key"}, h("i", {class: "wn-win"}), "the 10 PM to 2 AM window")),
+          h("div", {class: "hc-foot"}, "Night = the evening it starts (Sat 1 AM is late Saturday). Cells under 3 online hours are blank. " + m.nights.length + " Fri and Sat nights, " + (m.fri.rate).toFixed(2) + " Fri vs " + m.sat.rate.toFixed(2) + " Sat per hour.")), false);
+      heat.style.gridColumn = "span 2";
+      body.appendChild(heat);
 
-      /* 2. Top slots to be out */
-      var tops = m.slots.filter(function (s) { return NIGHTS.indexOf(s.d) > 0; }).slice(0, 6);
-      body.appendChild(mod("Be online for these", null, null, h("div", {class: "wn-rank"},
-        tops.map(function (s, i) {
-          return h("div", {class: "wn-rk"},
-            h("span", {class: "wn-rn"}, String(i + 1)),
-            h("span", {class: "wn-rt"}, s.d + " " + hrLabel(s.hr) + " to " + hrLabel((s.hr + 1) % 24)),
-            h("div", {class: "wn-track"}, h("i", {style: "width:" + (s.rate / mx * 100).toFixed(1) + "%;background:" + wnColor(s.rate, mx)})),
-            h("b", null, s.rate.toFixed(2)));
-        }),
-        h("div", {class: "hc-foot"}, "Friday and Saturday only. Bar width uses the same scale as the heat map."))));
+      /* 2. Calendar x weather grid: separates the two effects */
+      var mxM = Math.max.apply(null, m.matrix.reduce(function (a, r) { return a.concat(r.cells.map(function (c) { return c.n >= 3 ? c.rate : 0; })); }, []).concat([1]));
+      var mt = h("div", {class: "wn-mx", style: "grid-template-columns:minmax(0,1.25fr) repeat(4,minmax(0,1fr))"});
+      mt.appendChild(h("span"));
+      TEMP_BANDS.forEach(function (b) { mt.appendChild(h("span", {class: "wn-mxh"}, b[0].replace(" and up", "+").replace("Below ", "< ").replace(" to ", "-"))); });
+      m.matrix.forEach(function (r) {
+        mt.appendChild(h("span", {class: "wn-mxl"}, h("i", {style: "background:" + PER_COL[r.key]}), r.label));
+        r.cells.forEach(function (c) {
+          var ok = c.n >= 3;
+          mt.appendChild(h("div", {class: "wn-mxc" + (ok ? "" : " thin"), style: ok ? "background:" + wnColor(c.rate, mxM) + ";color:" + wnInk(c.rate, mxM) : "",
+            title: r.label + ", " + c.label.replace(r.key + " ", "") + ": " + (c.n ? c.rate.toFixed(2) + " per hour over " + c.n + " nights" : "no nights")},
+            h("b", null, ok ? c.rate.toFixed(2) : c.n ? "few" : ""), h("small", null, c.n ? c.n + (c.n === 1 ? " night" : " nights") : "none")));
+        });
+      });
+      body.appendChild(mod("Calendar and weather together", null, null, h("div", {class: "wn-mxwrap"}, mt,
+        h("div", {class: "hc-foot"}, "Read across a row: does cold still help inside the same part of the school year? Read down a column: does the semester still help at the same temperature? Cells with under 3 nights say few.")), false));
 
-      /* 3. School calendar and season, weather, year trend */
-      var mxG = Math.max.apply(null, m.season.concat(m.weather, m.years).map(function (g) { return g.rate; }).concat([1]));
-      var cards = h("div", {class: "wn-trio"},
-        h("div", {class: "wn-sub"}, h("div", {class: "wn-st"}, "School calendar"), rateBars(m.season, mxG, "Dates approximate (typical SUNY Potsdam and Clarkson calendar)")),
-        h("div", {class: "wn-sub"}, h("div", {class: "wn-st"}, "Weather, 10 PM to 2 AM"), rateBars(m.weather, mxG, "Open-Meteo history for Potsdam. Cold nights are also mostly in-session nights")),
-        h("div", {class: "wn-sub"}, h("div", {class: "wn-st"}, "By year"), rateBars(m.years, mxG, "Same window, same measure")));
-      body.appendChild(mod("What moves it", null, h("span", {class: "hc-r"}, "trips per online hour · faded = under " + MIN_N + " nights"), cards, false));
+      /* 3. Every night plotted (drawn at the panel's real size so text isn't stretched) */
+      var scBox = h("div", {class: "wn-scwrap"});
+      function drawSc() { var w0 = scBox.clientWidth, h0 = scBox.clientHeight; if (w0 > 40 && h0 > 40) scBox.innerHTML = scatter(m, w0, h0); }
+      requestAnimationFrame(function () { drawSc(); setTimeout(drawSc, 300); });
+      body.appendChild(mod("Every night: temperature vs pace", null, h("span", {class: "hc-r"}, "r = " + m.r.toFixed(2)), h("div", {class: "wn-scbox"},
+        scBox,
+        h("div", {class: "wn-sckey"}, ["Spring semester", "Fall semester", "other"].map(function (k) { return h("span", null, h("i", {style: "background:" + PER_COL[k]}), k === "other" ? "Breaks and summer" : k); }),
+          h("span", null, h("i", {class: "fit"}), "trend")),
+        h("div", {class: "hc-foot"}, "Each dot is one night, 10 PM to 2 AM. Weather from Open-Meteo history for Potsdam. Semester dates approximate.")), false));
 
-      /* 4. Read-out */
-      var sp = m.season[0], fa = m.season[1], cold = m.weather[1], warm = m.weather[3], wet = m.weather[4], dry = m.weather[5];
+      /* 4. Month by month, then year by year */
+      function cols(list, mxv) {
+        return h("div", {class: "wn-cols"}, list.map(function (g) {
+          var low = g.n < 5;
+          return h("div", {class: "wn-col" + (low ? " low" : ""), title: g.label + ": " + (g.n ? g.rate.toFixed(2) + " per hour over " + g.n + " nights" : "no nights")},
+            h("b", null, g.n ? g.rate.toFixed(1) : ""), h("div", {class: "wn-colb"}, h("i", {style: "height:" + (g.n ? Math.max(4, g.rate / mxv * 100) : 0).toFixed(1) + "%;background:" + wnColor(g.rate, mxv)})),
+            h("span", null, /^\d{4}$/.test(g.label) ? g.label : g.label.charAt(0)), h("small", null, g.n ? String(g.n) : ""));
+        }));
+      }
+      var mxC = Math.max.apply(null, m.months.concat(m.years).map(function (g) { return g.n >= 5 ? g.rate : 0; }).concat([1]));
+      body.appendChild(mod("Month by month", null, h("span", {class: "hc-r"}, "faded = under 5 nights"), h("div", {class: "wn-mo"},
+        cols(m.months, mxC),
+        h("div", {class: "tx-sub"}, h("span", null, "By year"), h("span", null, "small number = nights")),
+        cols(m.years, mxC),
+        h("div", {class: "hc-foot"}, "Pace has fallen since 2022 (" + m.years[0].rate.toFixed(2) + " to " + m.years[4].rate.toFixed(2) + "). The export can't say whether that is more drivers or fewer riders.")), false));
+
+      /* 5. Read-out */
+      var bestMo = m.months.filter(function (g) { return g.n >= 5; }).sort(function (a, b) { return b.rate - a.rate; })[0];
+      var spCold = m.matrix[0].cells[1], faCold = m.matrix[1].cells[1], faMild = m.matrix[1].cells[2];
+      function rt(c) { return c.n ? c.rate.toFixed(2) : "n/a"; }
       function line(k, txt, tone) { return h("div", {class: "wn-ro " + tone}, h("i"), h("span", {class: "wn-rok"}, k), h("span", null, txt)); }
       body.appendChild(mod("Read-out", null, null, h("div", {class: "wn-ros"},
-        line("Strong", "Spring semester nights run " + (sp.rate / Math.max(fa.rate, 0.01)).toFixed(1) + "x the pace of fall nights (" + sp.n + " and " + fa.n + " nights).", "good"),
-        line("Strong", "Best hour: " + (tops[0] ? tops[0].d + " " + hrLabel(tops[0].hr) : "—") + (tops[1] ? ", then " + tops[1].d + " " + hrLabel(tops[1].hr) : "") + (tops[2] ? " and " + tops[2].d + " " + hrLabel(tops[2].hr) : "") + ". The 1 AM hour leads because of the run-up to 2 AM bar close.", "good"),
-        line("Likely", "Cold beats warm: 20 to 39 F nights " + cold.rate.toFixed(2) + " vs " + warm.rate.toFixed(2) + " at 60 F and up. Partly the school calendar, since warm nights fall in summer and early fall.", "watch"),
-        line("Weak", "Rain or snow: " + wet.rate.toFixed(2) + " on wet nights vs " + dry.rate.toFixed(2) + " dry. A small lift, but only " + wet.n + " wet nights, so not reliable yet.", "low"),
-        line("Hint", "Halloween weekends (" + m.season[2].rate.toFixed(2) + ") and the mid-March spring break window (" + m.season[3].rate.toFixed(2) + ") look busy, but each has under 10 nights.", "low"),
-        line("Trend", "Pace has fallen since 2022 (" + m.years[0].rate.toFixed(2) + " then, " + m.years[4].rate.toFixed(2) + " in 2026). More drivers or fewer riders; the export can't tell which.", "watch"))));
+        line("Strong", "1 AM is the hour: " + (top ? top.d + " " + hrLabel(top.hr) + " " + top.rate.toFixed(2) : "") + " per hour, the run-up to 2 AM bar close.", "good"),
+        line("Strong", "Spring semester runs " + (sp.rate / Math.max(fa.rate, 0.01)).toFixed(1) + "x fall (" + sp.n + " and " + fa.n + " nights)" + (bestMo ? "; best month " + bestMo.label + " at " + bestMo.rate.toFixed(2) : "") + ".", "good"),
+        line("Likely", "Cold is a real driver: inside fall semester, 20 to 39 F nights run " + rt(faCold) + " vs " + rt(faMild) + " at 40 to 59 F.", "watch"),
+        line("Likely", "At the same temperature the semesters are close (" + rt(spCold) + " spring vs " + rt(faCold) + " fall at 20 to 39 F), so much of spring's lead is colder nights.", "watch"),
+        line("Weak", "Rain or snow " + wet.rate.toFixed(2) + " vs dry " + dry.rate.toFixed(2) + ", on only " + wet.n + " wet nights. Not reliable yet.", "low"))));
     }
     paint();
-    if (!UB_H.rows && !UB_H.err) loadSheet(UBER_DATA, UB_HEAT_GID, api, UB_H, paint, 200, "Night Heat");
-    if (!UB_N.rows && !UB_N.err) loadSheet(UBER_DATA, UB_NIGHTS_GID, api, UB_N, paint, 1000, "Weekend Nights");
+    wnLoad(api, paint);
     return page;
   };
 
+  /* Information: every rides sheet in one place, Taxi Uber Taxi Data plus Uber Driver Data */
+  function moneyCols(hdr) {
+    return hdr.map(function (name, i) {
+      var isDate = /time|date|^month$|night of/i.test(name), isMoney = /fare|tip|incentive|fee|net|earning|sales|\(\$\)|amount/i.test(name), isNum = isMoney || /miles|minutes|hours|trips|qty|count|temp|precip|snow|per online/i.test(name);
+      return {label: name.replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); }),
+        sortVal: isDate ? function (r) { return ms(r[i]) || r[i]; } : isNum ? function (r) { return ubAmt(r[i]); } : function (r) { return r[i]; },
+        render: isDate && /time/i.test(name) ? function (r) { var t = ubTime(r[i]); return t ? new Date(t).toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"}) : fmtCell(r[i]); }
+          : isMoney ? function (r) { return r[i] === "" || r[i] == null ? "" : (ubAmt(r[i]) < 0 ? "-" : "") + fmtMoney(ubAmt(r[i])); }
+          : isNum ? function (r) { var v = ubAmt(r[i]); return r[i] === "" || r[i] == null ? "" : String(Math.round(v * 100) / 100); }
+          : function (r) { return fmtCell(r[i]); }};
+    });
+  }
+
   CC.views.UberTaxiData = infoPage(TAXI_DATA, [
-    {id: "taxi-raw", label: "Taxi Raw", gid: "0", cols: function (hdr) {
+    {id: "taxi-raw", label: "Taxi log", gid: "0", cols: function (hdr) {
       return ["event_time", "kind", "detail", "amount", "week_or_date"].map(function (name) {
         var i = col(hdr, name);
         return {label: name.replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); }),
           sortVal: /time|date/.test(name) ? function (r) { return i != null ? ms(r[i]) : null; } : name === "amount" ? function (r) { return numAt(r, i); } : function (r) { return i != null ? r[i] : ""; },
           render: /time|date/.test(name) ? function (r) { return i != null ? fmtDate(r[i]) : ""; } : name === "amount" ? function (r) { var v = numAt(r, i); return v != null ? fmtMoney(v) : ""; } : function (r) { return i != null ? fmtCell(r[i]) : ""; }};
       });
-    }}
+    }},
+    {id: "taxi-years", label: "Taxi One by year", gid: T1_GID},
+    {id: "uber-trips", label: "Uber trips", gid: UB_TRIPS_GID, sheetId: UBER_DATA, cap: 4000, cols: moneyCols},
+    {id: "uber-monthly", label: "Uber monthly", gid: UB_MON_GID, sheetId: UBER_DATA, cols: moneyCols},
+    {id: "uber-weekly", label: "Uber weekly pay", gid: "247108589", sheetId: UBER_DATA, cols: moneyCols},
+    {id: "uber-hours", label: "Uber online hours", gid: "205057077", sheetId: UBER_DATA, cols: moneyCols},
+    {id: "uber-other", label: "Uber other pay", gid: "1500097708", sheetId: UBER_DATA, cols: moneyCols},
+    {id: "wk-nights", label: "Weekend nights", gid: UB_NIGHTS_GID, sheetId: UBER_DATA, cols: moneyCols},
+    {id: "night-heat", label: "Night heat", gid: UB_HEAT_GID, sheetId: UBER_DATA, cols: moneyCols}
   ], "UberTaxiData");
 
 
@@ -2018,10 +2167,26 @@
 
       if (CC.setCatSummary) {
         var line = invCount != null ? invCount.toLocaleString() + " items tracked" : "Loading inventory…";
+        var inv = {cats: [], places: 0, essential: 0, digital: 0, hard: []};
+        if (REC_INV_CACHE.rows) {
+          var ih = REC_INV_CACHE.header || [], cN = col(ih, "Name"), cC = col(ih, "Category"), cL = col(ih, "Location"), cD = col(ih, "DigitalCopy"), cK = col(ih, "Criticality"), cR = col(ih, "Replaceability");
+          var cc = {}, pl = {};
+          REC_INV_CACHE.rows.forEach(function (r) {
+            var c = cC != null ? String(r[cC] || "").trim() : ""; if (c) cc[c] = (cc[c] || 0) + 1;
+            var l = cL != null ? String(r[cL] || "").trim() : ""; if (l) pl[l] = 1;
+            if (cK != null && /essential/i.test(String(r[cK]))) inv.essential++;
+            if (cD != null && /^y/i.test(String(r[cD]))) inv.digital++;
+            if (cR != null && /hard|irreplace/i.test(String(r[cR])) && cK != null && /essential/i.test(String(r[cK]))) inv.hard.push({name: cN != null ? String(r[cN] || "") : "", cat: c});
+          });
+          inv.cats = Object.keys(cc).map(function (k) { return {k: k.replace(/ & .*/, ""), n: cc[k]}; }).sort(function (a, b) { return b.n - a.n; });
+          inv.places = Object.keys(pl).length;
+        }
         answers("Records & Files", [
-          {w: "stat", icon: "file", q: "Items tracked", a: invCount != null ? invCount.toLocaleString() : "—", sub: "in the records inventory"},
-          {w: "stat", span: 1, icon: "check", q: "Room inventory", a: "Soon", sub: "not wired yet", k: "off"},
-          {w: "stat", span: 1, icon: "check", q: "File registry", a: "Soon", sub: "not wired yet", k: "off"}
+          {w: "stat", icon: "file", q: "Items tracked", a: invCount != null ? invCount.toLocaleString() : "—", sub: inv.cats.length ? inv.cats.length + " categories · " + inv.places + " storage spots" : "in the records inventory"},
+          {w: "chips", q: "Biggest categories", chips: inv.cats.slice(0, 4).map(function (c) { return {l: c.k, v: String(c.n), pct: Math.round(c.n / Math.max(1, inv.cats[0].n) * 100)}; })},
+          {w: "stat", span: 1, icon: "alert", q: "Essential", a: String(inv.essential), sub: "marked essential", k: "n"},
+          {w: "stat", span: 1, icon: "file", q: "Digital copy", a: String(inv.digital), sub: invCount ? Math.round(inv.digital / invCount * 100) + "% scanned" : "", k: "n"},
+          {w: "list", q: "Essential, hard to replace (" + inv.hard.length + ")", list: inv.hard.slice(0, 3).map(function (r) { return {a: r.name, sub: r.cat}; })}
         ], REC_INV_CACHE.err ? CC.feedHealth(null, 24, REC_INV_CACHE.err) : REC_INV_CACHE.rows ? {pct: 100, k: "good", note: "inventory read OK"} : null);
         CC.setCatSummary("Records & Files", line, false, [
           {value: invCount != null ? invCount.toLocaleString() : "—", label: "Inventory items"},

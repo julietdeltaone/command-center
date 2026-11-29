@@ -382,7 +382,7 @@
           h("div", {class: "w4-mbar thin"}, h("u", {style: "width:" + pc + "%;" + (c.k && STATE_COL[c.k] ? "background:" + STATE_COL[c.k] : "")})));
       })));
     } else if (w === "list") {
-      el = h("div", {class: cls}, head(r), h("ol", {class: "w4-list"}, r.list.length ? r.list.map(function (it) {
+      el = h("div", {class: cls}, head(r), h("ol", {class: "w4-ol"}, r.list.length ? r.list.map(function (it) {
         return h("li", null, h("b", {style: kStyle(it.k)}, clean(it.a)), it.sub ? h("small", null, clean(it.sub)) : null);
       }) : h("li", null, h("small", null, "Nothing yet"))));
     } else {

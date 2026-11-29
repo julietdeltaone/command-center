@@ -389,7 +389,7 @@
         var lastT = null; if (lastC) { var mm = /^(\d{4})-(\d{2})-(\d{2})/.exec(lastC.d); if (mm) lastT = new Date(+mm[1], +mm[2] - 1, +mm[3], 12).getTime(); }
         CC.setCatAnswers("Business", {answers: [
           {w: "stat", span: 1, icon: "inbox", q: "Waiting on you", a: String(L.c.you), sub: L.c.you === 1 ? "client" : "clients", k: L.c.you ? "bad" : "good"},
-          {w: "stat", span: 1, icon: "send", q: "Waiting on clients", a: String(L.c.client), sub: L.c.client === 1 ? "client" : "clients", k: "n"},
+          {w: "stat", span: 1, icon: "send", q: "With clients", a: String(L.c.client), sub: L.c.client === 1 ? "client" : "clients", k: "n"},
           {w: "cal", q: "Next shoot", t: L.c.nextT, a: L.c.nextT ? new Date(L.c.nextT).toLocaleDateString([], {weekday: "long", month: "long", day: "numeric", year: "numeric"}) : "None booked", k: L.c.nextD != null && L.c.nextD <= 2 ? "warn" : null},
           {w: "chips", q: "Days since your last post", chips: sw.model.channels.map(function (r) { return {l: short[r.name] || r.name, v: r.d == null ? "—" : r.d + "d", k: r.k, pct: r.d == null ? 0 : Math.min(100, r.d / ((r.target || 7) * 3) * 100)}; })},
           {w: "ago", q: "Last competitor post", icon: "trend", t: lastT, a: lastC ? lastC.n : (PULSE.err ? "Couldn't read Pulse" : "Reading…"), sub: lastC ? "on Instagram · " + dshort(lastC.d) : ""}

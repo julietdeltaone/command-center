@@ -528,12 +528,12 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .w4-gauge{display:flex;flex-direction:column;gap:1px;min-width:0}
 .w4-gauge i{font-style:normal;font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .w4-gauge b{font-size:15px;font-weight:800;color:var(--text)}
-.w4-list{list-style:none;margin:3px 0 0;padding:0;display:flex;flex-direction:column;justify-content:space-around;gap:3px;counter-reset:wl;flex:1 1 auto;min-height:0}
-.w4-list li{display:flex;align-items:baseline;gap:7px;min-width:0;counter-increment:wl}
-.w4-list li::before{content:counter(wl);font-family:var(--mono);font-size:10px;color:var(--muted);flex:none;width:10px}
-.w4-list li b{font-size:12.5px;font-weight:700;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
-.w4-list li small{font-size:11px;color:var(--muted);flex:none;white-space:nowrap}
-.w4-list{justify-content:space-evenly}
+.w4-ol{list-style:none;margin:3px 0 0;padding:0;display:flex;flex-direction:column;justify-content:space-around;gap:3px;counter-reset:wl;flex:1 1 auto;min-height:0}
+.w4-ol li{display:flex;align-items:baseline;gap:7px;min-width:0;counter-increment:wl}
+.w4-ol li::before{content:counter(wl);font-family:var(--mono);font-size:10px;color:var(--muted);flex:none;width:10px}
+.w4-ol li b{font-size:12.5px;font-weight:700;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
+.w4-ol li small{font-size:11px;color:var(--muted);flex:none;white-space:nowrap}
+.w4-ol{justify-content:space-evenly}
 /* Admin v2 dashboard (Nov 28) */
 .adm2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;flex:1 1 auto;min-height:0}
 .adm2[hidden]{display:none}
@@ -709,7 +709,7 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .tx-years .tx-m i{max-height:clamp(24px,4.4vh,50px);aspect-ratio:auto;height:clamp(24px,4.4vh,50px)}
 .tx-years .hc-foot{flex:0 0 auto}
 /* Uber / Taxi > Weekend nights (Nov 28): one heat ramp for every rate; status tones good/watch/low */
-.wn{--wn-good:#34c38f;--wn-watch:#f0a33a;--wn-low:#7c8597;--wn-win:#f9c74f}
+.wn,.rd{--wn-good:#34c38f;--wn-watch:#f0a33a;--wn-low:#7c8597;--wn-win:#f9c74f}
 .wn-heatwrap{display:flex;flex-direction:column;height:100%;gap:8px}
 .wn-heat{flex:1 1 auto;display:grid;grid-auto-rows:minmax(0,1fr);grid-template-rows:auto;gap:4px;min-height:0}
 .wn-hh{font-size:10.5px;color:var(--muted);text-align:center;align-self:end;padding-bottom:2px;border-bottom:2px solid transparent}
@@ -757,3 +757,99 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .wn-ro{font-size:11px;line-height:1.3;padding:3px 6px 3px 0}.wn-ros{gap:2px}
 .wn-rk{padding:6px 10px}
 }
+/* Rides (Nov 29): Uber + Taxi on one page */
+.rd-heatwrap{display:flex;flex-direction:column;height:100%;gap:8px}
+.rd-heat{flex:1 1 auto;display:grid;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr);gap:3px;min-height:0}
+.rd-hh{font-size:10px;color:var(--muted);text-align:left;align-self:end;white-space:nowrap;border-bottom:2px solid transparent;padding-bottom:2px}
+.rd-hh.win{border-bottom-color:var(--wn-win)}
+.rd-rl{font-size:11.5px;font-weight:700;align-self:center;color:var(--muted)}
+.rd-rl.wk{color:var(--text)}
+.rd-c{border-radius:4px;background:rgba(255,255,255,.035);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;min-height:22px}
+.rd-c.win{box-shadow:inset 0 0 0 1px rgba(249,199,79,.55)}
+.rd-pb{display:flex;flex-direction:column;gap:10px;height:100%}
+.rd-next{display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.rd-next .w4-calpage{--c:var(--wn-win)}
+.rd-next-t{display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0}
+.rd-l{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.rd-next-t b{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.rd-next-t small,.rd-wx small{font-size:11px;color:var(--muted)}
+.rd-wx{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;padding-left:12px;border-left:1px solid var(--line)}
+.rd-wx b{font-size:20px;font-weight:800}
+.rd-tips{flex:1 1 auto;justify-content:space-evenly}
+.rd-link{align-self:flex-start;background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
+.rd-link:hover{border-color:var(--wn-win)}
+.rd-key{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.rd-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:6px}
+.rd-yr{display:flex;flex-direction:column;gap:8px;height:100%}
+.rd-years{flex:1 1 auto;display:flex;align-items:flex-end;gap:12px;min-height:60px}
+.rd-ycol{flex:1 1 0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-width:0}
+.rd-ycol b{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.rd-ystack{width:100%;max-width:56px;display:flex;flex-direction:column;border-radius:5px 5px 0 0;overflow:hidden}
+.rd-ystack i{display:block;min-height:2px}
+.rd-ycol span{font-size:11px;color:var(--text);font-weight:700}
+.rd-ycol small{font-size:10px;color:var(--muted)}
+.rd-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;height:64px;flex:none}
+.rd-m{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.rd-mbar{flex:1 1 auto;width:100%;display:flex;align-items:flex-end;background:rgba(255,255,255,.035);border-radius:4px;overflow:hidden}
+.rd-mstack{width:100%;display:flex;flex-direction:column}
+.rd-mstack i{display:block}
+.rd-m b{font-size:10px;font-weight:800;line-height:1;min-height:10px}
+.rd-m span{font-size:9.5px;color:var(--muted);line-height:1}
+.rd-m.fut{opacity:.35}
+.rd-rec{display:flex;flex-direction:column;gap:10px;height:100%}
+.rd-mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rd-mini>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;min-width:0}
+.rd-mini span{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-mini b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.rd-mini small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-feed{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-height:0}
+.rd-fi{display:grid;grid-template-columns:44px minmax(0,1fr) auto minmax(0,.7fr) 52px;align-items:center;gap:10px;padding:5px 2px;border-bottom:1px solid var(--line);font-size:12px}
+.rd-fi:last-child{border-bottom:0}
+.rd-src{font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;text-align:center;padding:2px 0;border-radius:4px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.rd-fd{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-fi b{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.rd-fi small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-fi em{font-style:normal;color:var(--muted);text-align:right;font-size:11px;white-space:nowrap}
+@media (max-height:960px){.rd-c{font-size:9.5px;min-height:18px}.rd-next{padding:8px 10px}.rd-next-t b{font-size:19px}.rd-fi{padding:3px 2px}.rd-months{height:54px}}
+/* Weekend report v2 (Nov 29) */
+.wn-mxwrap{display:flex;flex-direction:column;gap:8px;height:100%}
+.wn-mx{flex:1 1 auto;display:grid;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr);gap:4px;min-height:0}
+.wn-mxh{font-size:10px;color:var(--muted);text-align:center;align-self:end;white-space:nowrap}
+.wn-mxl{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text);min-width:0;line-height:1.2}
+.wn-mxl i{flex:none;width:8px;height:8px;border-radius:2px}
+.wn-mxc{border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(255,255,255,.04)}
+.wn-mxc b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.wn-mxc small{font-size:9.5px;opacity:.8;line-height:1}
+.wn-mxc.thin{border:1px dashed var(--line);color:var(--muted)}
+.wn-mxc.thin b{font-size:11px;font-weight:600}
+.wn-scbox{display:flex;flex-direction:column;gap:6px;height:100%}
+.wn-scwrap{flex:1 1 auto;min-height:0;position:relative}
+.wn-sc{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wn-sc .g{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.wn-sc text{fill:var(--muted);font-size:9px}
+.wn-sc .fit{stroke:#e9ecf2;stroke-width:1.5;stroke-dasharray:5 4;opacity:.7;vector-effect:non-scaling-stroke}
+.wn-sckey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;color:var(--muted)}
+.wn-sckey span{display:flex;align-items:center;gap:5px}
+.wn-sckey i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.wn-sckey i.fit{width:14px;height:0;border-radius:0;border-top:1.5px dashed #e9ecf2}
+.wn-mo{display:flex;flex-direction:column;gap:6px;height:100%}
+.wn-cols{flex:1 1 auto;display:flex;align-items:stretch;gap:5px;min-height:0}
+.wn-col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.wn-col b{font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;min-height:11px}
+.wn-colb{flex:1 1 auto;width:100%;display:flex;align-items:flex-end;background:rgba(255,255,255,.035);border-radius:4px;overflow:hidden;min-height:20px}
+.wn-colb i{display:block;width:100%;border-radius:4px 4px 0 0}
+.wn-col span{font-size:10px;color:var(--text);line-height:1}
+.wn-col small{font-size:9px;color:var(--muted);line-height:1;min-height:9px}
+.wn-col.low{opacity:.45}
+/* Wall widget fit (Nov 29, JD: things getting cut off). Rows size to their content first, then share
+   the rest, so a calendar or list widget gets the height it needs and a bar chart gives some back. */
+.wv3-body.w4-grid{grid-auto-rows:minmax(min-content,1fr)}
+.w4{justify-content:safe center}
+.w4-list{padding:8px 11px}
+.w4-ol li small{margin-left:auto}
+.w4-cal .w4-line{-webkit-line-clamp:1}
+.w4-cal .w4-big,.w4-cal small,.w4-ago small,.w4-stat-txt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w4-ago .w4-line.strong{font-size:13.5px}
+.w4-s1 .w4-q span{white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+.w4-s1 small{-webkit-line-clamp:1;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+.w4-bars .w4-cols{min-height:34px}

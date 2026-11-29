@@ -909,10 +909,10 @@
         var e = w * (1 + rp / 30); if (!best || e > best.e) best = {e: e, w: w, rp: rp, ex: r[iE], t: t};
       });
     }
-    rows.push({w: "stat", span: 1, icon: "lift", q: "Best 1RM, last week", a: best ? Math.round(best.e) + " lb" : PW.rows ? "No lifting" : "Reading…", sub: best ? best.ex + " · " + best.w + "×" + best.rp : ""});
+    rows.push({w: "stat", span: 1, icon: "lift", q: "Best lift 7d", a: best ? Math.round(best.e) + " lb" : PW.rows ? "No lifting" : "Reading…", sub: best ? best.ex : ""});
     var bc = null;
     if (m) Object.keys(m.days).forEach(function (k) { var o = m.days[k]; if (o.t >= wkStart && o.t < wkEnd && o.cardioMin && (!bc || o.cardioMin > bc.cardioMin)) bc = o; });
-    rows.push({w: "stat", span: 1, icon: "run", q: "Best cardio, last week", a: bc ? Math.round(bc.cardioMin) + " min" : m ? "None" : "Reading…", sub: bc ? Object.keys(bc.cardioEx).join(", ") + " · " + fmtDay(bc.t) : "", k: bc ? "good" : "warn"});
+    rows.push({w: "stat", span: 1, icon: "run", q: "Best cardio 7d", a: bc ? Math.round(bc.cardioMin) + " min" : m ? "None" : "Reading…", sub: bc ? fmtDay(bc.t) : "", k: bc ? "good" : "warn"});
     var sm = CC.body && CC.body.sleepModel ? CC.body.sleepModel(21) : null, avgS = null, nS = 0, newestS = null;
     if (sm) {
       var byDate = {};

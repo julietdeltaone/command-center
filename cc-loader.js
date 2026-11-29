@@ -2,7 +2,10 @@
    One calm full-screen panel: the wordmark, a single progress bar that only ever moves forward,
    a row of the 10 category icons that light up as each card gets its data, and one line of text
    saying what is loading and roughly how long is left. No rings, no animated arcs.
-   Closes when all 10 cards report, after 30 s, or on click / Esc. Never blocks the app. */
+   Closes when all 10 cards report, after 30 s, or on click / Esc. Never blocks the app.
+   Nov 29 (JD: "it's to replace the loading skeletons ... as soon as it loads, it's gone"): while the
+   loader is up the app underneath is hidden (no skeletons painting behind it), and it closes only
+   once the home cards have actually drawn their answers, not when the data lands 500 ms earlier. */
 (function () {
   "use strict";
   var cfg = null;
@@ -15,12 +18,15 @@
   ];
   var typical = 9000;
   try { var v = +localStorage.getItem("cc_load_ms"); if (v > 2000 && v < 30000) typical = v; } catch (e) {}
-  var t0 = Date.now(), done = false, shownP = 0;
+  var t0 = Date.now(), done = false, shownP = 0, readyAt = 0;
+  var onWall = function () { var hs = location.hash.replace(/^#\/?/, ""); return !hs || hs === "wall"; };
+  document.documentElement.classList.add("ccl-on");
 
   var css = document.createElement("style");
   css.textContent =
-    "#ccl{position:fixed;inset:0;z-index:99999;background:#0b0d12;color:#e9ecf2;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;opacity:1;transition:opacity .4s ease;cursor:pointer}" +
+    "#ccl{position:fixed;inset:0;z-index:99999;background:#0b0d12;color:#e9ecf2;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;opacity:1;transition:opacity .22s ease;cursor:pointer}" +
     "#ccl.out{opacity:0;pointer-events:none}" +
+    "html.ccl-on #app,html.ccl-on .sk{visibility:hidden}" +
     "#ccl .ccl-box{width:min(720px,86vw);display:flex;flex-direction:column;gap:28px}" +
     "#ccl .ccl-wm{font-size:12px;font-weight:700;letter-spacing:.34em;color:rgba(255,255,255,.55)}" +
     "#ccl .cclicons{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}" +
@@ -50,7 +56,9 @@
   function finish() {
     if (done) return; done = true;
     try { localStorage.setItem("cc_load_ms", String(Math.min(30000, Date.now() - t0))); } catch (e) {}
-    root.classList.add("out"); setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 450);
+    document.documentElement.classList.remove("ccl-on");
+    if (!window.D) { try { if (window.CC && CC.api && CC.api.render) CC.api.render(); } catch (e) {} } // skipped early: show the skeleton now
+    root.classList.add("out"); setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 260);
     document.removeEventListener("keydown", onKey);
   }
   function onKey(e) { if (e.key === "Escape") finish(); }
@@ -74,8 +82,15 @@
       nowEl.textContent = !hub ? "Connecting to the hub" : next ? "Loading " + next + " (" + n + " of 10 ready)" : "Ready";
       var rem = Math.ceil((typical - el) / 1000);
       leftEl.textContent = n === CATS.length ? "" : rem > 1 ? "about " + rem + " s left" : "almost done";
-      if (n === CATS.length) { clearInterval(timer); setTimeout(finish, 250); }
-      else if (el > 30000) finish();
+      /* Ready = the page underneath has really painted: on the home wall, all 10 cards drawn with
+         answers (no "Reading..." placeholders); on any other page, hub data in and no skeleton. */
+      var app = document.getElementById("app");
+      var drawn = onWall()
+        ? n === CATS.length && document.querySelectorAll(".wv3-tile").length >= CATS.length && !document.querySelector(".wv3-wait")
+        : !!window.D && !!app && app.children.length > 0 && !app.querySelector(".sk");
+      if (drawn) { if (!readyAt) readyAt = Date.now(); else if (Date.now() - readyAt > 120) { clearInterval(timer); finish(); } }
+      else readyAt = 0;
+      if (el > 30000) finish();
     } catch (e) { finish(); }
   }, 150);
 })();
