@@ -1544,8 +1544,8 @@
         for (var wi = 6; wi >= 0; wi--) { var wt = Date.now() - wi * 86400000; wk.push(byDay ? byDay[dayKey2(wt)] || 0 : 0); wl.push(new Date(wt).toLocaleDateString("en-US", {weekday: "narrow"})); }
         answers("Personal", [
           {w: "cal", q: "Next on the calendar", t: nextE ? nextE.t : null, a: nextE ? nextE.ti.slice(0, 60) : "Nothing coming up", sub: nextE ? whenTxt(nextE.t) : ""},
-          {w: "stat", span: 1, icon: "msg", q: "Messages today", a: PC.messages.rows ? String(byDay[today] || 0) : "—", sub: PC.messages.rows ? (byDay[dayKey2(Date.now() - 86400000)] || 0) + " yesterday" : ""},
-          {w: "stat", span: 1, icon: "bell", q: "Open reminders", a: rem != null && rem !== "" ? String(rem) : "—", sub: "reminders"},
+          {w: "stat", span: 1, icon: "msg", q: "Messages", a: PC.messages.rows ? String(byDay[today] || 0) : "—", sub: PC.messages.rows ? (byDay[dayKey2(Date.now() - 86400000)] || 0) + " yesterday" : ""},
+          {w: "stat", span: 1, icon: "bell", q: "Reminders", a: rem != null && rem !== "" ? String(rem) : "—", sub: "reminders"},
           {w: "bars", q: "Messages, last 7 days", values: PC.messages.rows ? wk : [], labels: wl, a: PC.messages.rows ? wk.reduce(function (x, y) { return x + y; }, 0) + " total" : "—"},
           {w: "meter", q: "Phone battery", a: b3 != null ? b3 + "%" : "—", pct: b3 || 0, sub: t3 ? "read " + ago(t3) : "", k: b3 == null ? null : b3 < 20 ? "bad" : b3 < 40 ? "warn" : "good"}
         ], CC.feedHealth(t3, 1, PC.device.err));
@@ -2030,7 +2030,7 @@
         var openT = tqTasks().filter(function (o) { return tqStatusCls(o.status) !== "good" && !/archiv|cancel|won.?t/i.test(o.status); }).length;
         answers("Hub Core / Admin", [
           {w: "stat", span: 1, icon: "check", q: "Healthy", a: okN + " / " + R.length, sub: Math.round(okN / R.length * 100) + "% on schedule", k: okN / R.length >= 0.85 ? "good" : "warn"},
-          {w: "stat", span: 1, icon: "alert", q: "Need attention", a: String(R.length - okN), sub: openT + " open tasks", k: R.length - okN ? "warn" : "good"},
+          {w: "stat", span: 1, icon: "alert", q: "Needs you", a: String(R.length - okN), sub: openT + " open tasks", k: R.length - okN ? "warn" : "good"},
           {w: "list", rows: 2, q: "Last routines run", list: recent.map(function (x) {
             return {a: x.name, sub: ago(x.t) + (x.status ? " · " + x.status : ""), k: /fail|error/i.test(x.status) ? "bad" : x.h.cls === "good" ? "good" : "warn"};
           })}

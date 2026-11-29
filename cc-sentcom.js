@@ -218,7 +218,7 @@
     }).addTo(m);
     MAP.map = m; MAP.layer = L.layerGroup().addTo(m);
     /* Keep the map sized to its box when the window or layout changes (no grey strips). */
-    if (window.ResizeObserver) new ResizeObserver(function () { if (MAP.map) MAP.map.invalidateSize({pan: false}); }).observe(el);
+    if (window.ResizeObserver) new ResizeObserver(function () { if (!MAP.map) return; if (MAP.needFit) fitMap(false); else if (el.clientWidth > 10) MAP.map.invalidateSize({pan: false}); }).observe(el);
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
   function whenStr(t, dateOnly) {
@@ -238,8 +238,19 @@
         "</dd><dt>Source</dt><dd>" + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + esc(p.src || "Open source") + "</a>" : esc(p.src || "Not given")) + "</dd></dl></div>", {maxWidth: 280, autoPanPadding: [20, 20]});
       mk.addTo(MAP.layer); b.push([p.lat, p.lng]);
     });
-    if (b.length) MAP.map.flyToBounds(L.latLngBounds(b).pad(0.35), {maxZoom: 13, duration: 0.6});
-    else MAP.map.flyTo([44.669, -74.985], 11, {duration: 0.6});
+    MAP.bounds = b; fitMap(true);
+  }
+  /* Only move the camera when the map box is on screen with a real size (a page warmed off-screen
+     has a 0 x 0 box, and animating there throws). The ResizeObserver calls this again once it shows. */
+  function fitMap(animate) {
+    var el = MAP.el, m = MAP.map; if (!m || !el || !el.isConnected || el.clientWidth < 10 || el.clientHeight < 10) { MAP.needFit = true; return; }
+    MAP.needFit = false;
+    try {
+      m.invalidateSize({pan: false});
+      var b = MAP.bounds || [];
+      if (b.length) { var bb = L.latLngBounds(b).pad(0.35); if (animate) m.flyToBounds(bb, {maxZoom: 13, duration: 0.6}); else m.fitBounds(bb, {maxZoom: 13, animate: false}); }
+      else if (animate) m.flyTo([44.669, -74.985], 11, {duration: 0.6}); else m.setView([44.669, -74.985], 11, {animate: false});
+    } catch (e) { console.warn("[sentcom] fit", e); }
   }
 
   /* ---------- small chart helpers ---------- */
@@ -294,7 +305,7 @@
       }}, f[1]));
     });
 
-    withLeaflet(function () { ensureMap(); MAP.lastSig = ""; paint(); setTimeout(function () { if (MAP.map) MAP.map.invalidateSize(); }, 60); });
+    withLeaflet(function () { ensureMap(); MAP.lastSig = ""; paint(); setTimeout(function () { fitMap(false); }, 80); });
     setTimeout(function () { if (LEAF.state === "failed" && MAP.el) MAP.el.innerHTML = '<div class="sc-map-ph">Map library could not load. The feed and stats still work.</div>'; }, 8000);
 
     var _raf = null;
@@ -321,7 +332,7 @@
         if (!e.pl) { unplaced++; return; }
         pts.push({id: "e" + i + e.title.slice(0, 12), lat: e.pl.lat, lng: e.pl.lng, type: EVT, what: e.title, where: e.place || e.pl.name, when: whenStr(e.t, true), src: e.src, link: e.link});
       });
-      drawMarkers(pts);
+      try { drawMarkers(pts); } catch (e) { console.warn("[sentcom] markers", e); }
       var legendTypes = {}; pts.forEach(function (p) { legendTypes[p.type.k] = (legendTypes[p.type.k] || 0) + 1; });
       mapNote.innerHTML = "";
       Object.keys(legendTypes).forEach(function (k) { var t = TYPE_BY[k]; mapNote.appendChild(h("span", {class: "sc-lg"}, h("i", {style: "color:" + t.c}, icon(t.d, 11)), t.l + " " + legendTypes[k])); });

@@ -467,6 +467,14 @@
      after the wall paints, any card whose widgets overflow gives back room: list widgets drop their
      last rows first (never below two), then the last widget in the card goes. Nothing is cut mid-line. */
   function fitTiles(root) {
+    /* Labels first: a label that does not fit tightens its spacing, then steps down a size; only if it
+       still does not fit does it wrap to a second line. Never an ellipsis on a label. */
+    Array.prototype.forEach.call(root.querySelectorAll(".w4-q span, .w4-gauge i"), function (sp) {
+      if (sp.scrollWidth <= sp.clientWidth + 1) return;
+      sp.style.letterSpacing = ".02em"; if (sp.scrollWidth <= sp.clientWidth + 1) return;
+      sp.style.fontSize = "9px"; if (sp.scrollWidth <= sp.clientWidth + 1) return;
+      sp.style.whiteSpace = "normal"; sp.style.textOverflow = "clip"; sp.style.lineHeight = "1.15";
+    });
     Array.prototype.forEach.call(root.querySelectorAll(".wv3-body.w4-grid"), function (b) {
       var guard = 0;
       while (b.scrollHeight > b.clientHeight + 1 && guard++ < 12) {
