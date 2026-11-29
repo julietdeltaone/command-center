@@ -126,18 +126,33 @@
     if (!opts.rows) { gridWrap.appendChild(h("div", {class: "cat-loading"}, h("div", {class: "cat-spinner"}), opts.loadingText || "Reading…")); return; }
     if (!opts.rows.length) { gridWrap.appendChild(h("div", {class: "ov-empty"}, "No rows yet.")); return; }
     var rows = opts.rows.slice();
+    /* Nov 29 (JD: "always the most recent stuff first"): a table opens sorted newest first on its main
+       date column (an event/trip/run date before an updated_at stamp). Clicking a header still re-sorts. */
+    if (state.sortIdx == null && !state.userSorted) {
+      var best = -1, bestScore = 0;
+      opts.cols.forEach(function (c, i) {
+        if (!c.sortVal) return;
+        var L = String(c.label || "").toLowerCase(), sc = c.isDate ? 2 : /date|when|time|day|captured/.test(L) ? 1 : 0;
+        if (sc && /updated|modified|synced|imported|loaded/.test(L)) sc -= 0.5;
+        if (sc > bestScore) { bestScore = sc; best = i; }
+      });
+      if (best > -1) { state.sortIdx = best; state.sortDir = -1; }
+    }
     if (state.sortIdx != null && opts.cols[state.sortIdx] && opts.cols[state.sortIdx].sortVal) {
       var sv = opts.cols[state.sortIdx].sortVal;
       rows.sort(function (a, b) {
         var av = sv(a), bv = sv(b);
-        var cmp = (typeof av === "number" && typeof bv === "number") ? av - bv : String(av == null ? "" : av).localeCompare(String(bv == null ? "" : bv));
+        /* empty and rejected (impossible) dates always sink to the bottom, whichever way it is sorted */
+        var an = av == null || av === "", bn = bv == null || bv === "";
+        if (an || bn) return an === bn ? 0 : an ? 1 : -1;
+        var cmp = (typeof av === "number" && typeof bv === "number") ? av - bv : String(av).localeCompare(String(bv));
         return cmp * state.sortDir;
       });
     }
     var table = h("table", {class: "hp-grid"});
     table.appendChild(h("thead", null, h("tr", null, opts.cols.map(function (c, i) {
       var sortable = !!c.sortVal;
-      return h("th", {onclick: sortable ? function () { state.sortDir = state.sortIdx === i ? -state.sortDir : 1; state.sortIdx = i; opts.repaint(); } : null},
+      return h("th", {onclick: sortable ? function () { state.userSorted = true; state.sortDir = state.sortIdx === i ? -state.sortDir : (c.isDate ? -1 : 1); state.sortIdx = i; opts.repaint(); } : null},
         c.label, state.sortIdx === i ? h("i", {class: "hp-sort"}, state.sortDir > 0 ? "↑" : "↓") : null);
     }))));
     var tbody = h("tbody", null);
@@ -194,7 +209,9 @@
         var state = tabDef._state || (tabDef._state = {sortIdx: null, sortDir: -1, selRow: null, obs: null});
         function repaint() {
           var colDefs = tabDef.cols ? tabDef.cols(cache.header || []) : autoColumns(cache.header || []);
-          paintGrid(gridWrap, state, {rows: cache.rows, err: cache.err, cols: colDefs, repaint: repaint, loadingText: readingText(tabDef.label, cache)});
+          /* tabs flagged dedupe show one row per id (CENTCOM Feed has repeat appends) */
+          var rowsIn = cache.rows && tabDef.dedupe && cache.header ? dedupeFeed(cache.rows, cache.header) : cache.rows;
+          paintGrid(gridWrap, state, {rows: rowsIn, err: cache.err, cols: colDefs, repaint: repaint, loadingText: readingText(tabDef.label, cache)});
         }
         repaint();
         if (!cache.rows && !cache.err) loadSheet(tabDef.sheetId || sheetId, tabDef.gid, api, cache, repaint, tabDef.cap || 2000, tabDef.label);
@@ -204,15 +221,31 @@
     };
   }
 
+  /* Date sanity for tables (Nov 29, JD saw 1844 and 1944 from bad parsing). A date before 1990 or more
+     than two years ahead cannot belong to any of these sheets, so it is not trusted: it sorts to the
+     bottom and shows the raw value with a "check date" flag instead of a confident formatted date. */
+  function goodTime(v, minYear, aheadDays) {
+    var t = ms(v); if (t == null) return null;
+    var y = new Date(t).getFullYear();
+    if (y < (minYear || 1990) || t > Date.now() + (aheadDays || 730) * 86400000) return null;
+    return t;
+  }
+  CC.goodTime = goodTime;
+  function badDate(v) { return h("span", {class: "hp-baddate", title: "This date looks wrong (bad parse in the sheet). It is kept out of sorting and stats."}, fmtCell(v), h("i", null, "check date")); }
+  function dateCell(v, minYear, aheadDays) {
+    if (v == null || v === "") return "";
+    return goodTime(v, minYear, aheadDays) == null && ms(v) != null ? badDate(v) : fmtDate(v);
+  }
   /* Auto-generate column defs from a header row */
   function autoColumns(header) {
     return header.map(function (name, i) {
-      var isDate = /date|time|captured|run_time/i.test(name);
+      var isDate = /date|time|captured|run_time|^when$|_at$|^day$|^night_of$/i.test(name);
       var isNum = /amount|count|balance|total|followers|following/i.test(name);
       return {
         label: name.replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); }),
-        sortVal: isDate ? function (r) { return ms(r[i]); } : isNum ? function (r) { return numAt(r, i); } : function (r) { return r[i]; },
-        render: isDate ? function (r) { return fmtDate(r[i]); } : function (r) { return fmtCell(r[i]); }
+        isDate: isDate,
+        sortVal: isDate ? function (r) { return goodTime(r[i]); } : isNum ? function (r) { return numAt(r, i); } : function (r) { return r[i]; },
+        render: isDate ? function (r) { return dateCell(r[i]); } : function (r) { return fmtCell(r[i]); }
       };
     });
   }
@@ -2511,6 +2544,12 @@
     return page;
   };
 
+  /* Nov 29: the Sentcom page (cc-sentcom.js) replaces the view above; it shares these caches and helpers. */
+  CC._centcom = {sheet: CENTCOM_SHEET, gids: {feed: CENTCOM_FEED_GID, scanner: CENTCOM_SCANNER_GID, sources: CENTCOM_SOURCES_GID},
+    caches: {feed: CENTCOM_FEED_CACHE, scanner: CENTCOM_SCANNER_CACHE, sources: CENTCOM_SOURCES_CACHE},
+    loadSheet: loadSheet, dedupeFeed: dedupeFeed, sourceLabel: sourceLabel, fmtWhen: fmtWhen, shortTitle: shortTitle,
+    catHead: catHead, mod: mod, canvasBody: canvasBody, modPlaceholder: modPlaceholder, readingText: readingText, col: col, ms: ms, fmtCell: fmtCell, answers: answers};
+
   /* Feed tab on the Information page: this is the archive/browse view, so unlike the dashboard it
      shows every row (no date window) and keeps the full title — but still drops the columns that
      were pure clutter (the raw id, and `kind`, which is "event" on every single row) and flattens
@@ -2520,8 +2559,8 @@
     var iTitle = col(header, "title"), iWhen = col(header, "when"), iPlace = col(header, "place"),
         iLink = col(header, "link"), iSources = col(header, "sources"), iGrade = col(header, "grade");
     return [
-      {label: "Title", sortVal: function (r) { return iTitle != null ? r[iTitle] : ""; }, render: function (r) { return fmtCell(iTitle != null ? r[iTitle] : ""); }},
-      {label: "When", sortVal: function (r) { return iWhen != null ? ms(r[iWhen]) : null; }, render: function (r) { return iWhen != null ? fmtWhen(r[iWhen]) : "—"; }},
+      {label: "Title", sortVal: function (r) { return iTitle != null ? r[iTitle] : ""; }, render: function (r) { return CC.noEmoji ? CC.noEmoji(fmtCell(iTitle != null ? r[iTitle] : "")) : fmtCell(iTitle != null ? r[iTitle] : ""); }},
+      {label: "When", isDate: true, sortVal: function (r) { return iWhen != null ? goodTime(r[iWhen], 2015, 270) : null; }, render: function (r) { return iWhen == null ? "—" : goodTime(r[iWhen], 2015, 270) == null ? badDate(r[iWhen]) : fmtWhen(r[iWhen]); }},
       {label: "Place", sortVal: function (r) { return iPlace != null ? r[iPlace] : ""; }, render: function (r) { return (iPlace != null && r[iPlace]) ? fmtCell(r[iPlace]) : "—"; }},
       {
         label: "Source",
@@ -2546,7 +2585,7 @@
   }
 
   CC.views.LocalCENTCOMData = infoPage(CENTCOM_SHEET, [
-    {id: "feed", label: "Feed (packets)", gid: CENTCOM_FEED_GID, cap: 3000, cols: centcomFeedCols},
+    {id: "feed", label: "Feed (packets)", gid: CENTCOM_FEED_GID, cap: 6000, cols: centcomFeedCols, dedupe: true},
     {id: "events", label: "Events", gid: CENTCOM_EVENTS_GID, cap: 3000},
     {id: "scanner", label: "Scanner", gid: CENTCOM_SCANNER_GID, cap: 1000},
     {id: "sources", label: "Sources", gid: CENTCOM_SOURCES_GID, cap: 500},

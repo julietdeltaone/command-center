@@ -223,6 +223,8 @@
      k (good / warn / bad / n) so the Wall can colour them. Every call schedules one debounced Wall
      repaint, so tiles fill in as each category's data lands instead of waiting for a click. */
   var _wallT = null;
+  /* Display names that differ from the internal category key (Nov 29: JD renamed Local / CENTCOM to Sentcom). */
+  CC.catLabel = {"Local / CENTCOM": "Sentcom"};
   CC.setCatSummary = function (name, line, placeholder, stats, hero) {
     CC.catSummary[name] = {line: line, placeholder: !!placeholder, updatedAt: Date.now(), stats: Array.isArray(stats) ? stats.slice(0, 3) : null, hero: typeof hero === "function" ? hero : null};
     if (_wallT) clearTimeout(_wallT);

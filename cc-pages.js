@@ -338,6 +338,11 @@
     var d0 = new Date(); d0.setHours(0, 0, 0, 0); var dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - d0) / 86400000);
     return dd === 1 ? "tomorrow" : "in " + dd + " days";
   }
+  /* Date-only items (no real time): count whole days, never "in 23 h" for tomorrow. */
+  function dayCount(t) {
+    var d0 = new Date(); d0.setHours(0, 0, 0, 0); var dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - d0) / 86400000);
+    return dd === 0 ? "today" : dd === 1 ? "tomorrow" : dd > 1 ? "in " + dd + " days" : dd === -1 ? "yesterday" : -dd + " days ago";
+  }
   function agoTxt(t) {
     var m = (Date.now() - t) / 60000;
     if (m < 60) return Math.max(1, Math.round(m)) + "m"; if (m < 2880) return Math.round(m / 60) + "h"; return Math.round(m / 1440) + "d";
@@ -353,7 +358,7 @@
       el = h("div", {class: cls},
         h("div", {class: "w4-calpage" + (d ? "" : " off")}, h("i", null, d ? MON[d.getMonth()] : "—"), h("b", null, d ? String(d.getDate()) : "?")),
         h("div", {class: "w4-cal-txt"}, head(r),
-          h("b", {class: "w4-big", style: kStyle(r.k)}, d ? countdown(r.t) : clean(r.a || "Nothing booked")),
+          h("b", {class: "w4-big", style: kStyle(r.k)}, d ? (r.dayOnly ? dayCount(r.t) : countdown(r.t)) : clean(r.a || "Nothing booked")),
           r.a && d ? h("span", {class: "w4-line"}, clean(r.a)) : null,
           r.sub ? h("small", null, clean(r.sub)) : null));
     } else if (w === "ago") {
@@ -370,9 +375,17 @@
     } else if (w === "bars") {
       var vals = r.values || [], mx = Math.max.apply(null, vals.concat([1]));
       el = h("div", {class: cls}, h("div", {class: "w4-barhead"}, head(r), r.a != null ? h("b", {class: "w4-mid", style: kStyle(r.k)}, clean(r.a)) : null),
-        h("div", {class: "w4-cols"}, vals.map(function (v, i) {
-          return h("div", {class: "w4-col", title: (r.labels && r.labels[i] ? r.labels[i] + ": " : "") + v},
-            h("u", {style: "height:" + (v ? Math.max(4, v / mx * 100) : 0) + "%"}), r.labels && r.labels[i] != null ? h("i", null, r.labels[i]) : null);
+        /* Nov 29 (JD: bars "hopping up and down into the numbers"): every column now has the same
+           plot area and the same fixed label slot under a shared baseline, so a labelled day and an
+           unlabelled day start from the same line. Zero is a faint stub, not a missing bar.
+           Optional r.stacks: [[{v, c}], ...] draws each column as coloured segments (by type). */
+        h("div", {class: "w4-cols4"}, vals.map(function (v, i) {
+          var segs = r.stacks && r.stacks[i] ? r.stacks[i].filter(function (sg) { return sg.v > 0; }) : null;
+          var tip = (r.tips && r.tips[i]) || ((r.labels && r.labels[i] ? r.labels[i] + ": " : "") + v);
+          var plot = h("span", {class: "w4-plot"},
+            !v ? h("u", {class: "zero"}) : segs && segs.length ? h("span", {class: "w4-stack", style: "height:" + (v / mx * 100) + "%"}, segs.map(function (sg) { return h("u", {style: "flex:" + sg.v + ";background:" + sg.c}); }))
+              : h("u", {style: "height:" + (v / mx * 100) + "%" + (r.colors && r.colors[i] ? ";background:" + r.colors[i] : "")}));
+          return h("div", {class: "w4-col4", title: tip}, plot, h("i", null, r.labels && r.labels[i] != null ? String(r.labels[i]) : ""));
         })),
         r.sub ? h("small", null, clean(r.sub)) : null);
     } else if (w === "chips") {
@@ -433,12 +446,12 @@
         else {
           var rows = summary && summary.stats && summary.stats.length ? summary.stats : null;
           if (rows) rows.slice(0, 4).forEach(function (s2) { body.appendChild(answerRow({q: s2.label, a: String(s2.value), k: s2.k})); });
-          else body.appendChild(h("div", {class: "wv3-wait"}, summary && summary.line ? summary.line : "Reading…"));
+          else { body.classList.add("sk4"); [2, 1, 1, 2, 2].forEach(function (sp) { body.appendChild(h("div", {class: "sk4-b" + (sp === 1 ? " s1" : "")})); }); body.appendChild(h("span", {class: "wv3-wait", hidden: "hidden"})); }
         }
         var tile = h("button", {type: "button", class: "ov-cat wv2-tile wv3-tile", style: "--c:" + color, onclick: openCat},
           h("div", {class: "wv2-top"},
             h("div", {class: "ov-cat-icon", style: "--c:" + color}, icon),
-            h("div", {class: "wv2-name"}, h("b", null, g.name)),
+            h("div", {class: "wv2-name"}, h("b", null, (CC.catLabel && CC.catLabel[g.name]) || g.name)),
             meter),
           body);
         var ext = extLink(api, g); if (ext) tile.appendChild(ext);
@@ -446,6 +459,23 @@
       });
     }
     page.appendChild(cats);
+    requestAnimationFrame(function () { fitTiles(cats); });
     return page;
   };
+
+  /* Nov 29 (JD: text clipped at the bottom of cards). Cards are fixed height (no-scroll canvas), so
+     after the wall paints, any card whose widgets overflow gives back room: list widgets drop their
+     last rows first (never below two), then the last widget in the card goes. Nothing is cut mid-line. */
+  function fitTiles(root) {
+    Array.prototype.forEach.call(root.querySelectorAll(".wv3-body.w4-grid"), function (b) {
+      var guard = 0;
+      while (b.scrollHeight > b.clientHeight + 1 && guard++ < 12) {
+        var lists = Array.prototype.filter.call(b.querySelectorAll(".w4-ol"), function (ol) { return ol.children.length > 2; });
+        if (lists.length) { var big = lists.sort(function (a, c) { return c.children.length - a.children.length; })[0]; big.removeChild(big.lastElementChild); continue; }
+        var ws = b.querySelectorAll(":scope > .w4"); if (ws.length <= 2) break;
+        b.removeChild(ws[ws.length - 1]);
+      }
+    });
+  }
+  CC.fitTiles = fitTiles;
 })();
