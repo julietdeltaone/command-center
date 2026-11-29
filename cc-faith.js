@@ -48,6 +48,7 @@
       ".fz-body{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px}.fz-nav{display:flex;justify-content:space-between;gap:8px}" +
       ".fz-wait{display:flex;flex-direction:column;gap:6px;align-items:flex-start;color:var(--muted);font-size:13px}" +
       ".fz-th{display:grid;grid-template-columns:130px 1fr 28px;gap:10px;align-items:center;font-size:12.5px;color:var(--text)}.fz-th .bar{height:8px;border-radius:5px;background:var(--line2,rgba(255,255,255,.1));overflow:hidden}.fz-th .bar i{display:block;height:100%;background:var(--accent)}" +
+      ".fz-chips{display:flex;gap:7px;flex-wrap:wrap}.fz-chip{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line2,var(--line));border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--text)}.fz-chip b{font-family:var(--mono);color:var(--accent)}" +
       ".fz-tl{display:flex;flex-direction:column;gap:12px}.fz-tlm{display:flex;flex-direction:column;gap:6px}.fz-tlm h4{margin:0;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.fz-tlr{display:flex;gap:7px;flex-wrap:wrap}" +
       ".fz-tlr span{width:34px;height:34px;border-radius:50%;border:1px solid var(--line2,var(--line));display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--muted);cursor:pointer}.fz-tlr span.ok{background:var(--accent);color:var(--bg,#000);border-color:var(--accent)}.fz-tlr span.on{outline:2px solid var(--text);outline-offset:2px}" +
       "@media(max-width:760px){.fz{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr)}}";
@@ -71,12 +72,13 @@
       var done = all.filter(enriched).length;
       var cur = all.filter(function (s) { return s.date === S.sel; })[0] || all[0];
       if (cur) S.sel = cur.date;
+      var idx = cur ? all.indexOf(cur) : 0, total = Math.max(+series.planned_count || 0, all.length), pct = total ? Math.round((idx + 1) / total * 100) : 0;
       var months = []; all.forEach(function (s) { var d = dateOf(s); if (d) { var m = MON[d.getMonth()]; if (months.indexOf(m) < 0) months.push(m); } });
       var shown = all.filter(function (s) { var d = dateOf(s); return S.month === "All" || (d && MON[d.getMonth()] === S.month); });
 
       host.appendChild(h("div", {class: "fz-top"},
-        h("div", null, h("small", null, (all[0] && all[0].church || "Church") + " · " + (all[0] ? all[0].date.slice(0, 4) : "")), h("h2", null, series.series || "Sermons")),
-        h("div", {class: "fz-prog"}, h("div", {class: "bar"}, h("i", {style: "width:" + (all.length ? Math.round(done / all.length * 100) : 0) + "%"})), h("span", null, done + " of " + all.length + " sermons enriched")),
+        h("div", null, h("small", null, (all[0] && all[0].church || "Church") + " · " + (all[0] ? all[0].date.slice(0, 4) : "")), h("h2", null, series.series || "Sermons"), series.subtitle ? h("small", {style: "text-transform:none;letter-spacing:0"}, series.subtitle) : null),
+        h("div", {class: "fz-prog"}, h("div", {class: "bar"}, h("i", {style: "width:" + pct + "%"})), h("span", null, "Sermon " + (idx + 1) + " of " + total + " \u00b7 " + pct + "%  \u00b7  " + done + " enriched")),
         h("div", {class: "fz-tog"},
           h("button", {type: "button", class: "fz-b" + (S.view === "sermon" ? " on" : ""), onclick: function () { S.view = "sermon"; paint(); }}, "Sermon view"),
           h("button", {type: "button", class: "fz-b" + (S.view === "glance" ? " on" : ""), onclick: function () { S.view = "glance"; paint(); }}, "Series at a glance"))));
@@ -133,7 +135,10 @@
       bd.appendChild(h("div", {class: "fz-sec"}, h("h4", null, "Sermon timeline"), tl));
       var th = h("div", {class: "fz-sec"}, h("h4", null, "Recurring themes"));
       if (!names.length) th.appendChild(h("div", {class: "fz-wait"}, "Themes appear once sermons are enriched."));
-      names.slice(0, 10).forEach(function (n) { th.appendChild(h("div", {class: "fz-th"}, h("span", null, n), h("div", {class: "bar"}, h("i", {style: "width:" + Math.round(counts[n] / max * 100) + "%"})), h("b", null, String(counts[n])))); });
+      var chips = h("div", {class: "fz-chips"});
+      names.slice(0, 12).forEach(function (n) { chips.appendChild(h("span", {class: "fz-chip"}, n, h("b", null, String(counts[n])))); });
+      if (names.length) th.appendChild(chips);
+      names.slice(0, 6).forEach(function (n) { th.appendChild(h("div", {class: "fz-th"}, h("span", null, n), h("div", {class: "bar"}, h("i", {style: "width:" + Math.round(counts[n] / max * 100) + "%"})), h("b", null, String(counts[n])))); });
       bd.appendChild(th);
     }
 
