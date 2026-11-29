@@ -303,9 +303,29 @@
     return {rows: rows, ig: ig, fb: fb, within: within, weeks: weeks, accts: accts, back: fb.filter(function (x) { return /return|back on/i.test(x.note); })};
   }
   function who(x) { return x.u ? "@" + x.u : x.n || "Someone"; }
+  /* Social colour system (Nov 29, JD: colour-code accounts, dates, categories; more contrast on Facebook).
+     Accounts get fixed colours (sorted by name, so each account keeps its colour); dates are coloured
+     by how recent they are; each row carries a category tag from its note. */
+  var SOC_ACCT_PAL = ["#f77fbe", "#f7a54f", "#b48cf2", "#4fbfb0", "#e0d34f", "#5b9bd5"];
+  var SOC_ACCT_COL = {};
+  function acctCol(a) {
+    if (!a) return "#8a93a6";
+    if (!SOC_ACCT_COL[a]) { var n = Object.keys(SOC_ACCT_COL).length; SOC_ACCT_COL[a] = SOC_ACCT_PAL[n % SOC_ACCT_PAL.length]; }
+    return SOC_ACCT_COL[a];
+  }
+  function ageCol(t) { var d = (Date.now() - t) / 86400000; return d < 1.5 ? "#ff7a6b" : d < 7 ? "#f9c74f" : d < 30 ? "#5aa9e6" : "#7c8597"; }
+  function socCat(x, kind) {
+    var n = String(x.note || "");
+    if (/return|back on|came back/i.test(n)) return {l: "Came back", c: "#34c38f"};
+    if (/still gone/i.test(n)) return {l: "Still gone", c: "#ff7a6b"};
+    if (/deactivat|deleted|removed account/i.test(n)) return {l: "Account gone", c: "#8a93a6"};
+    if (/block/i.test(n)) return {l: "Blocked", c: "#d65a8f"};
+    if ((x.accts || []).length > 1) return {l: "Left " + x.accts.length + " accounts", c: "#f7a54f"};
+    return kind === "ig" ? {l: "Unfollowed", c: "#f77fbe"} : {l: "Unfriended", c: "#4f8ef7"};
+  }
 
   CC.views.Social = function (api) {
-    var page = h("div", {class: "hp-wrap hp-canvas so2"});
+    var page = h("div", {class: "hp-wrap hp-canvas so2 so3"});
     page.appendChild(catHead("Social", "social", api));
     var tilesWrap = h("div", {class: "hp-tilesbar"});
     page.appendChild(tilesWrap);
@@ -319,20 +339,25 @@
       var feed = list.length ? h("div", {class: "so2-feed"}, list.slice(0, 40).map(function (x) {
         var link = kind === "ig" && x.u ? "https://www.instagram.com/" + encodeURIComponent(x.u) + "/" : null;
         var nm = h("span", {class: "so2-who"}, h("b", null, who(x)), x.u && x.n ? h("small", null, CC.noEmoji ? CC.noEmoji(x.n) : x.n) : null);
-        return h("div", {class: "so2-item" + (/return|back on/i.test(x.note) ? " back" : "")},
-          h("span", {class: "so2-date"}, h("b", null, new Date(x.t).getDate()), h("i", null, new Date(x.t).toLocaleDateString("en-US", {month: "short"}))),
+        var cat = socCat(x, kind), ac = (x.accts || [x.acct]).filter(Boolean);
+        return h("div", {class: "so2-item so2-c" + (/return|back on/i.test(x.note) ? " back" : ""), style: "--ac:" + (kind === "ig" ? acctCol(ac[0]) : "#4f8ef7")},
+          h("span", {class: "so2-date", style: "--dc:" + ageCol(x.t)}, h("b", null, new Date(x.t).getDate()), h("i", null, new Date(x.t).toLocaleDateString("en-US", {month: "short"}))),
           link ? h("a", {href: link, target: "_blank", rel: "noopener", class: "so2-main"}, nm) : h("span", {class: "so2-main"}, nm),
-          h("span", {class: "so2-meta"}, kind === "ig" ? h("span", {class: "so2-acct"}, (x.accts || [x.acct]).join(" + ")) : null, x.note ? h("small", null, x.note) : null, h("small", null, ago(x.t))));
+          h("span", {class: "so2-meta"},
+            h("span", {class: "so2-tags"}, h("span", {class: "so2-cat", style: "--tc:" + cat.c}, cat.l),
+              kind === "ig" ? ac.map(function (a) { return h("span", {class: "so2-acct2", style: "--tc:" + acctCol(a)}, a); }) : null),
+            h("small", {style: "color:" + ageCol(x.t)}, ago(x.t))));
       })) : modPlaceholder(SOC_UNFOLLOWERS_CACHE.err ? "Couldn't load the watch list" : readingText("unfollow watch", SOC_UNFOLLOWERS_CACHE), SOC_UNFOLLOWERS_CACHE.err || "");
       var top;
       if (kind === "ig") {
         var ks = Object.keys(m.accts).sort(function (a, b) { return m.accts[b] - m.accts[a]; }), mxa = Math.max.apply(null, ks.map(function (k) { return m.accts[k]; }).concat([1]));
-        top = h("div", {class: "so2-top"}, ks.map(function (k) { return h("div", {class: "so2-chip"}, h("i", null, k), h("b", null, String(m.accts[k])), h("div", {class: "w4-mbar thin"}, h("u", {style: "width:" + (m.accts[k] / mxa * 100) + "%"}))); }));
+        ks.slice().sort().forEach(acctCol);
+        top = h("div", {class: "so2-top"}, ks.map(function (k) { return h("div", {class: "so2-chip", style: "--tc:" + acctCol(k)}, h("i", null, k), h("b", null, String(m.accts[k])), h("div", {class: "w4-mbar thin"}, h("u", {style: "width:" + (m.accts[k] / mxa * 100) + "%;background:" + acctCol(k)}))); }));
       } else {
         var gone = list.filter(function (x) { return /still gone/i.test(x.note); }).length;
-        top = h("div", {class: "so2-top"}, [["Unfriended", list.length], ["Still gone", gone], ["Came back", m.back.length]].map(function (c) { return h("div", {class: "so2-chip"}, h("i", null, c[0]), h("b", null, String(c[1]))); }));
+        top = h("div", {class: "so2-top"}, [["Unfriended", list.length, "#4f8ef7"], ["Still gone", gone, "#ff7a6b"], ["Came back", m.back.length, "#34c38f"]].map(function (c) { return h("div", {class: "so2-chip", style: "--tc:" + c[2]}, h("i", null, c[0]), h("b", null, String(c[1]))); }));
       }
-      return mod(title, null, right, h("div", {class: "so2-lane"}, top, h("small", {class: "so2-cap"}, kind === "ig" ? "Unfollows per account, last 30 days" : "All Facebook friend changes on file"), feed));
+      return mod(title, null, right, h("div", {class: "so2-lane so2-" + kind}, top, h("div", {class: "so2-key"}, [["today", "#ff7a6b"], ["this week", "#f9c74f"], ["this month", "#5aa9e6"], ["older", "#7c8597"]].map(function (k) { return h("span", null, h("i", {style: "background:" + k[1]}), k[0]); })), h("small", {class: "so2-cap"}, kind === "ig" ? "Unfollows per account, last 30 days" : "All Facebook friend changes on file"), feed));
     }
 
     function paint() {
@@ -807,6 +832,36 @@
      trip with net pay; Monthly = formulas over Trips plus online hours. */
   var UBER_DATA = "1fJISZSql81aR3jJkKO5KDktWjKdC0nA7gGrcJWlm7Gc", UB_TRIPS_GID = "2036276489", UB_MON_GID = "1861697620";
   var UB_T = {rows: null, header: null, err: null, loading: false}, UB_M = {rows: null, header: null, err: null, loading: false};
+  /* Nov 29: JD's hand-logged rides (Manual Entry, one row per ride) and nights (Manual Entry Overview,
+     one row per night: weather, other drivers seen). They carry rides after the last Uber export. */
+  var UB_MAN_GID = "2111295669", UB_MANO_GID = "1860571689";
+  var UB_MAN = {rows: null, header: null, err: null, loading: false}, UB_MANO = {rows: null, header: null, err: null, loading: false};
+  function manTime(d, tm) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); if (!m) { var t0 = ms(d); return t0; }
+    var hh = 0, mi = 0, x = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(String(tm || ""));
+    if (x) { hh = +x[1] % 12; mi = +x[2]; if (x[3] && /pm/i.test(x[3])) hh += 12; if (!x[3] && +x[1] === 12) hh = 12; }
+    return new Date(+m[1], +m[2] - 1, +m[3], hh, mi).getTime();
+  }
+  function manualModel() {
+    if (!UB_MAN.rows) return null;
+    var H = (UB_MAN.header || []).map(function (x) { return String(x || "").trim().toLowerCase(); });
+    function c(n) { var i = H.indexOf(n); return i < 0 ? null : i; }
+    var iD = c("date"), iTm = c("time"), iPk = c("pickup"), iDr = c("drop-off"), iMi = c("distance (mi)"), iDu = c("duration"), iF = c("fare"), iE = c("earnings"), iP = c("passengers"), iN = c("notes");
+    var out = [];
+    UB_MAN.rows.forEach(function (r) {
+      var t = iD != null ? manTime(r[iD], iTm != null ? r[iTm] : "") : null; if (!t) return;
+      var town = function (v) { var p = String(v || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); return p.length >= 2 ? p[p.length - 2] : p[0] || ""; };
+      out.push({t: t, amt: iE != null ? ubAmt(r[iE]) : 0, fare: iF != null ? ubAmt(r[iF]) : 0, mi: iMi != null ? ubAmt(r[iMi]) : 0, dur: iDu != null ? String(r[iDu] || "") : "",
+        from: iPk != null ? town(r[iPk]) : "", to: iDr != null ? town(r[iDr]) : "", pax: iP != null ? Number(r[iP]) || 0 : 0, prod: iN != null ? (String(r[iN] || "").split("·")[0] || "").trim() : ""});
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    var nights = [];
+    if (UB_MANO.rows) {
+      var OH = (UB_MANO.header || []).map(function (x) { return String(x || "").trim().toLowerCase(); });
+      UB_MANO.rows.forEach(function (r) { var o = {}; OH.forEach(function (k, i) { o[k] = r[i]; }); if (o.date) nights.push(o); });
+    }
+    return {rides: out, nights: nights};
+  }
   function ubAmt(v) {
     if (v == null || v === "") return 0;
     if (typeof v === "number") return v;
@@ -957,7 +1012,8 @@
       h("button", {type: "button", class: "hp-next", onclick: function () { api.go("ubertaxi-data"); }}, "Information →")));
     var tilesWrap = h("div", {class: "hp-tilesbar"});
     page.appendChild(tilesWrap);
-    var body = canvasBody("1.62fr 1fr", "1.08fr 1fr", []);
+    var body = canvasBody("1.5fr 1fr 0.95fr", "1.08fr 1fr", []);
+    body.classList.add("rd-body3");
     page.appendChild(body);
     var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     var DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -1007,6 +1063,14 @@
         o.amt += net; o.tips += iTip != null ? ubAmt(r[iTip]) : 0;
         if (c) { o.n++; done.push({t: t, amt: net, prod: iP != null ? String(r[iP] || "") : "", mi: iMi != null ? ubAmt(r[iMi]) : 0}); }
       });
+      /* hand-logged rides after the export (skip any within 15 min of an export trip) */
+      var mm = manualModel(), manN = 0;
+      if (mm) mm.rides.forEach(function (x) {
+        if (done.some(function (d) { return Math.abs(d.t - x.t) < 15 * 60000; })) return;
+        var y = String(new Date(x.t).getFullYear()), o = years[y] || (years[y] = {y: y, n: 0, amt: 0, tips: 0});
+        o.n++; o.amt += x.amt; manN++;
+        done.push({t: x.t, amt: x.amt, prod: x.prod || "Manual", mi: x.mi, manual: true});
+      });
       done.sort(function (a, b) { return a.t - b.t; });
       var hrs = {yr: 0, all: 0, netAll: 0}, yr = new Date().getFullYear();
       if (UB_M.rows) {
@@ -1017,7 +1081,7 @@
           if (mo.indexOf(String(yr)) === 0) hrs.yr += h1;
         });
       }
-      return {years: years, done: done, last: done[done.length - 1] || null, hrs: hrs};
+      return {years: years, done: done, last: done[done.length - 1] || null, hrs: hrs, manN: manN};
     }
 
     function heatModel(tx, ub) {
@@ -1100,14 +1164,14 @@
       var yrows = Object.keys(allYears).sort().map(function (k) { return allYears[k]; }).filter(function (y) { return y.u + y.t > 0; });
       var lifetime = yrows.reduce(function (a, y) { return a + y.u + y.t; }, 0);
       var lastU = ub && ub.last, lastT = tx && tx.last, last = !lastU ? lastT : !lastT ? lastU : (lastU.t > lastT.t ? lastU : lastT);
-      var lastSrc = last ? (last === lastU ? "Uber" : "Taxi") : "";
+      var lastSrc = last ? (last === lastU ? (last.manual ? "Uber (logged)" : "Uber") : "Taxi") : "";
       var days = last ? Math.floor((now - last.t) / 86400000) : null;
 
       tilesWrap.appendChild(tileGrid([
-        tile("Rides " + yr, uy.n + ty.n, uy.n + " Uber · " + ty.n + " taxi"),
-        tile("Earned " + yr, money0(uy.amt + ty.amt), money0(uy.amt) + " Uber net · " + money0(ty.amt) + " taxi"),
-        tile("All-time rides", lifetime.toLocaleString(), yrows.length ? "since " + yrows[0].y + " · both lanes" : ""),
-        tile("Since last ride", days == null ? "—" : days + "d", last ? lastSrc + " · " + new Date(last.t).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "none on file", days != null && days > 30 ? "watch" : null)]));
+        tile("Last ride", last ? fmtMoney(last.amt) : "—", last ? lastSrc + " · " + whenTxt(last.t) : "none on file", "rd-k rd-k-last" + (days != null && days > 30 ? " watch" : "")),
+        tile("Rides " + yr, uy.n + ty.n, uy.n + " Uber · " + ty.n + " taxi", "rd-k rd-k-rides"),
+        tile("Earned " + yr, money0(uy.amt + ty.amt), money0(uy.amt) + " Uber net · " + money0(ty.amt) + " taxi", "rd-k rd-k-earn"),
+        tile("All-time rides", lifetime.toLocaleString(), yrows.length ? "since " + yrows[0].y + " · both lanes" : "", "rd-k rd-k-all")]));
 
       /* 1. Heat map of every ride with a time */
       var hm = heatModel(tx, ub);
@@ -1158,7 +1222,7 @@
 
       /* 4. Recent rides, both lanes, with Uber pace */
       var recent = [];
-      if (ub) ub.done.slice(-8).forEach(function (x) { recent.push({t: x.t, amt: x.amt, src: "uber", note: x.mi ? x.mi.toFixed(1) + " mi" : x.prod}); });
+      if (ub) ub.done.slice(-8).forEach(function (x) { recent.push({t: x.t, amt: x.amt, src: "uber", note: (x.manual ? "logged · " : "") + (x.mi ? x.mi.toFixed(1) + " mi" : x.prod)}); });
       if (tx) tx.taxi.slice(-8).forEach(function (x) { var p = /Credit|Debit|Cash/.exec(x.det); recent.push({t: x.t, amt: x.amt, src: "taxi", note: p ? p[0].toLowerCase() : ""}); });
       recent.sort(function (a, b) { return b.t - a.t; });
       var perHr = ub && ub.hrs.yr ? uy.amt / ub.hrs.yr : 0, perHrAll = ub && ub.hrs.all ? ub.hrs.netAll / ub.hrs.all : 0;
@@ -1174,6 +1238,31 @@
             h("span", {class: "rd-fd"}, new Date(x.t).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"})),
             h("b", null, fmtMoney(x.amt)), h("small", null, x.note || ""), h("em", null, ago(x.t)));
         })))));
+
+      /* 5. Manual log (Nov 29): JD's hand-entered rides and night notes from Uber Driver Data. Towns
+         only, never rider names. */
+      var mm = manualModel();
+      var manBody;
+      if (mm) {
+        var mr = mm.rides.slice().reverse(), lastN = mm.nights[mm.nights.length - 1];
+        var totE = mm.rides.reduce(function (a, x) { return a + x.amt; }, 0), totMi = mm.rides.reduce(function (a, x) { return a + x.mi; }, 0);
+        manBody = h("div", {class: "rd-man"},
+          h("div", {class: "rd-man-k"},
+            h("div", {style: "--c:" + RIDE_COL.uber}, h("span", null, "Logged rides"), h("b", null, String(mm.rides.length))),
+            h("div", {style: "--c:#34c38f"}, h("span", null, "Earned"), h("b", null, money0(totE))),
+            h("div", {style: "--c:#b48cf2"}, h("span", null, "Per mile"), h("b", null, totMi ? fmtMoney(totE / totMi) : "—"))),
+          lastN ? h("div", {class: "rd-man-night"},
+            h("div", {class: "w4-calpage", style: "--c:#b48cf2"}, h("i", null, MON[new Date(manTime(lastN.date)).getMonth()].toUpperCase()), h("b", null, String(new Date(manTime(lastN.date)).getDate()))),
+            h("div", null, h("b", null, (lastN["notes"] || "Last logged night")),
+              h("small", null, [lastN["temp (°f)"] ? lastN["temp (°f)"] + "°F" : "", lastN["conditions"] || "", lastN["wind"] || "", lastN["other drivers observed"] !== undefined && lastN["other drivers observed"] !== "" ? lastN["other drivers observed"] + " other drivers seen" : ""].filter(Boolean).join(" · ")))) : null,
+          mr.length ? h("div", {class: "rd-man-list"}, mr.slice(0, 6).map(function (x) {
+            return h("div", {class: "rd-man-r"},
+              h("span", {class: "rd-man-d"}, new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric"}), h("small", null, new Date(x.t).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}))),
+              h("span", {class: "rd-man-route"}, h("b", null, (x.from || "?") + (x.to ? " to " + x.to : "")), h("small", null, [x.mi ? x.mi.toFixed(1) + " mi" : "", x.dur.replace(/ \d+ sec$/, ""), x.pax ? x.pax + " riders" : ""].filter(Boolean).join(" · "))),
+              h("b", {class: "rd-man-amt"}, fmtMoney(x.amt)));
+          })) : modPlaceholder("No rides logged yet", "Add a row to Manual Entry in Uber Driver Data."));
+      } else manBody = modPlaceholder(UB_MAN.err ? "Couldn't read Manual Entry" : readingText("manual log", UB_MAN), UB_MAN.err || null);
+      body.appendChild(mod("Manual log", null, h("a", {class: "rd-man-open", href: "https://docs.google.com/spreadsheets/d/" + UBER_DATA + "/edit#gid=" + UB_MAN_GID, target: "_blank", rel: "noopener", onclick: function (e) { e.stopPropagation(); }}, "Add a ride ↗"), manBody, false));
 
       /* report to the home card only once both lanes are in, so it never shows taxi-only totals */
       var lanesIn = (TAXI_CACHE.rows || TAXI_CACHE.err) && (UB_T.rows || UB_T.err);
@@ -1192,6 +1281,8 @@
     if (!T1_CACHE.rows && !T1_CACHE.err) loadSheet(TAXI_DATA, T1_GID, api, T1_CACHE, paint, 200, "Taxi One (Square)");
     if (!UB_T.rows && !UB_T.err) loadSheet(UBER_DATA, UB_TRIPS_GID, api, UB_T, paint, 4000, "Uber Trips");
     if (!UB_M.rows && !UB_M.err) loadSheet(UBER_DATA, UB_MON_GID, api, UB_M, paint, 400, "Uber Monthly");
+    if (!UB_MAN.rows && !UB_MAN.err) loadSheet(UBER_DATA, UB_MAN_GID, api, UB_MAN, paint, 1000, "Manual Entry");
+    if (!UB_MANO.rows && !UB_MANO.err) loadSheet(UBER_DATA, UB_MANO_GID, api, UB_MANO, paint, 400, "Manual Entry Overview");
     wnLoad(api, paint); wxLoad(paint);
     return page;
   };
@@ -1349,6 +1440,8 @@
       });
     }},
     {id: "taxi-years", label: "Taxi One by year", gid: T1_GID},
+    {id: "uber-manual", label: "Manual entry", gid: UB_MAN_GID, sheetId: UBER_DATA, cols: colsSkip(["rider", "group"])},
+    {id: "uber-manual-nights", label: "Manual nights", gid: UB_MANO_GID, sheetId: UBER_DATA},
     {id: "uber-trips", label: "Uber trips", gid: UB_TRIPS_GID, sheetId: UBER_DATA, cap: 4000, cols: moneyCols},
     {id: "uber-monthly", label: "Uber monthly", gid: UB_MON_GID, sheetId: UBER_DATA, cols: moneyCols},
     {id: "uber-weekly", label: "Uber weekly pay", gid: "247108589", sheetId: UBER_DATA, cols: moneyCols},
@@ -1402,8 +1495,71 @@
     }));
   }
 
+  function phoneDays(devRows, netRows) {
+    var dh = PC.device.header || [], iS = col(dh, "slot_time"), iL = col(dh, "device_locked_state"), iBr = col(dh, "screen_brightness"), iB = col(dh, "battery_level");
+    var nh = PC.network.header || [], nS = col(nh, "slot_time"), nW = col(nh, "wifi_connected"), nN = col(nh, "wifi_network_name");
+    var wifiAt = {}; netRows.forEach(function (r) { var t = nS != null ? ms(r[nS]) : null; if (t) wifiAt[Math.round(t / 60000)] = {on: /^yes$/i.test(String(r[nW] || "")), name: nN != null ? String(r[nN] || "") : ""}; });
+    var d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    var days = []; for (var i = 0; i < 7; i++) days.push({t: d0.getTime() - i * 86400000, cells: {}, n: 0, open: 0, lockN: 0, wifi: 0, wifiN: 0, br: [], bat: []});
+    var batPts = [];
+    devRows.forEach(function (r) {
+      var t = iS != null ? ms(r[iS]) : null; if (!t) return;
+      var di = Math.floor((d0.getTime() + 86400000 - 1 - t) / 86400000); if (di < 0 || di > 6) return;
+      var D = days[di], hr = new Date(t).getHours(), lk = iL != null ? String(r[iL] || "").trim() : "", br = iBr != null && r[iBr] !== "" ? Number(r[iBr]) : null;
+      var w = wifiAt[Math.round(t / 60000)];
+      D.n++;
+      if (/^(yes|no)$/i.test(lk)) { D.lockN++; if (/^no$/i.test(lk)) D.open++; }
+      if (w) { D.wifiN++; if (w.on) D.wifi++; }
+      if (br != null && !isNaN(br)) D.br.push(br);
+      var bat = iB != null ? numAt(r, iB) : null; if (bat != null) batPts.push({t: t, v: bat});
+      D.cells[hr] = {lk: lk, br: br, w: w, t: t, bat: bat};
+    });
+    var COL = {open: "#e8925f", locked: "#56607a", unk: "#3a4152", wifi: "#4fbfb0", cell: "#e0b23e"};
+    function pct(a, b) { return b ? Math.round(a / b * 100) : null; }
+    var grid = h("div", {class: "pv2-grid"});
+    grid.appendChild(h("span"));
+    for (var hh = 0; hh < 24; hh++) grid.appendChild(h("i", {class: "pv2-hh"}, hh % 6 === 0 ? (hh === 0 ? "12a" : hh === 12 ? "12p" : (hh % 12) + (hh < 12 ? "a" : "p")) : ""));
+    ["Open", "Wi-Fi", "Bright"].forEach(function (l) { grid.appendChild(h("i", {class: "pv2-mh"}, l)); });
+    days.forEach(function (D) {
+      var dt = new Date(D.t);
+      grid.appendChild(h("span", {class: "pv2-day"}, dt.toLocaleDateString("en-US", {weekday: "short"}), h("small", null, String(dt.getDate()))));
+      for (var hr = 0; hr < 24; hr++) {
+        var c = D.cells[hr];
+        if (!c) { grid.appendChild(h("u", {class: "pv2-c none"})); continue; }
+        var st = /^no$/i.test(c.lk) ? "open" : /^yes$/i.test(c.lk) ? "locked" : "unk";
+        var op = c.br != null ? 0.35 + 0.65 * Math.max(0, Math.min(1, c.br)) : 0.75;
+        var tip = new Date(c.t).toLocaleString("en-US", {weekday: "short", hour: "numeric", minute: "2-digit"}) + ": " + (st === "open" ? "unlocked" : st === "locked" ? "locked" : "lock state not recorded") +
+          (c.br != null ? ", brightness " + Math.round(c.br * 100) + "%" : "") + (c.w ? ", " + (c.w.on ? "Wi-Fi" + (c.w.name ? " (" + c.w.name + ")" : "") : "cellular") : "") + (c.bat != null ? ", battery " + c.bat + "%" : "");
+        grid.appendChild(h("u", {class: "pv2-c", title: tip, style: "--cc:" + COL[st] + ";--op:" + op.toFixed(2)}, c.w ? h("b", {style: "background:" + (c.w.on ? COL.wifi : COL.cell)}) : null));
+      }
+      var po = pct(D.open, D.lockN), pw = pct(D.wifi, D.wifiN), pb = D.br.length ? Math.round(D.br.reduce(function (a, b) { return a + b; }, 0) / D.br.length * 100) : null;
+      [[po, COL.open], [pw, COL.wifi], [pb, "#f9c74f"]].forEach(function (m) {
+        grid.appendChild(h("span", {class: "pv2-m", title: m[0] == null ? "no readings" : m[0] + "%"}, m[0] == null ? h("em", null, "—") : [h("span", {class: "pv2-mt"}, h("u", {style: "width:" + m[0] + "%;background:" + m[1]})), h("b", null, m[0] + "%")]));
+      });
+    });
+    /* battery line under the grid */
+    var spark = null;
+    var bp = batPts.filter(function (p) { return p.t >= d0.getTime() - 6 * 86400000; }).sort(function (a, b) { return a.t - b.t; });
+    if (bp.length > 1) {
+      var W = 600, H = 46, t0 = d0.getTime() - 6 * 86400000, t1 = d0.getTime() + 86400000;
+      var pts = bp.map(function (p) { return ((p.t - t0) / (t1 - t0) * W).toFixed(1) + "," + (H - 3 - p.v / 100 * (H - 6)).toFixed(1); }).join(" ");
+      var NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg");
+      sv.setAttribute("viewBox", "0 0 " + W + " " + H); sv.setAttribute("preserveAspectRatio", "none"); sv.setAttribute("class", "pv2-bat");
+      var area = document.createElementNS(NS, "polygon"); area.setAttribute("points", "0," + H + " " + pts + " " + W + "," + H); area.setAttribute("fill", "rgba(107,191,89,.12)");
+      var ln = document.createElementNS(NS, "polyline"); ln.setAttribute("points", pts); ln.setAttribute("fill", "none"); ln.setAttribute("stroke", "#6bbf59"); ln.setAttribute("stroke-width", "1.6"); ln.setAttribute("vector-effect", "non-scaling-stroke");
+      var lo = document.createElementNS(NS, "line"); lo.setAttribute("x1", 0); lo.setAttribute("x2", W); var y20 = (H - 3 - 0.2 * (H - 6)).toFixed(1); lo.setAttribute("y1", y20); lo.setAttribute("y2", y20); lo.setAttribute("stroke", "rgba(255,107,122,.45)"); lo.setAttribute("stroke-dasharray", "4 4"); lo.setAttribute("vector-effect", "non-scaling-stroke");
+      sv.appendChild(area); sv.appendChild(lo); sv.appendChild(ln);
+      spark = h("div", {class: "pv2-batw"}, h("span", null, "Battery"), sv, h("b", null, bp[bp.length - 1].v + "%"));
+    }
+    var legend = h("div", {class: "pv2-leg"},
+      h("span", null, h("i", {style: "background:" + COL.open}), "Open"), h("span", null, h("i", {style: "background:" + COL.locked}), "Locked"),
+      h("span", null, h("i", {style: "background:" + COL.unk}), "Not recorded"), h("span", null, h("i", {class: "dot", style: "background:" + COL.wifi}), "Wi-Fi"),
+      h("span", null, h("i", {class: "dot", style: "background:" + COL.cell}), "Cellular"), h("span", null, "Brighter cell = brighter screen"));
+    return h("div", {class: "pv2"}, legend, grid, spark);
+  }
+
   CC.views.Personal = function (api) {
-    var page = h("div", {class: "hp-wrap hp-canvas"});
+    var page = h("div", {class: "hp-wrap hp-canvas pv2-page"});
     var headWrap = h("div", {class: "hp-head"});
     var tilesWrap = h("div", {class: "hp-tilesbar"});
     var body = canvasBody("1fr 1fr", "1fr 1fr", []);
@@ -1494,22 +1650,13 @@
       } else if (PC.messages.err) msgBody = modPlaceholder("Couldn't load messages", PC.messages.err);
       else msgBody = modPlaceholder(readingText("messages", PC.messages));
 
-      /* Device & Network module: status line, no raw address/location */
+      /* Phone, day to day (Nov 29, JD: trends from the Orion data for open/close, Wi-Fi and brightness).
+         One row per day, one cell per hour that has a reading. Cell colour = unlocked (open) or locked,
+         its strength = screen brightness, the dot under it = Wi-Fi (teal) or cellular (amber). Each row
+         ends with that day's share open, share on Wi-Fi and average brightness. Battery runs underneath. */
       var devBody;
-      if (deviceRows.length) {
-        var ddh = PC.device.header, latest2 = deviceRows[deviceRows.length - 1];
-        var iB = col(ddh, "battery_level"), iC = col(ddh, "charging_status"), iL = col(ddh, "device_locked_state"), iBr = col(ddh, "screen_brightness");
-        var netRows = realRows(PC.network.rows), locRows = realRows(PC.location.rows);
-        var netLatest = netRows.length ? netRows[netRows.length - 1] : null;
-        var nh = PC.network.header, iWifi = netLatest ? col(nh, "wifi_connected") : null;
-        var locLatest = locRows.length ? locRows[locRows.length - 1] : null;
-        var lh = PC.location.header, iPlace = locLatest ? col(lh, "place") : null;
-        devBody = h("div", {class: "cat-feed"},
-          h("div", {class: "cat-feed-item"}, h("span", {class: "cat-feed-user"}, "Battery"), h("span", {class: "cat-feed-name"}, (iB != null ? latest2[iB] + "%" : "—") + (iC != null && String(latest2[iC]).toLowerCase() === "yes" ? " · charging" : "")), h("span", {class: "cat-feed-time"}, iL != null ? (String(latest2[iL]).toLowerCase() === "yes" ? "locked" : "unlocked") : "")),
-          h("div", {class: "cat-feed-item"}, h("span", {class: "cat-feed-user"}, "Wi-Fi"), h("span", {class: "cat-feed-name"}, iWifi != null ? (String(netLatest[iWifi]).toLowerCase() === "yes" ? "connected" : "disconnected") : "—"), h("span", {class: "cat-feed-time"}, "")),
-          h("div", {class: "cat-feed-item"}, h("span", {class: "cat-feed-user"}, "Where"), h("span", {class: "cat-feed-name"}, iPlace != null ? fmtCell(locLatest[iPlace]) : "—"), h("span", {class: "cat-feed-time"}, "")),
-          h("div", {class: "cat-feed-item"}, h("span", {class: "cat-feed-user"}, "Brightness"), h("span", {class: "cat-feed-name"}, iBr != null && latest2[iBr] !== "" ? latest2[iBr] : "—"), h("span", {class: "cat-feed-time"}, "")));
-      } else if (PC.device.err) devBody = modPlaceholder("Couldn't load device status", PC.device.err);
+      if (deviceRows.length) devBody = phoneDays(deviceRows, realRows(PC.network.rows));
+      else if (PC.device.err) devBody = modPlaceholder("Couldn't load device status", PC.device.err);
       else devBody = modPlaceholder(readingText("device status", PC.device));
 
       /* Upcoming module: next few events by start time */
@@ -1528,11 +1675,12 @@
         h("b", null, "Faith"), h("span", null, "Sermon notes, scriptures, key points and recurring themes. Click to open →"));
 
       body.innerHTML = "";
-      body.className = "hp-canvas-body"; body.style.gridTemplateColumns = "1fr 1fr"; body.style.gridTemplateRows = "1fr 1fr";
+      body.className = "hp-canvas-body pv2-body"; body.style.gridTemplateColumns = "1fr 1.45fr"; body.style.gridTemplateRows = "1fr 1fr";
       body.appendChild(mod("Messages", null, null, msgBody));
-      body.appendChild(mod("Device & Network", null, null, devBody));
+      body.appendChild(mod("Phone, day to day", null, h("span", {class: "pv2-sub"}, "Orion readings, last 7 days"), devBody, false));
       body.appendChild(mod("Upcoming", null, null, upBody));
-      body.appendChild(mod("Faith", null, null, faithBody));
+      headWrap.insertBefore(h("button", {type: "button", class: "hp-next", onclick: function () { PERS.section = "faith"; paint(); }}, "Faith →"), headWrap.firstChild);
+      void faithBody;
 
       (function () {
         var eh = PC.events.header || [], iTi = col(eh, "event_title"), iSt = col(eh, "start_time"), nowT = Date.now(), nextE = null;

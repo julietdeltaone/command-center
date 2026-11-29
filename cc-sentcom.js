@@ -159,9 +159,10 @@
   function feedModel() {
     var c = X.caches.feed; if (!c.rows) return null;
     var rows = X.dedupeFeed(c.rows, c.header), H = c.header;
-    var iTi = col(H, "title"), iW = col(H, "when"), iP = col(H, "place"), iL = col(H, "link"), iS = col(H, "sources"), iG = col(H, "grade");
+    var iTi = col(H, "title"), iW = col(H, "when"), iP = col(H, "place"), iL = col(H, "link"), iS = col(H, "sources"), iG = col(H, "grade"), iK = col(H, "kind");
     var byKey = {}, list = [], bad = 0;
     rows.forEach(function (r) {
+      if (iK != null && /scanner/i.test(r[iK])) return; // dispatch rows come from the Scanner tab already
       var title = clean(fmtCell(r[iTi])); if (!title) return;
       var t = CC.saneTime(r[iW], 270); if (!t) { bad++; return; }
       var day = new Date(t).toDateString(), k = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + day;
@@ -211,11 +212,12 @@
     if (MAP.map || !window.L) return;
     var el = MAP.el; el.innerHTML = "";
     var light = document.documentElement.getAttribute("data-theme") === "light";
-    var m = L.map(el, {center: [44.669, -74.985], zoom: 11, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, preferCanvas: false, attributionControl: true, zoomControl: true, fadeAnimation: true, zoomAnimation: true, markerZoomAnimation: true, worldCopyJump: false, maxBounds: [[43.2, -76.8], [45.4, -73.0]], minZoom: 8, maxZoom: 17});
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/" + (light ? "light_all" : "dark_all") + "/{z}/{x}/{y}{r}.png", {
-      subdomains: "abcd", maxZoom: 19, detectRetina: true, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
-    }).addTo(m);
+    var m = L.map(el, {center: [44.669, -74.985], zoom: 11, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, preferCanvas: false, attributionControl: true, zoomControl: true, fadeAnimation: true, zoomAnimation: true, markerZoomAnimation: true, worldCopyJump: false, maxBounds: [[43.2, -76.8], [45.4, -73.0]], minZoom: 8, maxZoom: 16});
+    /* Esri canvas tiles (no key needed): a dark grey base plus a separate label layer on top. */
+    var ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + (light ? "World_Light_Gray_" : "World_Dark_Gray_");
+    var topt = {maxZoom: 16, maxNativeZoom: 16, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4};
+    L.tileLayer(ESRI + "Base/MapServer/tile/{z}/{y}/{x}", Object.assign({attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}, topt)).addTo(m);
+    L.tileLayer(ESRI + "Reference/MapServer/tile/{z}/{y}/{x}", Object.assign({pane: "overlayPane", opacity: 0.9}, topt)).addTo(m);
     MAP.map = m; MAP.layer = L.layerGroup().addTo(m);
     /* Keep the map sized to its box when the window or layout changes (no grey strips). */
     if (window.ResizeObserver) new ResizeObserver(function () { if (!MAP.map) return; if (MAP.needFit) fitMap(false); else if (el.clientWidth > 10) MAP.map.invalidateSize({pan: false}); }).observe(el);
