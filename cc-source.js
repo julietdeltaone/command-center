@@ -55,7 +55,7 @@
       wall: [
         R(/^business\b/i, "ledger", "0", "Projects"),
         R(/^health\b/i, H, HG.workouts, "Workouts"),
-        R(/^local \/ centcom/i, "centcom", "2064150175", "Feed"),
+        R(/^(local \/ centcom|cnt\.?com)/i, "centcom", "110003510", "Scanner"),
         R(/^social\b/i, "socData", null), R(/^finance\b/i, "fin", null), R(/^clarkson\b/i, "clk", null),
         R(/^uber \/ taxi/i, "taxi", null), R(/^personal\b/i, "pers", null), R(/^hub core/i, "admin", "0", "Routines"),
         R(/^records/i, "recData", null), R(/^inbox/i, "ccData", "675835590", "Items")
@@ -89,7 +89,7 @@
       admin: "Hub Core / Admin", "records-files": "Records & Files", "local-centcom": "Local / CENTCOM"}
   };
 
-  function page() { return (location.hash.replace(/^#\/?/, "") || "wall").split(/[/?]/)[0].replace(/-data$/, "").toLowerCase(); }
+  function page() { return (location.hash.replace(/^#\/?/, "") || "wall").split(/[/?]/)[0].replace(/-data$/, "").replace(/^local-centcom-events$/, "local-centcom").toLowerCase(); }
   function firstLine(el) { var t = (el.innerText || "").trim().split("\n")[0] || ""; return t.trim().slice(0, 80); }
   function sheetName(url) { var m = /\/d\/([^/]+)/.exec(url || ""); return m ? (NAME_BY_ID[m[1]] || "Google Sheet") : "Source"; }
 
@@ -148,17 +148,184 @@
     }
     return fallback ? {el: fallback, src: null} : null;
   }
-  function showTip(el, src) {
-    if (!tip) { tip = document.createElement("div"); tip.className = "cc-src-tip"; document.body.appendChild(tip); }
-    var fb = !src && pageFallback();
-    tip.textContent = src ? "Open source · " + src.label : fb ? "No card source · click opens " + fb.label : "No source on file for this card";
-    tip.classList.toggle("muted", !src);
-    var r = el.getBoundingClientRect();
-    tip.style.left = Math.max(8, Math.min(innerWidth - 340, r.left)) + "px";
-    tip.style.top = Math.max(8, r.top - 30) + "px";
-    tip.style.display = "block";
+  /* ================= Source check panel (Nov 29 evening) =================
+     JD: holding Option+Shift should answer, for any card, "Where did this number come from? Who put it
+     here? Is it up to date?", with real times, not just "5 days ago", and with a way to tell whether the
+     clock itself is stale. The panel shows three independent clocks on one timeline:
+       1. Newest row: the newest write stamp inside the tab (captured_at, updated_at ...), i.e. when the
+          data itself was last written.
+       2. Writer last ran: the routine's own last_run from Admin Data > Routines, with its cadence, so a
+          late or silent writer shows as overdue.
+       3. Read by this page: when Command Center pulled the tab, and whether that was fresh from Google
+          Sheets or this browser's saved copy.
+     Cross-checks compare them (a writer that ran but wrote nothing new, data newer than the writer's own
+     stamp, stamps in the future, rows with impossible dates) and give one verdict. Every time is shown
+     as a full date and time on this computer's clock, which is printed at the bottom. */
+  var CAT_BY_SHEET = {health: "Health", ledger: "Business", pulse: "Business", socw: "Business", socData: "Social", socTracker: "Social",
+    fin: "Finance", clk: "Clarkson", taxi: "Uber / Taxi", pers: "Personal", admin: "Hub Core / Admin", ccData: "Hub Core / Admin",
+    recData: "Records & Files", recRegistry: "Records & Files", recRoom: "Records & Files", recFile: "Records & Files", centcom: "Local / CENTCOM"};
+  var KEY_BY_ID = {}; Object.keys(SH).forEach(function (k) { KEY_BY_ID[SH[k][0]] = k; });
+  var HUB_SHEETS = {ccData: 1, admin: 1};
+  function parseUrl(url) {
+    var m = /\/d\/([^/#?]+)/.exec(url || ""), g = /gid=(\d+)/.exec(url || "");
+    return m ? {id: m[1], gid: g ? g[1] : null, key: KEY_BY_ID[m[1]] || null} : null;
   }
-  function hideTip() { if (tip) tip.style.display = "none"; if (hoverEl) hoverEl.classList.remove("cc-src-hot"); hoverEl = null; }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  function fullT(t) {
+    var d = new Date(t), now = new Date(), sameY = d.getFullYear() === now.getFullYear();
+    return d.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", year: sameY ? undefined : "numeric"}) + ", " + d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+  }
+  function span(ms) {
+    var a = Math.abs(ms), m = a / 60000;
+    if (m < 1) return "seconds"; if (m < 60) return Math.round(m) + " min"; var hh = m / 60;
+    if (hh < 48) { var H = Math.floor(hh), M = Math.round(m - H * 60); return H + " h" + (M && H < 10 ? " " + M + " min" : ""); }
+    return Math.round(hh / 24) + " days";
+  }
+  function cadTxt(min) { if (!min) return "no set schedule"; if (min < 60) return "every " + min + " min"; if (min < 1440) return "every " + Math.round(min / 60) + " h"; if (min === 1440) return "daily"; if (min === 10080) return "weekly"; return "every " + Math.round(min / 1440) + " days"; }
+  function catOf(src) {
+    var p = parseUrl(src && src.url), cat = p && p.key && CAT_BY_SHEET[p.key];
+    if (cat) return cat;
+    var pg = page(); return SRC.cat[pg] || null;
+  }
+  function readsFor(src) {
+    var p = parseUrl(src && src.url), out = [], R = CC.sheetReads || {};
+    if (!p) return out;
+    if (p.gid != null && R[p.id + "_" + p.gid]) return [R[p.id + "_" + p.gid]];
+    Object.keys(R).forEach(function (k) { if (R[k].sheetId === p.id) out.push(R[k]); });
+    if (out.length < 2) return out;
+    /* whole sheet: combine the tabs this page read (newest stamp wins, oldest read time counts) */
+    var c = {rows: 0, readAt: null, how: "live", newest: null, stampCol: null, newestDate: null, dateCol: null, future: 0, futureMax: null, bad: 0, label: out.length + " tabs"};
+    out.forEach(function (o) {
+      c.rows += o.rows; c.future += o.future; c.bad += o.bad;
+      if (c.readAt == null || o.readAt < c.readAt) c.readAt = o.readAt; if (o.how === "saved") c.how = "saved";
+      if (o.newest && (!c.newest || o.newest > c.newest)) { c.newest = o.newest; c.stampCol = o.stampCol + " (" + String(o.label || "").replace(/^Could not (load|read) /, "") + ")"; }
+      if (o.newestDate && (!c.newestDate || o.newestDate > c.newestDate)) { c.newestDate = o.newestDate; c.dateCol = o.dateCol; }
+      if (o.futureMax && (!c.futureMax || o.futureMax > c.futureMax)) c.futureMax = o.futureMax;
+    });
+    return [c];
+  }
+  function routinesFor(src, cat) {
+    var all = CC.routinesList ? CC.routinesList() : [], p = parseUrl(src && src.url), sheet = p && p.key ? SH[p.key][1].toLowerCase() : "";
+    var tab = src && src.label && src.label.indexOf(" › ") > -1 ? src.label.split(" › ")[1].toLowerCase() : "";
+    var hits = all.filter(function (o) {
+      var to = (o.feedsTo + " " + o.notes + " " + o.desc).toLowerCase();
+      return (cat && o.cat === cat) || (sheet && to.indexOf(sheet) > -1);
+    }).map(function (o) {
+      var to = (o.feedsTo + " " + o.name + " " + o.desc).toLowerCase(), sc = 0;
+      if (tab && to.indexOf(tab) > -1) sc += 3; if (sheet && to.indexOf(sheet) > -1) sc += 2; if (o.t) sc += 1;
+      return {o: o, sc: sc};
+    }).sort(function (a, b) { return b.sc - a.sc || (b.o.t || 0) - (a.o.t || 0); });
+    return hits.slice(0, 3).map(function (x) { return x.o; });
+  }
+  var I = {
+    sheet: "M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8",
+    who: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
+    clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2",
+    ok: "M5 12.5l4.5 4.5L19 7.5", warn: "M12 4l9 16H3z M12 10v4 M12 17.5v.5", bad: "M6 6l12 12 M18 6L6 18", info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v6 M12 7.5v.5"
+  };
+  function ic(d, cls) { return '<svg class="' + (cls || "") + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+
+  function buildCheck(el, src) {
+    var now = Date.now(), fb = !src && pageFallback(), s = src || fb, cat = catOf(s), reads = readsFor(s), rd = reads[0] || null;
+    var p = parseUrl(s && s.url), hub = p && p.key && HUB_SHEETS[p.key];
+    var hubAt = CC.api && CC.api.sheetAt ? CC.api.sheetAt() : null;
+    if (CC.ensureRoutines && CC.routinesState && CC.routinesState() === "idle") CC.ensureRoutines(refresh);
+    var rts = routinesFor(s, cat), rt = rts[0] || null, rState = CC.routinesState ? CC.routinesState() : "idle";
+
+    /* ---- the three clocks ---- */
+    var newest = rd && (rd.newest || rd.newestDate), newestCol = rd ? (rd.newest ? rd.stampCol : rd.dateCol) : null, newestIsStamp = !!(rd && rd.newest);
+    var readAt = rd ? rd.readAt : hub ? hubAt : null, readHow = rd ? rd.how : hub ? "hub" : null;
+    var runAt = rt && rt.t, cad = rt && rt.cad, due = runAt && cad ? runAt + cad * 60000 : null;
+
+    /* ---- cross-checks ---- */
+    var checks = [];
+    function chk(k, txt) { checks.push({k: k, t: txt}); }
+    if (rt) {
+      if (/fail|error/i.test(rt.status)) chk("bad", "The writer's last run reported " + (rt.status || "a failure") + ".");
+      if (due) { if (now > due + cad * 60000 * 0.5) chk(now > due + cad * 60000 * 2 ? "bad" : "warn", "The writer is overdue by " + span(now - due) + " (" + cadTxt(cad) + ")."); else chk("ok", "The writer ran on schedule (" + cadTxt(cad) + ")."); }
+      else if (runAt) chk("info", "The writer has no set schedule, so lateness can't be judged.");
+      else chk("warn", "The writer has never recorded a run time.");
+      if (runAt && newest && newestIsStamp) {
+        if (newest > runAt + 10 * 60000) chk("warn", "The data is " + span(newest - runAt) + " newer than the writer's own last-run stamp, so that stamp is not being kept up to date.");
+        else if (cad && runAt - newest > Math.max(cad * 60000 * 3, 6 * 3600000)) chk("info", "The writer last ran " + span(runAt - newest) + " after the newest row: it is running but has found nothing new since.");
+        else chk("ok", "The writer's clock and the data agree.");
+      }
+    } else chk("info", rState === "loading" ? "Reading the routines list to find who writes this." : "No routine on file says it writes this, so nobody vouches for its schedule.");
+    if (rd) {
+      if (rd.future) chk("bad", rd.future + (rd.future === 1 ? " row has a" : " rows have a") + " write stamp in the future (up to " + fullT(rd.futureMax) + "). The writer's clock or its date parsing is wrong.");
+      else if (newestIsStamp) chk("ok", "No write stamps in the future.");
+      if (rd.bad) chk("warn", rd.bad + (rd.bad === 1 ? " date is" : " dates are") + " impossible (before 2015) and were left out.");
+      if (!newest) chk("warn", "This tab has no time stamps at all, so its age can't be proven.");
+      else if (!newestIsStamp) chk("info", "This tab has no write stamps. The age shown is from its newest dated row in " + newestCol + ".");
+      if (rd.how === "saved") chk(now - rd.readAt > 10 * 60000 ? "warn" : "info", "This page is showing this browser's saved copy from " + fullT(rd.readAt) + ", not a fresh read.");
+      else chk("ok", "Read fresh from Google Sheets " + span(now - rd.readAt) + " ago.");
+    } else if (hub && hubAt) chk("ok", "Comes with the hub data, read " + span(now - hubAt) + " ago.");
+    else chk("warn", "This page has not read this tab yet, so nothing here can be checked.");
+
+    /* ---- verdict ---- */
+    var worst = checks.some(function (c) { return c.k === "bad"; }) ? "bad" : checks.some(function (c) { return c.k === "warn"; }) ? "warn" : null;
+    var limit = cad ? cad * 60000 * 2 : 36 * 3600000, dataAge = newest ? now - newest : null;
+    var verdict = !s ? ["none", "No source"] : worst === "bad" ? ["bad", "Stale or broken"] : (dataAge == null && !runAt) ? ["unk", "Unverified"]
+      : worst === "warn" ? ["warn", "Check it"] : (runAt && due && now <= due + cad * 60000 * 0.5) || (dataAge != null && dataAge <= limit) ? ["ok", "Current"] : ["warn", "Getting old"];
+
+    /* ---- timeline: the three clocks against now ---- */
+    var pts = [];
+    if (newest) pts.push({t: newest, c: "#4fbfb0", l: "Newest row"});
+    if (runAt) pts.push({t: runAt, c: "#b48cf2", l: "Writer ran"});
+    if (readAt) pts.push({t: readAt, c: "#7aa7ff", l: "Read"});
+    var tl = "";
+    if (pts.length) {
+      var t0 = Math.min.apply(null, pts.map(function (x) { return x.t; })), t1 = Math.max(now, due && due < now + (now - t0) ? due : now);
+      var spanMs = Math.max(t1 - t0, 30 * 60000); t0 = t0 - spanMs * 0.06; var W = t1 + spanMs * 0.04 - t0;
+      function X(t) { return Math.max(0, Math.min(100, (t - t0) / W * 100)); }
+      tl = '<div class="ccs-tl"><div class="ccs-tl-axis"></div>' +
+        (due && due < now ? '<div class="ccs-tl-over" style="left:' + X(due) + '%;width:' + (X(now) - X(due)) + '%" title="Overdue since ' + esc(fullT(due)) + '"></div>' : "") +
+        (due && due >= now ? '<div class="ccs-tl-due" style="left:' + X(due) + '%" title="Next run due ' + esc(fullT(due)) + '"></div>' : "") +
+        pts.map(function (x) { return '<i style="left:' + X(x.t) + '%;--c:' + x.c + '" title="' + esc(x.l + ": " + fullT(x.t)) + '"></i>'; }).join("") +
+        '<b class="ccs-tl-now" style="left:' + X(now) + '%"></b>' +
+        '<span class="ccs-tl-l" style="left:0">' + esc(fullT(t0 + spanMs * 0.06)) + '</span><span class="ccs-tl-r">now</span></div>';
+    }
+    function clockRow(c, label, t, sub) {
+      return '<div class="ccs-clk"><i style="--c:' + c + '"></i><span class="ccs-clk-l">' + label + '</span>' +
+        (t ? '<b>' + esc(fullT(t)) + '</b><em>' + esc(span(now - t)) + (t > now ? " ahead" : " ago") + '</em>' : '<b class="muted">Not known</b><em></em>') +
+        (sub ? '<small>' + sub + '</small>' : "") + '</div>';
+    }
+    var tabLabel = s ? s.label : "";
+    var label = rd && rd.label ? String(rd.label).replace(/^Could not (load|read) /, "") : "";
+    var html =
+      '<div class="ccs-h">' + ic(I.clock, "ccs-hic") + '<span>Source check</span><em class="ccs-v ccs-v-' + verdict[0] + '">' + verdict[1] + '</em></div>' +
+      '<div class="ccs-sec"><div class="ccs-st">' + ic(I.sheet) + 'Where it comes from</div>' +
+        (s ? '<div class="ccs-big">' + esc(tabLabel) + '</div><div class="ccs-sub">' + (src ? "" : "No source set for this card. Showing the page's sheet. ") +
+          (rd ? rd.rows.toLocaleString() + (rd.rows === 1 ? " row" : " rows") + " read" + (label ? " (" + esc(label) + ")" : "") : hub ? "Read as part of the hub data" : "Not read by this page yet") +
+          '. Click the card to open it.</div>' : '<div class="ccs-big muted">No source on file for this card</div>') + '</div>' +
+      '<div class="ccs-sec"><div class="ccs-st">' + ic(I.who) + 'Who put it here</div>' +
+        (rt ? rts.map(function (o, i) {
+          return '<div class="ccs-who' + (i ? " alt" : "") + '"><b>' + esc(o.name) + '</b><small>' +
+            esc([o.cat, o.runsOn ? "runs on " + o.runsOn : "", cadTxt(o.cad), o.outputs ? "last wrote " + o.outputs + " rows" : ""].filter(Boolean).join(" · ")) + '</small></div>';
+        }).join("") : '<div class="ccs-sub">' + (rState === "loading" ? "Reading the routines list..." : rState === "error" ? "Couldn't read the routines list." : "No routine on file writes this" + (cat ? " (" + esc(cat) + ")" : "") + ". It may be typed in by hand.") + '</div>') + '</div>' +
+      '<div class="ccs-sec"><div class="ccs-st">' + ic(I.clock) + 'Is it current</div>' +
+        clockRow("#4fbfb0", "Newest row", newest, newestCol ? "from column " + esc(newestCol) + (newestIsStamp ? "" : " (a date, not a write stamp)") : "") +
+        clockRow("#b48cf2", "Writer last ran", runAt, rt ? esc((rt.status || "no status") + " · " + cadTxt(cad) + (due ? (due < now ? " · was due " : " · next due ") + fullT(due) : "")) : "") +
+        clockRow("#7aa7ff", "Read by this page", readAt, readHow === "live" ? "fresh from Google Sheets" : readHow === "saved" ? "this browser's saved copy" : readHow === "hub" ? "with the hub data" : "") +
+        tl + '</div>' +
+      '<div class="ccs-sec ccs-checks">' + checks.map(function (c) { return '<div class="ccs-ck ccs-ck-' + c.k + '">' + ic(I[c.k]) + '<span>' + esc(c.t) + '</span></div>'; }).join("") + '</div>' +
+      '<div class="ccs-foot">Times are on this computer\'s clock: ' + esc(new Date(now).toLocaleString("en-US", {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"})) + '</div>';
+    return html;
+  }
+  var lastEl = null, lastSrc = null;
+  function refresh() { if (ON && lastEl && tip && tip.style.display === "block") showTip(lastEl, lastSrc); }
+  function showTip(el, src) {
+    if (!tip) { tip = document.createElement("div"); tip.className = "cc-src-tip ccs"; tip.setAttribute("role", "dialog"); tip.setAttribute("aria-label", "Source check"); document.body.appendChild(tip); }
+    if (el !== lastEl || !tip.firstChild || tip.__t !== Math.floor(Date.now() / 5000)) { tip.innerHTML = buildCheck(el, src); tip.__t = Math.floor(Date.now() / 5000); }
+    lastEl = el; lastSrc = src;
+    tip.style.display = "block";
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth, hh = tip.offsetHeight, gap = 12, x, y;
+    if (r.right + gap + w <= innerWidth - 8) x = r.right + gap; else if (r.left - gap - w >= 8) x = r.left - gap - w; else x = Math.max(8, Math.min(innerWidth - w - 8, r.left));
+    y = Math.max(8, Math.min(innerHeight - hh - 8, r.top));
+    if (x === Math.max(8, Math.min(innerWidth - w - 8, r.left))) y = r.bottom + gap + hh <= innerHeight - 8 ? r.bottom + gap : Math.max(8, r.top - gap - hh);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { if (tip) tip.style.display = "none"; if (hoverEl) hoverEl.classList.remove("cc-src-hot"); hoverEl = null; lastEl = null; }
   function on() { if (ON) return; ON = true; document.documentElement.classList.add("cc-src-mode"); scan(); }
   function off() { if (!ON) return; ON = false; document.documentElement.classList.remove("cc-src-mode"); clear(); }
   function typing(e) { var t = e.target; return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }
@@ -201,5 +368,7 @@
     ".cc-src-tip.muted{background:#2a2d38;color:var(--muted,#aab)}" +
     "@media (prefers-reduced-motion:reduce){.cc-src-on{transition:none}}";
   document.head.appendChild(st);
-  CC.sourceMode = {resolve: resolve, on: on, off: off};
+  CC.sourceMode = {resolve: resolve, on: on, off: off, check: function (el) { var s = resolve(el); return buildCheck(el, s); }};
+  /* read the routines list quietly once the hub is up, so the first Option+Shift already knows the writers */
+  (function warm(n) { if (CC.api && CC.api.data && CC.ensureRoutines) { setTimeout(function () { CC.ensureRoutines(); }, 4000); return; } if (n < 60) setTimeout(function () { warm(n + 1); }, 1000); })(0);
 })();
