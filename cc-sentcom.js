@@ -1,14 +1,19 @@
-/* Sentcom (was Local / CENTCOM). Owner: Atlas (claude). Nov 29, 2026, JD's brief:
-   "6 or 8 little widgets", a smooth map of local events from the last 24 hours with small icons by type
-   around Potsdam, incidents by type for the month (car accidents, fires, sick calls...), trends, a
-   typical profile, every feed entry linking to its source with what / where / when / source, the
-   empty title space used for summary items, and never any duplicate entries.
+/* CNT.COM (was Sentcom, before that Local / CENTCOM). Owner: Atlas (claude).
+   Nov 29, 2026, JD's first brief: a smooth map of local happenings around Potsdam with small icons by type,
+   incidents by type for the month, trends, a typical profile, every feed entry linking to its source with
+   what / where / when / source, and never any duplicate entries.
+   Nov 29 evening, JD's second brief: the name is always CNT.COM (all caps). Two pages with a tab bar:
+     Scanner = dispatch calls (map, month by type, trend, typical call, towns, hour heatmap, live feed).
+     Events  = local happenings with the same footprint (map, month by kind, per week, next up, towns,
+               4-week calendar, activity feed with the date in the same spot on every card).
+   Every feed card carries a liveness dot and its age; maps open on and snap back to Potsdam village.
 
    Data: CENTCOM sheet (Apollo's pipeline), read through the shared caches in cc-categories.js
-   (CC._centcom). Scanner = dispatch posts (incidents). Feed = local happenings (events).
+   (CC._centcom). Scanner tab = dispatch posts. Feed tab = local happenings.
    Incident type, age, sex and town are a light text read of the dispatch sentence, not sheet columns.
-   Map: Leaflet 1.9.4 (cdnjs) with CARTO tiles, created once and kept alive across repaints; only the
-   marker layer changes, so loading data or switching the window never rebuilds the map.
+   Event kind is a light text read of the title and source.
+   Maps: Leaflet 1.9.4 (cdnjs) on Esri tiles, one map per page, created once and kept alive across
+   repaints; only the marker layer changes.
    Places are matched against a small built-in gazetteer of North Country towns and Potsdam landmarks;
    anything we cannot place is counted, never guessed onto the map. */
 (function () {
@@ -87,6 +92,27 @@
   }
   function iconHtml(d, size) { return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
 
+  /* ---------- event kinds (Events page) ---------- */
+  var ETYPES = [
+    {k: "sport", l: "Sports", c: "#5b9bd5", re: /hockey|soccer|basketball|volleyball|golf|football|lacrosse|softball|baseball|athlet|\bvs\.?\b|tournament|\bmsoc\b|\bwsoc\b|\bwvb\b|\bmgolf\b|swim|\btrack\b|\bski|curling|wrestl|\bgame\b/i,
+      d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9 M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9 M3.5 9h17 M3.5 15h17"},
+    {k: "arts", l: "Music and arts", c: "#8d6fd1", re: /concert|music|\bband\b|theat|\bart\b|arts\b|gallery|film|movie|\bshow\b|crane|choir|perform|dance|recital|orchestra|open mic|comedy/i,
+      d: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"},
+    {k: "food", l: "Food and markets", c: "#e0b23e", re: /market|farmers|\bfood\b|dinner|breakfast|brunch|lunch|bake|tasting|brew|wine|vendor|pancake|supper|potluck|cafe/i,
+      d: "M4 3v7a3 3 0 0 0 6 0V3 M7 3v18 M17 21V3c-2 1.5-3 4-3 7s1 4 3 4"},
+    {k: "community", l: "Community", c: "#4fbfb0", re: /library|church|fundraiser|benefit|meeting|volunteer|parade|festival|holiday|santa|tree lighting|craft|\bfair\b|reopen|museum|history|club|drive\b|blood|workshop|story ?time/i,
+      d: "M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M21 21v-2a4 4 0 0 0-3-3.9 M15 3.1a4 4 0 0 1 0 7.8"},
+    {k: "campus", l: "Campus", c: "#d98c5f", re: /clarkson|suny|\bslu\b|student|campus|semester|class(?:es)?\b|career|alumni|graduat|commencement|finals/i,
+      d: "M2 9l10-5 10 5-10 5z M6 11v5c3 2 9 2 12 0v-5 M22 9v6"},
+    {k: "other", l: "Other", c: "#8a93a6", re: /./, d: EVT.d}
+  ];
+  var ETYPE_BY = {}; ETYPES.forEach(function (t) { ETYPE_BY[t.k] = t; });
+  function classifyEvent(text) {
+    var s = String(text || "");
+    for (var i = 0; i < ETYPES.length; i++) if (ETYPES[i].re.test(s)) return ETYPES[i];
+    return ETYPE_BY.other;
+  }
+
   /* ---------- places ---------- */
   var PLACES = [
     /* Potsdam landmarks first (most specific wins) */
@@ -159,7 +185,7 @@
   function feedModel() {
     var c = X.caches.feed; if (!c.rows) return null;
     var rows = X.dedupeFeed(c.rows, c.header), H = c.header;
-    var iTi = col(H, "title"), iW = col(H, "when"), iP = col(H, "place"), iL = col(H, "link"), iS = col(H, "sources"), iG = col(H, "grade"), iK = col(H, "kind");
+    var iTi = col(H, "title"), iW = col(H, "when"), iP = col(H, "place"), iL = col(H, "link"), iS = col(H, "sources"), iG = col(H, "grade"), iK = col(H, "kind"), iU = col(H, "updated_at");
     var byKey = {}, list = [], bad = 0;
     rows.forEach(function (r) {
       if (iK != null && /scanner/i.test(r[iK])) return; // dispatch rows come from the Scanner tab already
@@ -168,7 +194,9 @@
       var day = new Date(t).toDateString(), k = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + day;
       if (byKey[k]) return; byKey[k] = 1;
       var src = X.sourceLabel(fmtCell(r[iS])), place = clean(fmtCell(r[iP]));
+      var d = new Date(t), upd = iU != null ? CC.saneTime(r[iU], 1) : null;
       list.push({t: t, title: title, place: place, link: iL != null ? r[iL] : "", src: src, grade: iG != null ? r[iG] : "", day: day,
+        hasTime: !!(d.getHours() || d.getMinutes()), upd: upd, type: classifyEvent(title + " " + place + " " + src),
         pl: placeOf(place + " " + title + " " + src, r[0] || title)});
     });
     var series = {}, outL = [];
@@ -198,61 +226,104 @@
     LEAF.state = "loading";
     var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
     var js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
-    js.onload = function () { LEAF.state = "ready"; var q = LEAF.cbs; LEAF.cbs = []; q.forEach(function (f) { try { f(); } catch (e) { console.warn("[sentcom] map", e); } }); };
+    js.onload = function () { LEAF.state = "ready"; var q = LEAF.cbs; LEAF.cbs = []; q.forEach(function (f) { try { f(); } catch (e) { console.warn("[cntcom] map", e); } }); };
     js.onerror = function () { LEAF.state = "failed"; };
     document.head.appendChild(js);
   }
-  var MAP = {el: null, map: null, layer: null, win: 24, lastSig: ""};
-  function mapEl() {
-    if (MAP.el) return MAP.el;
-    MAP.el = h("div", {class: "sc-map"}, h("div", {class: "sc-map-ph"}, "Loading map"));
-    return MAP.el;
+
+  /* Nov 29 (JD): the map always opens on, and snaps back to, the village of Potsdam at street level.
+     It no longer flies to fit the pins; pins outside the view are still there when you zoom out.
+     The crosshair button snaps back at once, and after two quiet minutes the map snaps back by itself. */
+  var HOME_VIEW = {c: [44.6695, -74.9845], z: 13};
+  var IDLE_SNAP_MS = 120000;
+  var CROSS = "M12 3v4 M12 17v4 M3 12h4 M17 12h4 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
+  function makeMap(name) { return {name: name, el: null, map: null, layer: null, lastSig: "", moved: false, idleT: null}; }
+  var MAPS = {scanner: makeMap("scanner"), events: makeMap("events")};
+  CC._cntMaps = MAPS; /* for checks from the console: CC._cntMaps.scanner.map.getCenter() */
+  function mapEl(M) {
+    if (M.el) return M.el;
+    M.el = h("div", {class: "sc-map"}, h("div", {class: "sc-map-ph"}, "Loading map"));
+    return M.el;
   }
-  function ensureMap() {
-    if (MAP.map || !window.L) return;
-    var el = MAP.el; el.innerHTML = "";
+  function homeView(M, animate) {
+    var m = M.map, el = M.el; if (!m) return;
+    if (!el.isConnected || el.clientWidth < 10 || el.clientHeight < 10) { M.needHome = true; return; }
+    M.needHome = false; M.moved = false;
+    try {
+      m.invalidateSize({pan: false});
+      if (animate) m.flyTo(HOME_VIEW.c, HOME_VIEW.z, {duration: 0.5}); else m.setView(HOME_VIEW.c, HOME_VIEW.z, {animate: false});
+    } catch (e) { console.warn("[cntcom] view", e); }
+  }
+  function ensureMap(M) {
+    if (M.map || !window.L) return;
+    var el = M.el; el.innerHTML = "";
     var light = document.documentElement.getAttribute("data-theme") === "light";
-    var m = L.map(el, {center: [44.669, -74.985], zoom: 11, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, preferCanvas: false, attributionControl: true, zoomControl: true, fadeAnimation: true, zoomAnimation: true, markerZoomAnimation: true, worldCopyJump: false, maxBounds: [[43.2, -76.8], [45.4, -73.0]], minZoom: 8, maxZoom: 16});
+    var m = L.map(el, {center: HOME_VIEW.c, zoom: HOME_VIEW.z, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, attributionControl: true, zoomControl: true, fadeAnimation: true, zoomAnimation: true, markerZoomAnimation: true, worldCopyJump: false, maxBounds: [[43.2, -76.8], [45.4, -73.0]], minZoom: 8, maxZoom: 16});
     /* Esri canvas tiles (no key needed): a dark grey base plus a separate label layer on top. */
     var ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + (light ? "World_Light_Gray_" : "World_Dark_Gray_");
     var topt = {maxZoom: 16, maxNativeZoom: 16, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4};
     L.tileLayer(ESRI + "Base/MapServer/tile/{z}/{y}/{x}", Object.assign({attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}, topt)).addTo(m);
     L.tileLayer(ESRI + "Reference/MapServer/tile/{z}/{y}/{x}", Object.assign({pane: "overlayPane", opacity: 0.9}, topt)).addTo(m);
-    MAP.map = m; MAP.layer = L.layerGroup().addTo(m);
+    var Snap = L.Control.extend({options: {position: "topleft"}, onAdd: function () {
+      var b = L.DomUtil.create("a", "sc-snap leaflet-bar-part"); b.href = "#"; b.title = "Snap back to Potsdam"; b.setAttribute("role", "button"); b.setAttribute("aria-label", "Snap back to Potsdam");
+      b.innerHTML = iconHtml(CROSS, 15);
+      var bar = L.DomUtil.create("div", "leaflet-bar sc-snap-bar"); bar.appendChild(b);
+      L.DomEvent.on(b, "click", function (e) { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); homeView(M, true); });
+      return bar;
+    }});
+    m.addControl(new Snap());
+    M.map = m; M.layer = L.layerGroup().addTo(m);
+    /* Any pan or zoom by hand starts the quiet timer; when it runs out the map snaps home. */
+    function touched() {
+      M.moved = true; if (M.idleT) clearTimeout(M.idleT);
+      M.idleT = setTimeout(function () { M.idleT = null; if (M.moved && !el.querySelector(".leaflet-popup")) homeView(M, true); }, IDLE_SNAP_MS);
+    }
+    m.on("dragstart", touched); m.on("zoomstart", function (e) { if (!M._prog) touched(); });
+    el.addEventListener("wheel", touched, {passive: true});
     /* Keep the map sized to its box when the window or layout changes (no grey strips). */
-    if (window.ResizeObserver) new ResizeObserver(function () { if (!MAP.map) return; if (MAP.needFit) fitMap(false); else if (el.clientWidth > 10) MAP.map.invalidateSize({pan: false}); }).observe(el);
+    if (window.ResizeObserver) new ResizeObserver(function () { if (!M.map) return; if (M.needHome) homeView(M, false); else if (el.clientWidth > 10) M.map.invalidateSize({pan: false}); }).observe(el);
+    homeView(M, false);
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
   function whenStr(t, dateOnly) {
     var d = new Date(t), ds = d.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
     return dateOnly || (!d.getHours() && !d.getMinutes()) ? ds : ds + ", " + d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
   }
-  function drawMarkers(points) {
-    if (!MAP.map) return;
-    var sig = points.map(function (p) { return p.id; }).join("|") + "|" + MAP.win;
-    if (sig === MAP.lastSig) return; MAP.lastSig = sig;
-    MAP.layer.clearLayers();
-    var b = [];
+  function timeStr(t) { return new Date(t).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}); }
+  function drawMarkers(M, points, winKey) {
+    if (!M.map) return;
+    var sig = points.map(function (p) { return p.id; }).join("|") + "|" + winKey;
+    if (sig === M.lastSig) return; M.lastSig = sig;
+    M.layer.clearLayers();
     points.forEach(function (p) {
       var ic = L.divIcon({className: "sc-pin-wrap", html: '<span class="sc-pin" style="--pc:' + p.type.c + '">' + iconHtml(p.type.d, 13) + "</span>", iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12]});
       var mk = L.marker([p.lat, p.lng], {icon: ic, keyboard: true, title: p.type.l + ": " + p.what, riseOnHover: true});
       mk.bindPopup('<div class="sc-pop"><b style="color:' + p.type.c + '">' + esc(p.type.l) + "</b><p>" + esc(p.what) + "</p><dl><dt>Where</dt><dd>" + esc(p.where) + "</dd><dt>When</dt><dd>" + esc(p.when) +
         "</dd><dt>Source</dt><dd>" + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + esc(p.src || "Open source") + "</a>" : esc(p.src || "Not given")) + "</dd></dl></div>", {maxWidth: 280, autoPanPadding: [20, 20]});
-      mk.addTo(MAP.layer); b.push([p.lat, p.lng]);
+      mk.addTo(M.layer);
     });
-    MAP.bounds = b; fitMap(true);
   }
-  /* Only move the camera when the map box is on screen with a real size (a page warmed off-screen
-     has a 0 x 0 box, and animating there throws). The ResizeObserver calls this again once it shows. */
-  function fitMap(animate) {
-    var el = MAP.el, m = MAP.map; if (!m || !el || !el.isConnected || el.clientWidth < 10 || el.clientHeight < 10) { MAP.needFit = true; return; }
-    MAP.needFit = false;
-    try {
-      m.invalidateSize({pan: false});
-      var b = MAP.bounds || [];
-      if (b.length) { var bb = L.latLngBounds(b).pad(0.35); if (animate) m.flyToBounds(bb, {maxZoom: 13, duration: 0.6}); else m.fitBounds(bb, {maxZoom: 13, animate: false}); }
-      else if (animate) m.flyTo([44.669, -74.985], 11, {duration: 0.6}); else m.setView([44.669, -74.985], 11, {animate: false});
-    } catch (e) { console.warn("[sentcom] fit", e); }
+
+  /* ---------- liveness ----------
+     Every feed card carries a dot and an age, so stale data is obvious at a glance.
+     Scanner: age of the dispatch post. Live under 2 h, recent under 24 h, older after that.
+     Events: age of the row's last update in the sheet. Fresh under 12 h, current under 3 days, stale after.
+     The ages are written into data-ago attributes and kept current in place by CC.tickAgo (index.html),
+     so nothing has to be rebuilt to keep them honest. */
+  function agoS(t) { var m = (Date.now() - t) / 60000; return m < 1 ? "now" : m < 60 ? Math.max(1, Math.round(m)) + "m" : m < 2880 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
+  function agoL(t) { var s = agoS(t); return s === "now" ? "just now" : s + " ago"; }
+  function liveLevel(t, liveMs, okMs) { if (!t) return "none"; var a = Date.now() - t; return a < liveMs ? "live" : a < okMs ? "ok" : "stale"; }
+  function liveTag(t, liveMs, okMs, prefix) {
+    var lv = liveLevel(t, liveMs, okMs);
+    var words = {live: "Live", ok: "Recent", stale: "Stale", none: "No stamp"};
+    return h("span", {class: "sc-lv sc-lv-" + lv, "data-live": t ? t + "," + liveMs + "," + okMs : null,
+      title: t ? (prefix || "Updated") + " " + new Date(t).toLocaleString("en-US", {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) + " (" + words[lv] + ")" : "The sheet has no update time for this row"},
+      h("i"), h("span", {"data-ago": t || null, "data-ago-suffix": t ? " ago" : null}, t ? agoL(t) : "no stamp"));
+  }
+  /* Sheet read stamp for a box header: when this page last read the tab from Google Sheets. */
+  function readTag(cache) {
+    var t = cache && cache.ts;
+    return h("span", {class: "sc-read"}, liveTag(t, 10 * 60000, 60 * 60000, "Sheet read"));
   }
 
   /* ---------- small chart helpers ---------- */
@@ -266,80 +337,127 @@
         h("b", null, String(r.v)));
     }));
   }
-  function chip(label, value, color) { return h("span", {class: "sc-chip"}, h("i", {style: color ? "background:" + color : ""}), h("span", null, label), h("b", null, value)); }
+  function setKids(el, kids) { el.replaceChildren.apply(el, kids.filter(Boolean)); }
+  function chip(label, value, color, agoT) {
+    return h("span", {class: "sc-chip"}, h("i", {style: color ? "background:" + color : ""}), h("span", null, label),
+      h("b", agoT ? {"data-ago": agoT, "data-ago-suffix": " ago"} : null, value));
+  }
 
-  var FILTER = {feed: "all"};
-  var SUM = {el: null};
-
-  CC.views.LocalCENTCOM = function (api) {
-    var page = h("div", {class: "hp-wrap hp-canvas sc"});
-    var head = X.catHead("Sentcom", "local-centcom", api);
-    SUM.el = h("div", {class: "sc-sum"});
-    head.insertBefore(SUM.el, head.firstChild);
+  /* ---------- page frame shared by Scanner and Events ----------
+     Both pages have the same footprint: a header with the Scanner / Events tabs on the left and summary
+     chips on the right, then the same seven-box grid (map, two stat boxes, three charts, feed). */
+  var PAGES = {scanner: "local-centcom", events: "local-centcom-events"};
+  var RADIO = "M4.9 19.1a10 10 0 0 1 0-14.2 M19.1 4.9a10 10 0 0 1 0 14.2 M7.8 16.2a6 6 0 0 1 0-8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z";
+  function tabsBar(active, api) {
+    var nav = h("nav", {class: "sc-tabs crumb-left", "aria-label": "CNT.COM pages"});
+    [["scanner", "Scanner", RADIO], ["events", "Events", EVT.d]].forEach(function (t) {
+      nav.appendChild(h("button", {type: "button", class: "sc-tab" + (active === t[0] ? " on" : ""), "aria-current": active === t[0] ? "page" : null,
+        onclick: function () { if (active !== t[0]) api.go(PAGES[t[0]]); }}, icon(t[2], 15), h("span", null, t[1])));
+    });
+    return nav;
+  }
+  function frame(active, api) {
+    var page = h("div", {class: "hp-wrap hp-canvas sc sc-" + active});
+    var sum = h("div", {class: "sc-sum"});
+    var head = h("div", {class: "hp-head", "aria-label": "CNT.COM " + active}, tabsBar(active, api), sum,
+      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("local-centcom-data"); }}, "Information →"));
     page.appendChild(head);
     var grid = h("div", {class: "sc-grid"});
     page.appendChild(grid);
-
-    /* persistent boxes; paint() only refills their bodies */
     function box(cls, title, right) {
       var r = h("div", {class: "sc-box-r"}, right || null), b = h("div", {class: "sc-box-b"});
       var el = h("section", {class: "hp-mod sc-box " + cls}, h("div", {class: "sc-box-h"}, h("span", null, title), r), b);
       el._b = b; el._r = r; grid.appendChild(el); return el;
     }
-    var winBtns = h("div", {class: "sc-seg", role: "group", "aria-label": "Map window"});
-    [[24, "24 h"], [168, "7 days"], [720, "30 days"]].forEach(function (w) {
-      winBtns.appendChild(h("button", {type: "button", class: MAP.win === w[0] ? "on" : "", onclick: function (e) {
-        e.stopPropagation(); MAP.win = w[0]; Array.prototype.forEach.call(winBtns.children, function (b) { b.className = ""; }); this.className = "on"; paint();
-      }}, w[1]));
-    });
-    var bMap = box("sc-b-map", "Map, last 24 hours", winBtns);
-    bMap._b.appendChild(mapEl()); var mapNote = h("div", {class: "sc-map-legend"}); bMap._b.appendChild(mapNote);
-    var bType = box("sc-b-type", "Incidents this month");
-    var bTrend = box("sc-b-trend", "Trend, last 8 weeks");
-    var bProf = box("sc-b-prof", "Typical call");
-    var bWhere = box("sc-b-where", "Where calls come from");
-    var bClock = box("sc-b-clock", "When calls come in");
-    var feedSeg = h("div", {class: "sc-seg", role: "group", "aria-label": "Feed filter"});
-    var bFeed = box("sc-b-feed", "Live feed", feedSeg);
-    [["all", "All"], ["inc", "Incidents"], ["evt", "Happenings"]].forEach(function (f) {
-      feedSeg.appendChild(h("button", {type: "button", class: FILTER.feed === f[0] ? "on" : "", onclick: function () {
-        FILTER.feed = f[0]; Array.prototype.forEach.call(feedSeg.children, function (b) { b.className = ""; }); this.className = "on"; paint();
-      }}, f[1]));
-    });
+    function seg(label, opts, get, set) {
+      var s = h("div", {class: "sc-seg", role: "group", "aria-label": label});
+      opts.forEach(function (o) {
+        s.appendChild(h("button", {type: "button", class: get() === o[0] ? "on" : "", onclick: function (e) {
+          e.stopPropagation(); set(o[0]); Array.prototype.forEach.call(s.children, function (b) { b.className = ""; }); this.className = "on";
+        }}, o[1]));
+      });
+      return s;
+    }
+    return {page: page, sum: sum, box: box, seg: seg};
+  }
 
-    withLeaflet(function () { ensureMap(); MAP.lastSig = ""; paint(); setTimeout(function () { fitMap(false); }, 80); });
-    setTimeout(function () { if (LEAF.state === "failed" && MAP.el) MAP.el.innerHTML = '<div class="sc-map-ph">Map library could not load. The feed and stats still work.</div>'; }, 8000);
+  /* Re-read the CNT.COM tabs every 5 minutes while one of these pages is open, quietly, in place:
+     the page keeps showing what it has and only the changed boxes repaint. */
+  var REREAD_MS = 5 * 60000;
+  function startRereads(page, api, paint) {
+    var C = X.caches, G = X.gids;
+    var tm = setInterval(function () {
+      if (!page.isConnected) { clearInterval(tm); return; }
+      if (document.hidden) return;
+      [["scanner", 1000, "CENTCOM Scanner"], ["feed", 6000, "CENTCOM Feed"]].forEach(function (k) {
+        var c = C[k[0]]; if (c.loading) return;
+        X.loadSheet(X.sheet, G[k[0]], api, c, paint, k[1], k[2], {force: true, quiet: true});
+      });
+    }, REREAD_MS);
+  }
+  function loadAll(api, schedule) {
+    var C = X.caches, G = X.gids;
+    if (!C.sources.rows && !C.sources.err) X.loadSheet(X.sheet, G.sources, api, C.sources, schedule, 1200, "CENTCOM Sources");
+    if (!C.feed.rows && !C.feed.err) X.loadSheet(X.sheet, G.feed, api, C.feed, schedule, 6000, "CENTCOM Feed");
+    if (!C.scanner.rows && !C.scanner.err) X.loadSheet(X.sheet, G.scanner, api, C.scanner, schedule, 1000, "CENTCOM Scanner");
+  }
+  function loading(c, what) { return X.modPlaceholder(c.err ? "Couldn't load the " + what : X.readingText(what, c), c.err || null); }
+  function mountMap(M, box, paint) {
+    box._b.insertBefore(mapEl(M), box._b.firstChild);
+    withLeaflet(function () { ensureMap(M); M.lastSig = ""; paint(); setTimeout(function () { if (!M.moved) homeView(M, false); }, 80); });
+    setTimeout(function () { if (LEAF.state === "failed" && M.el) M.el.innerHTML = '<div class="sc-map-ph">Map library could not load. The feed and stats still work.</div>'; }, 8000);
+    /* coming back to the page always lands on the home view */
+    if (M.map && !M.moved) setTimeout(function () { homeView(M, false); }, 0);
+  }
+  function scheduler(paint) {
+    var raf = null;
+    return function () { if (raf) return; raf = requestAnimationFrame(function () { raf = null; paint(); }); };
+  }
+  function legend(note, pts, byKey, inc, fm, unplaced) {
+    var legendTypes = {}; pts.forEach(function (p) { legendTypes[p.type.k] = (legendTypes[p.type.k] || 0) + 1; });
+    note.replaceChildren();
+    Object.keys(legendTypes).forEach(function (k) { var t = byKey[k]; note.appendChild(h("span", {class: "sc-lg"}, h("i", {style: "color:" + t.c}, icon(t.d, 11)), t.l + " " + legendTypes[k])); });
+    if (!pts.length) note.appendChild(h("span", {class: "sc-lg muted"}, inc && fm ? "Nothing placed in this window" : "Reading the feeds"));
+    if (unplaced) note.appendChild(h("span", {class: "sc-lg muted"}, unplaced + " more without a place"));
+  }
+  /* Keep the feed list's scroll position across repaints. */
+  function fillFeed(box, node) {
+    var old = box._b.querySelector(".sc-feed"), top = old ? old.scrollTop : 0;
+    box._b.replaceChildren(node);
+    var nw = box._b.querySelector(".sc-feed"); if (nw && top) nw.scrollTop = top;
+  }
 
-    var _raf = null;
-    function schedule() { if (_raf) return; _raf = requestAnimationFrame(function () { _raf = null; paint(); }); }
-
-    function loading(c, what) { return X.modPlaceholder(c.err ? "Couldn't load the " + what : X.readingText(what, c), c.err || null); }
+  /* ================= Scanner page ================= */
+  var SC = {win: 24};
+  CC.views.LocalCENTCOM = function (api) {
+    var F = frame("scanner", api), M = MAPS.scanner;
+    var winBtns = F.seg("Map window", [[24, "24 h"], [168, "7 days"], [720, "30 days"]], function () { return SC.win; }, function (v) { SC.win = v; paint(); });
+    var bMap = F.box("sc-b-map", "Map, last 24 hours", winBtns);
+    var mapNote = h("div", {class: "sc-map-legend"}); bMap._b.appendChild(mapNote);
+    var bType = F.box("sc-b-type", "Incidents this month");
+    var bTrend = F.box("sc-b-trend", "Trend, last 8 weeks");
+    var bProf = F.box("sc-b-prof", "Typical call");
+    var bWhere = F.box("sc-b-where", "Where calls come from");
+    var bClock = F.box("sc-b-clock", "When calls come in");
+    var bFeed = F.box("sc-b-feed", "Live feed");
+    var schedule = scheduler(paint);
+    mountMap(M, bMap, paint);
 
     function paint() {
       var now = Date.now(), inc = scannerModel(), fm = feedModel(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
       var monthStart = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime();
       var monthName = d0.toLocaleDateString("en-US", {month: "long"});
 
-      /* ---- map ---- */
-      bMap.querySelector(".sc-box-h span").textContent = "Map, last " + (MAP.win === 24 ? "24 hours" : MAP.win === 168 ? "7 days" : "30 days");
-      var pts = [], unplaced = 0, since = now - MAP.win * 3600000;
+      /* ---- map: incidents only ---- */
+      bMap.querySelector(".sc-box-h span").textContent = "Map, last " + (SC.win === 24 ? "24 hours" : SC.win === 168 ? "7 days" : "30 days");
+      var pts = [], unplaced = 0, since = now - SC.win * 3600000;
       (inc || []).forEach(function (x, i) {
         if (x.t < since) return;
         if (!x.place) { unplaced++; return; }
         pts.push({id: "s" + x.t + i, lat: x.place.lat, lng: x.place.lng, type: x.type, what: x.text, where: (x.addr ? x.addr + ", " : "") + x.place.name, when: whenStr(x.t), src: x.src, link: x.link});
       });
-      (fm ? fm.list : []).forEach(function (e, i) {
-        /* events carry a date, not a time: count a day as inside the window if it overlaps it */
-        if (e.t + DAY <= since || e.t > now) return;
-        if (!e.pl) { unplaced++; return; }
-        pts.push({id: "e" + i + e.title.slice(0, 12), lat: e.pl.lat, lng: e.pl.lng, type: EVT, what: e.title, where: e.place || e.pl.name, when: whenStr(e.t, true), src: e.src, link: e.link});
-      });
-      try { drawMarkers(pts); } catch (e) { console.warn("[sentcom] markers", e); }
-      var legendTypes = {}; pts.forEach(function (p) { legendTypes[p.type.k] = (legendTypes[p.type.k] || 0) + 1; });
-      mapNote.innerHTML = "";
-      Object.keys(legendTypes).forEach(function (k) { var t = TYPE_BY[k]; mapNote.appendChild(h("span", {class: "sc-lg"}, h("i", {style: "color:" + t.c}, icon(t.d, 11)), t.l + " " + legendTypes[k])); });
-      if (!pts.length) mapNote.appendChild(h("span", {class: "sc-lg muted"}, inc && fm ? "Nothing placed in this window" : "Reading the feeds"));
-      if (unplaced) mapNote.appendChild(h("span", {class: "sc-lg muted"}, unplaced + " more without a place"));
+      try { drawMarkers(M, pts, "s" + SC.win); } catch (e) { console.warn("[cntcom] markers", e); }
+      legend(mapNote, pts, TYPE_BY, inc, true, unplaced);
 
       /* ---- incidents by type, this month ---- */
       var month = (inc || []).filter(function (x) { return x.t >= monthStart; });
@@ -379,7 +497,7 @@
         var hrL = ["overnight", "morning", "afternoon", "evening"], hi = hrs.indexOf(Math.max.apply(null, hrs));
         var tc = {}; inc.forEach(function (x) { tc[x.type.k] = (tc[x.type.k] || 0) + 1; }); var topT = Object.keys(tc).sort(function (a, b) { return tc[b] - tc[a]; })[0];
         var town = {}; inc.forEach(function (x) { var n = x.place ? x.place.name.replace(/^.*, /, "") : null; if (n) town[n] = (town[n] || 0) + 1; }); var topTown = Object.keys(town).sort(function (a, b) { return town[b] - town[a]; })[0];
-        var sx = fN + mN;
+        var sx = fN + mN, medN = inc.filter(function (x) { return /sick|fall|cardiac/.test(x.type.k); }).length;
         bProf._r.textContent = inc.length + " calls read";
         bProf._b.replaceChildren(h("div", {class: "sc-prof"},
           h("div", {class: "sc-prof-hero"},
@@ -388,7 +506,7 @@
               h("small", null, TYPE_BY[topT].l.toLowerCase() + ", " + hrL[hi] + (topTown ? ", " + topTown : "")))),
           h("div", {class: "sc-prof-row"}, h("span", null, "Sex"), sx ? h("span", {class: "sc-split"}, h("u", {style: "flex:" + fN + ";background:#d583c9", title: "Female " + fN}), h("u", {style: "flex:" + mN + ";background:#5b9bd5", title: "Male " + mN})) : h("small", null, "not stated"), h("b", null, sx ? Math.round(fN / sx * 100) + "% F" : "")),
           h("div", {class: "sc-prof-row"}, h("span", null, "Age"), ages.length ? h("span", {class: "sc-agebar"}, h("u", {style: "left:" + Math.min(100, ages[0]) + "%;width:" + Math.max(1, Math.min(100, ages[ages.length - 1]) - ages[0]) + "%"}), h("i", {style: "left:" + Math.min(100, med) + "%"})) : h("small", null, "not stated"), h("b", null, ages.length ? ages[0] + " to " + ages[ages.length - 1] : "")),
-          h("div", {class: "sc-prof-row"}, h("span", null, "Medical"), h("span", {class: "sc-split"}, h("u", {style: "flex:" + inc.filter(function (x) { return /sick|fall|cardiac/.test(x.type.k); }).length + ";background:#5aa9e6"}), h("u", {style: "flex:" + inc.filter(function (x) { return !/sick|fall|cardiac/.test(x.type.k); }).length + ";background:var(--line)"})), h("b", null, Math.round(inc.filter(function (x) { return /sick|fall|cardiac/.test(x.type.k); }).length / inc.length * 100) + "%"))));
+          h("div", {class: "sc-prof-row"}, h("span", null, "Medical"), h("span", {class: "sc-split"}, h("u", {style: "flex:" + medN + ";background:#5aa9e6"}), h("u", {style: "flex:" + (inc.length - medN) + ";background:var(--line)"})), h("b", null, Math.round(medN / inc.length * 100) + "%"))));
       } else bProf._b.replaceChildren(inc ? X.modPlaceholder("No calls logged yet") : loading(X.caches.scanner, "scanner feed"));
 
       /* ---- where ---- */
@@ -412,51 +530,201 @@
           })));
       } else bClock._b.replaceChildren(loading(X.caches.scanner, "scanner feed"));
 
-      /* ---- live feed: what / where / when / source, every row links out ---- */
-      var items = [];
-      if (FILTER.feed !== "evt" && inc) inc.slice(0, 40).forEach(function (x) { items.push({t: x.t, ty: x.type, what: x.text, where: x.addr ? x.addr + (x.place ? ", " + x.place.name.replace(/^.*, /, "") : "") : x.place ? x.place.name : "Place not stated", when: whenStr(x.t), src: x.src, link: x.link, inc: true}); });
-      if (FILTER.feed !== "inc" && fm) fm.list.filter(function (e) { return e.t > now - 2 * DAY && e.t < now + 14 * DAY; }).forEach(function (e) { items.push({t: e.t, ty: EVT, what: e.title, where: e.place || (e.pl ? e.pl.name : "Place not given"), when: whenStr(e.t, true), src: e.src, link: e.link, conf: e.grade === "Confirmed"}); });
-      items.sort(function (a, b) {
-        /* incidents newest first; happenings by how close they are to now */
-        return Math.abs(a.t - now) * (a.inc ? 1 : 1.5) - Math.abs(b.t - now) * (b.inc ? 1 : 1.5);
-      });
-      if (!inc && !fm) bFeed._b.replaceChildren(loading(X.caches.feed, "local feed"));
-      else bFeed._b.replaceChildren(items.length ? h("div", {class: "sc-feed"}, items.slice(0, 60).map(function (it) {
-        var inner = [h("span", {class: "sc-f-ic", style: "--pc:" + it.ty.c}, icon(it.ty.d, 14)),
+      /* ---- live feed: dispatch calls only, newest first. Time sits in a fixed column on the right
+         with a liveness dot and the age of the post under it. ---- */
+      bFeed._r.replaceChildren(readTag(X.caches.scanner));
+      if (!inc) bFeed._b.replaceChildren(loading(X.caches.scanner, "scanner feed"));
+      else fillFeed(bFeed, inc.length ? h("div", {class: "sc-feed"}, inc.slice(0, 60).map(function (x) {
+        var where = x.addr ? x.addr + (x.place ? ", " + x.place.name.replace(/^.*, /, "") : "") : x.place ? x.place.name : "Place not stated";
+        var inner = [h("span", {class: "sc-f-ic", style: "--pc:" + x.type.c, title: x.type.l}, icon(x.type.d, 14)),
           h("span", {class: "sc-f-m"},
-            h("b", null, it.what),
-            h("span", {class: "sc-f-meta"}, h("span", {class: "sc-f-where"}, it.where), h("span", {class: "sc-f-when", style: "color:" + it.ty.c}, it.when), h("span", {class: "sc-f-src"}, it.src || "Source not given")))];
-        return it.link ? h("a", {class: "sc-f", href: it.link, target: "_blank", rel: "noopener", title: "Open the source post"}, inner) : h("div", {class: "sc-f nolink", title: "This entry has no source link in the sheet"}, inner);
-      })) : X.modPlaceholder("Nothing in this window"));
+            h("b", null, x.text),
+            h("span", {class: "sc-f-meta"}, h("span", {class: "sc-f-where"}, where), h("span", {class: "sc-f-src", title: x.src || ""}, x.src || "Source not given"))),
+          h("span", {class: "sc-f-t"},
+            h("b", {style: "color:" + x.type.c}, timeStr(x.t)),
+            h("small", null, new Date(x.t).toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"})),
+            liveTag(x.t, 2 * 3600000, DAY, "Posted"))];
+        return x.link ? h("a", {class: "sc-f", href: x.link, target: "_blank", rel: "noopener", title: "Open the source post"}, inner) : h("div", {class: "sc-f nolink", title: "This entry has no source link in the sheet"}, inner);
+      })) : X.modPlaceholder("No calls logged yet"));
 
-      /* ---- title strip summary ---- */
-      var day24 = (inc || []).filter(function (x) { return x.t > now - DAY; }).length;
-      var lastInc = inc && inc[0], todayEv = fm ? fm.list.filter(function (e) { return e.day === d0.toDateString(); }).length : null;
-      SUM.el.replaceChildren(
+      /* ---- header chips ---- */
+      var day24 = (inc || []).filter(function (x) { return x.t > now - DAY; }).length, lastInc = inc && inc[0];
+      F.sum.replaceChildren(
         chip("Last 24 h", inc ? String(day24) : "…", "#c96a6a"),
         chip(monthName, inc ? String(month.length) : "…", "#e0b23e"),
-        chip("Last call", lastInc ? agoS(lastInc.t) + " ago" : "…", lastInc ? lastInc.type.c : null),
-        chip("Today", todayEv != null ? todayEv + " happenings" : "…", "#4fbfb0"),
-        chip("Sources", X.caches.sources.rows ? String(X.caches.sources.rows.length) : "…", "#8a93a6"),
-        fm && fm.bad ? chip("Held back", fm.bad + (fm.bad === 1 ? " bad date" : " bad dates"), "#8a93a6") : null);
+        chip("Last call", lastInc ? agoL(lastInc.t) : "…", lastInc ? lastInc.type.c : null, lastInc ? lastInc.t : null),
+        chip("Sources", X.caches.sources.rows ? String(X.caches.sources.rows.length) : "…", "#8a93a6"));
 
       wallCard(inc, fm, month, monthName);
     }
-    function agoS(t) { var m = (Date.now() - t) / 60000; return m < 60 ? Math.max(1, Math.round(m)) + "m" : m < 2880 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
 
     paint();
-    var C = X.caches, G = X.gids;
-    if (!C.sources.rows && !C.sources.err) X.loadSheet(X.sheet, G.sources, api, C.sources, schedule, 1200, "CENTCOM Sources");
-    if (!C.feed.rows && !C.feed.err) X.loadSheet(X.sheet, G.feed, api, C.feed, schedule, 6000, "CENTCOM Feed");
-    if (!C.scanner.rows && !C.scanner.err) X.loadSheet(X.sheet, G.scanner, api, C.scanner, schedule, 1000, "CENTCOM Scanner");
-    return page;
+    loadAll(api, schedule);
+    startRereads(F.page, api, schedule);
+    return F.page;
   };
+
+  /* ================= Events page ================= */
+  var EV = {win: 7, list: "up"};
+  CC.views.LocalCENTCOMEvents = function (api) {
+    var F = frame("events", api), M = MAPS.events;
+    var winBtns = F.seg("Map window", [[1, "Today"], [7, "7 days"], [30, "30 days"]], function () { return EV.win; }, function (v) { EV.win = v; paint(); });
+    var bMap = F.box("sc-b-map", "Map, next 7 days", winBtns);
+    var mapNote = h("div", {class: "sc-map-legend"}); bMap._b.appendChild(mapNote);
+    var bType = F.box("sc-b-type", "Next 30 days by kind");
+    var bTrend = F.box("sc-b-trend", "Events per week");
+    var bProf = F.box("sc-b-prof", "Next up");
+    var bWhere = F.box("sc-b-where", "Where events are");
+    var bClock = F.box("sc-b-clock", "Next 4 weeks");
+    var listSeg = F.seg("Feed window", [["up", "Upcoming"], ["past", "Past week"]], function () { return EV.list; }, function (v) { EV.list = v; paint(); });
+    var bFeed = F.box("sc-b-feed", "Activity feed", listSeg);
+    var schedule = scheduler(paint);
+    mountMap(M, bMap, paint);
+
+    function paint() {
+      var now = Date.now(), fm = feedModel(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+      var t0 = d0.getTime(), monthStart = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime(), monthEnd = new Date(d0.getFullYear(), d0.getMonth() + 1, 1).getTime();
+      var monthName = d0.toLocaleDateString("en-US", {month: "long"});
+      var list = fm ? fm.list : [];
+      var upcoming = list.filter(function (e) { return e.t >= t0; });
+
+      /* ---- map: events from today through the window ---- */
+      bMap.querySelector(".sc-box-h span").textContent = "Map, " + (EV.win === 1 ? "today" : "next " + EV.win + " days");
+      var pts = [], unplaced = 0, until = t0 + EV.win * DAY;
+      upcoming.forEach(function (e, i) {
+        if (e.t >= until) return;
+        if (!e.pl) { unplaced++; return; }
+        pts.push({id: "e" + i + e.title.slice(0, 12), lat: e.pl.lat, lng: e.pl.lng, type: e.type, what: e.title, where: e.place || e.pl.name, when: whenStr(e.t), src: e.src, link: e.link});
+      });
+      try { drawMarkers(M, pts, "e" + EV.win); } catch (e) { console.warn("[cntcom] markers", e); }
+      legend(mapNote, pts, ETYPE_BY, true, fm, unplaced);
+
+      /* ---- next 30 days by kind ---- */
+      if (fm) {
+        var month = upcoming.filter(function (e) { return e.t < t0 + 30 * DAY; }), byT = {};
+        month.forEach(function (e) { byT[e.type.k] = (byT[e.type.k] || 0) + 1; });
+        var rows = ETYPES.filter(function (t) { return byT[t.k]; }).map(function (t) { return {l: t.l, v: byT[t.k], c: t.c, d: t.d}; }).sort(function (a, b) { return b.v - a.v; });
+        bType._r.textContent = month.length + " total";
+        bType._b.replaceChildren(rows.length ? hbars(rows, month.length) : X.modPlaceholder("Nothing listed in the next 30 days"));
+      } else bType._b.replaceChildren(loading(X.caches.feed, "local feed"));
+
+      /* ---- per week: 4 weeks back, this week, 3 ahead ---- */
+      if (fm) {
+        var wkStart = t0 - ((d0.getDay() + 6) % 7) * DAY, wks = [], labels = [];
+        for (var w = -4; w <= 3; w++) {
+          var a = wkStart + w * 7 * DAY, z = a + 7 * DAY, seg = {};
+          list.forEach(function (e) { if (e.t >= a && e.t < z) seg[e.type.k] = (seg[e.type.k] || 0) + 1; });
+          wks.push(seg); labels.push(w === 0 ? "this wk" : new Date(a).toLocaleDateString("en-US", {month: "numeric", day: "numeric"}));
+        }
+        var tot = wks.map(function (s) { return Object.keys(s).reduce(function (q, k) { return q + s[k]; }, 0); }), mxw = Math.max.apply(null, tot.concat([1]));
+        bTrend._r.textContent = tot[4] + " this week" + (tot[5] ? " · " + tot[5] + " next" : "");
+        bTrend._b.replaceChildren(h("div", {class: "sc-cols"}, wks.map(function (s, i) {
+          var segs = ETYPES.filter(function (t) { return s[t.k]; });
+          return h("div", {class: "sc-col" + (i === 4 ? " now" : i > 4 ? " ahead" : ""), title: labels[i] + ": " + tot[i] + (segs.length ? " (" + segs.map(function (t) { return t.l + " " + s[t.k]; }).join(", ") + ")" : "")},
+            h("b", null, tot[i] ? String(tot[i]) : ""),
+            h("span", {class: "sc-col-p"}, tot[i] ? h("span", {class: "sc-col-s", style: "height:" + (tot[i] / mxw * 100) + "%"}, segs.map(function (t) { return h("u", {style: "flex:" + s[t.k] + ";background:" + t.c}); })) : h("u", {class: "zero"})),
+            h("i", null, labels[i]));
+        })), h("div", {class: "sc-note"}, "Weeks ahead fill in as venues post. Faded bars are still to come."));
+      } else bTrend._b.replaceChildren(loading(X.caches.feed, "local feed"));
+
+      /* ---- next up: countdown to the next event, then the two after it ---- */
+      if (fm) {
+        var nx = upcoming.slice(0, 3);
+        bProf._r.textContent = upcoming.length + " ahead";
+        if (!nx.length) bProf._b.replaceChildren(X.modPlaceholder("Nothing listed ahead"));
+        else {
+          var e0 = nx[0], days = Math.round((new Date(e0.t).setHours(0, 0, 0, 0) - t0) / DAY);
+          var cd = days === 0 ? (e0.hasTime && e0.t > now ? "in " + agoUntil(e0.t) : "Today") : days === 1 ? "Tomorrow" : "in " + days + " days";
+          bProf._b.replaceChildren(h("div", {class: "sc-next"},
+            h("div", {class: "sc-next-hero"}, calPage(e0, "lg"),
+              h("div", {class: "sc-next-m"}, h("em", {style: "color:" + e0.type.c}, cd), h("b", null, e0.title), h("small", null, (e0.place || (e0.pl ? e0.pl.name : "Place not given")) + (e0.hasTime ? " · " + timeStr(e0.t) : "")))),
+            nx.slice(1).map(function (e) {
+              var dd = Math.round((new Date(e.t).setHours(0, 0, 0, 0) - t0) / DAY);
+              return h("div", {class: "sc-next-row"}, h("span", {class: "sc-next-d"}, dd === 0 ? "Today" : dd === 1 ? "Tmrw" : new Date(e.t).toLocaleDateString("en-US", {month: "short", day: "numeric"})),
+                h("span", {class: "sc-next-dot", style: "background:" + e.type.c}), h("span", {class: "sc-next-t"}, e.title));
+            })));
+        }
+      } else bProf._b.replaceChildren(loading(X.caches.feed, "local feed"));
+
+      /* ---- where ---- */
+      if (fm) {
+        var pool = list.filter(function (e) { return e.t >= t0 - 30 * DAY && e.t < t0 + 30 * DAY; }), tw = {};
+        pool.forEach(function (e) { var n = e.pl ? (/Potsdam|Clarkson|SUNY Potsdam|Downtown/.test(e.pl.name) ? "Potsdam" : e.pl.name.replace(/^.*, /, "")) : "Not stated"; tw[n] = (tw[n] || 0) + 1; });
+        var trows = Object.keys(tw).sort(function (a, b) { return (a === "Not stated") - (b === "Not stated") || tw[b] - tw[a]; }).slice(0, 6).map(function (k, i) { return {l: k, v: tw[k], c: k === "Not stated" ? "var(--muted)" : ["#4fbfb0", "#5b9bd5", "#8d6fd1", "#e0b23e", "#d98c5f", "#6bbf59"][i % 6]}; });
+        bWhere._r.textContent = "30 days either side";
+        bWhere._b.replaceChildren(trows.length ? hbars(trows, pool.length) : X.modPlaceholder("No events in range"));
+      } else bWhere._b.replaceChildren(loading(X.caches.feed, "local feed"));
+
+      /* ---- next 4 weeks as a calendar, Monday first, today outlined ---- */
+      if (fm) {
+        var cStart = t0 - ((d0.getDay() + 6) % 7) * DAY, cnt = {}, mxd = 1;
+        list.forEach(function (e) { var k = new Date(e.t).toDateString(); cnt[k] = (cnt[k] || 0) + 1; });
+        Object.keys(cnt).forEach(function (k) { mxd = Math.max(mxd, cnt[k]); });
+        var cellsC = [];
+        for (var c = 0; c < 28; c++) {
+          var dt = new Date(cStart + c * DAY + 3600000), k = dt.toDateString(), v = cnt[k] || 0, past = dt.getTime() < t0, today = k === d0.toDateString();
+          cellsC.push(h("u", {class: (past ? "past" : "") + (today ? " today" : ""), style: v && !past ? "background:color-mix(in srgb,#4fbfb0 " + Math.round(25 + 75 * v / mxd) + "%,transparent)" : "",
+            title: dt.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"}) + ": " + v + (v === 1 ? " event" : " events")}, h("small", null, String(dt.getDate())), v && !past ? h("b", null, String(v)) : null));
+        }
+        bClock._r.textContent = new Date(cStart).toLocaleDateString("en-US", {month: "short", day: "numeric"}) + " to " + new Date(cStart + 27 * DAY).toLocaleDateString("en-US", {month: "short", day: "numeric"});
+        bClock._b.replaceChildren(h("div", {class: "sc-cal"}, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(function (l) { return h("i", null, l); }), cellsC));
+      } else bClock._b.replaceChildren(loading(X.caches.feed, "local feed"));
+
+      /* ---- activity feed: the date always sits in the same calendar block on the left; liveness and
+         last update sit in a fixed column on the right. ---- */
+      bFeed._r.replaceChildren(readTag(X.caches.feed), listSeg);
+      bFeed.querySelector(".sc-box-h span").textContent = EV.list === "up" ? "Activity feed" : "Activity feed, past week";
+      if (!fm) bFeed._b.replaceChildren(loading(X.caches.feed, "local feed"));
+      else {
+        var items = EV.list === "up" ? upcoming.filter(function (e) { return e.t < t0 + 45 * DAY; }).slice(0, 60)
+          : list.filter(function (e) { return e.t < t0 && e.t >= t0 - 7 * DAY; }).reverse().slice(0, 60);
+        fillFeed(bFeed, items.length ? h("div", {class: "sc-feed sc-evfeed"}, items.map(function (e) {
+          var dd = Math.round((new Date(e.t).setHours(0, 0, 0, 0) - t0) / DAY);
+          var st = dd === 0 ? ["Today", "now"] : dd > 0 ? [dd === 1 ? "Tomorrow" : "In " + dd + " days", "ahead"] : [(-dd === 1 ? "Yesterday" : -dd + " days ago"), "past"];
+          var inner = [calPage(e),
+            h("span", {class: "sc-f-m"},
+              h("b", null, e.title),
+              h("span", {class: "sc-f-meta"}, h("span", {class: "sc-f-kind", style: "color:" + e.type.c}, icon(e.type.d, 11), e.type.l), h("span", {class: "sc-f-where"}, e.place || (e.pl ? e.pl.name : "Place not given")), h("span", {class: "sc-f-src", title: e.src || ""}, e.src || "Source not given"))),
+            h("span", {class: "sc-f-t"},
+              h("span", {class: "sc-st sc-st-" + st[1]}, st[0]),
+              liveTag(e.upd, 12 * 3600000, 3 * DAY, "Row updated"))];
+          return e.link ? h("a", {class: "sc-f", href: e.link, target: "_blank", rel: "noopener", title: "Open the source post"}, inner) : h("div", {class: "sc-f nolink", title: "This entry has no source link in the sheet"}, inner);
+        })) : X.modPlaceholder(EV.list === "up" ? "Nothing listed ahead" : "Nothing in the past week"));
+      }
+
+      /* ---- header chips ---- */
+      var todayN = fm ? list.filter(function (e) { return e.day === d0.toDateString(); }).length : null;
+      var weekN = fm ? upcoming.filter(function (e) { return e.t < t0 + 7 * DAY; }).length : null;
+      var newest = fm ? list.reduce(function (m, e) { return e.upd && e.upd > m ? e.upd : m; }, 0) : 0;
+      setKids(F.sum, [
+        chip("Today", todayN != null ? String(todayN) : "…", "#4fbfb0"),
+        chip("Next 7 days", weekN != null ? String(weekN) : "…", "#5b9bd5"),
+        chip("Newest update", newest ? agoL(newest) : "…", "#8d6fd1", newest || null),
+        fm && fm.bad ? chip("Held back", fm.bad + (fm.bad === 1 ? " bad date" : " bad dates"), "#8a93a6") : null]);
+
+      if (fm && X.caches.scanner.rows) { var inc = scannerModel(), mS = monthStart; wallCard(inc, fm, inc.filter(function (x) { return x.t >= mS; }), monthName); }
+    }
+    function agoUntil(t) { var m = (t - Date.now()) / 60000; return m < 60 ? Math.max(1, Math.round(m)) + " min" : Math.round(m / 60) + " h"; }
+
+    paint();
+    loadAll(api, schedule);
+    startRereads(F.page, api, schedule);
+    return F.page;
+  };
+  /* Calendar page: month on top (tinted by kind), day number, weekday, and the time when the row has one.
+     Same size and place on every card, so dates line up down the feed. */
+  function calPage(e, size) {
+    var d = new Date(e.t);
+    return h("span", {class: "sc-calp" + (size ? " " + size : ""), style: "--pc:" + e.type.c, title: whenStr(e.t)},
+      h("i", null, d.toLocaleDateString("en-US", {month: "short"})),
+      h("b", null, String(d.getDate())),
+      h("small", null, e.hasTime ? timeStr(e.t).replace(":00", "").replace(" ", "").toLowerCase() : d.toLocaleDateString("en-US", {weekday: "short"})));
+  }
 
   /* Home wall card: last incident, this month by type, a calm 14-day chart stacked by type, next happening. */
   function wallCard(inc, fm, month, monthName) {
-    if (!inc && !fm) return;
     if (!inc || !fm) return; // wait for both so the card does not draw half-filled
-    var rows = [], now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    var rows = [], d0 = new Date(); d0.setHours(0, 0, 0, 0);
     var last = inc[0];
     rows.push({w: "ago", q: "Last incident", icon: "radio", t: last ? last.t : null, a: last ? last.type.l + (last.place ? ", " + last.place.name.replace(/^.*, /, "") : "") : "No calls logged", sub: last ? last.text : ""});
     var byT = {}; month.forEach(function (x) { byT[x.type.k] = (byT[x.type.k] || 0) + 1; });
@@ -473,7 +741,7 @@
     }
     rows.push({w: "bars", q: "Calls per day, 14 days", values: vals, labels: lbl, stacks: stacks, tips: tips, a: vals.reduce(function (q, v) { return q + v; }, 0) + " calls"});
     var next = fm.list.filter(function (e) { return e.t >= d0.getTime(); })[0];
-    rows.push({w: "cal", q: "Next happening", dayOnly: true, t: next ? next.t : null, a: next ? next.title : "Nothing listed", sub: next ? (next.place || next.src) : ""});
+    rows.push({w: "cal", q: "Next event", dayOnly: true, t: next ? next.t : null, a: next ? next.title : "Nothing listed", sub: next ? (next.place || next.src) : ""});
     X.answers("Local / CENTCOM", rows);
     if (CC.setCatSummary) CC.setCatSummary("Local / CENTCOM", inc.length + " calls logged", false, []);
   }

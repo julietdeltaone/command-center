@@ -124,18 +124,22 @@
        onDone instead of dropping it — otherwise only the first caller ever repaints when
        the data lands and the rest stay stuck showing their loading state forever. */
     if (cache.loading) { (cache._waiters = cache._waiters || []).push(opts.onDone); return; }
-    if (cache.rows) { opts.onDone(); return; }
+    /* Nov 29: opts.force re-reads a tab that is already loaded (CNT.COM re-reads every 5 minutes);
+       opts.quiet keeps that re-read out of the loading line so it never shows as the page loading again.
+       cache.ts is when the rows were read from the sheet, for the "sheet read" liveness tags. */
+    if (cache.rows && !opts.force) { opts.onDone(); return; }
 
     var key = cacheKey(opts.sheetId, opts.gid, opts.cap);
-    var cached = readCache(key);
+    var cached = opts.force ? null : readCache(key);
     /* 2026-11-28: counted for the full-screen loader (cc-loader.js): how many sheet reads are out and back. */
-    var LS = CC.loadStats; LS.started++; LS.label = opts.errLabel ? String(opts.errLabel).replace(/^Could not (load|read) /, "") : "";
+    var LS = opts.quiet ? {started: 0, done: 0, failed: 0} : CC.loadStats; LS.started++; LS.label = opts.errLabel ? String(opts.errLabel).replace(/^Could not (load|read) /, "") : "";
     var counted = false; function tick() { if (!counted) { counted = true; LS.done++; } }
     var age = cached ? Date.now() - cached.ts : Infinity;
 
     if (cached && age < STALE_OK_MS) {
       cache.header = cached.header;
       cache.rows = cached.rows;
+      cache.ts = cached.ts;
       tick(); opts.onDone();
       if (age < FRESH_MS) return; // fresh enough, skip the network entirely
       // stale-but-usable: already showing cached rows above; fall through to a quiet
@@ -148,6 +152,7 @@
     fetchAllPages(opts).then(function (res) {
       cache.header = res.header;
       cache.rows = res.rows;
+      cache.ts = Date.now();
       cache.err = null;
       cache.loading = false;
       cache.progress = null; tick();
@@ -223,12 +228,25 @@
      k (good / warn / bad / n) so the Wall can colour them. Every call schedules one debounced Wall
      repaint, so tiles fill in as each category's data lands instead of waiting for a click. */
   var _wallT = null;
-  /* Display names that differ from the internal category key (Nov 29: JD renamed Local / CENTCOM to Sentcom). */
-  CC.catLabel = {"Local / CENTCOM": "Sentcom"};
-  CC.setCatSummary = function (name, line, placeholder, stats, hero) {
-    CC.catSummary[name] = {line: line, placeholder: !!placeholder, updatedAt: Date.now(), stats: Array.isArray(stats) ? stats.slice(0, 3) : null, hero: typeof hero === "function" ? hero : null};
+  /* Display names that differ from the internal category key. Nov 29 evening, JD: the name is always
+     CNT.COM, all caps (it was briefly "Sentcom"; voice dictation may spell it other ways). The internal
+     key stays "Local / CENTCOM" so routines, sources and sheets keep matching. */
+  CC.catLabel = {"Local / CENTCOM": "CNT.COM"};
+  /* Nov 29 (the flashing fix): every card update used to rebuild the whole Wall with its entrance
+     animation, even when the card said exactly the same thing again (each re-read, each repaint).
+     Now an update that changes nothing is ignored, and a real change repaints quietly (CC.softRender). */
+  var _sig = {};
+  function sigOf(v) { try { return JSON.stringify(v); } catch (e) { return String(Math.random()); } }
+  function wallRepaint() {
     if (_wallT) clearTimeout(_wallT);
-    _wallT = setTimeout(function () { _wallT = null; try { if (CC.api && CC.api.tab === "wall" && !document.getElementById("ccsheet")) CC.api.render(); } catch (e) {} }, 500);
+    _wallT = setTimeout(function () { _wallT = null; try { if (CC.api && CC.api.tab === "wall" && !document.getElementById("ccsheet")) (CC.softRender || CC.api.render)(); if (CC.paintTopStats) CC.paintTopStats(); } catch (e) {} }, 500);
+  }
+  CC.setCatSummary = function (name, line, placeholder, stats, hero) {
+    var sg = sigOf([line, !!placeholder, stats, typeof hero === "function"]), had = CC.catSummary[name];
+    CC.catSummary[name] = {line: line, placeholder: !!placeholder, updatedAt: had && _sig["s|" + name] === sg ? had.updatedAt : Date.now(), stats: Array.isArray(stats) ? stats.slice(0, 3) : null, hero: typeof hero === "function" ? hero : null};
+    if (_sig["s|" + name] === sg && typeof hero !== "function") return;
+    _sig["s|" + name] = sg;
+    wallRepaint();
   };
   /* 2026-11-28 (Wall v3, JD: "the 10 cards should answer questions"): each category's dashboard
      reports the answers to JD's questions for it. o = {answers: [row...], health: {pct, k, note}}.
@@ -238,9 +256,11 @@
      sheets arriving on time), not of the business or the body it describes. */
   CC.catAnswers = CC.catAnswers || {};
   CC.setCatAnswers = function (name, o) {
+    var sg = sigOf([(o && o.answers) || [], (o && o.health) || null]);
+    if (_sig["a|" + name] === sg && CC.catAnswers[name]) return;
+    _sig["a|" + name] = sg;
     CC.catAnswers[name] = {answers: (o && o.answers) || [], health: (o && o.health) || null, updatedAt: Date.now()};
-    if (_wallT) clearTimeout(_wallT);
-    _wallT = setTimeout(function () { _wallT = null; try { if (CC.api && CC.api.tab === "wall" && !document.getElementById("ccsheet")) CC.api.render(); } catch (e) {} }, 500);
+    wallRepaint();
   };
   /* Health of a feed from the time of its newest data: on time = 100, slides to 40 by three
      cadences late, 15 beyond that, 0 on a read error. */

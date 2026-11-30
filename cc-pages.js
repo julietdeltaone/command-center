@@ -363,7 +363,7 @@
           r.sub ? h("small", null, clean(r.sub)) : null));
     } else if (w === "ago") {
       el = h("div", {class: cls},
-        h("div", {class: "w4-agoring", style: kStyle(r.k)}, wIcon(r.icon || "clock", 15), h("b", null, r.t ? agoTxt(r.t) : "—")),
+        h("div", {class: "w4-agoring", style: kStyle(r.k)}, wIcon(r.icon || "clock", 15), h("b", r.t ? {"data-ago": r.t} : null, r.t ? agoTxt(r.t) : "—")),
         h("div", {class: "w4-cal-txt"}, h("div", {class: "w4-q"}, h("span", null, clean(r.q))),
           h("b", {class: "w4-line strong"}, clean(r.a || "—")), r.sub ? h("small", null, clean(r.sub)) : null));
     } else if (w === "meter") {

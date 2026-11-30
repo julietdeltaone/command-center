@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <!-- ════════════════════════════════════════════════════════════════════════
-     BUILD VERSION — single source of truth: 20261129.11
-     Bump this (date.N, +1 each push) AND find/replace every "?v=20261129.11"
+     BUILD VERSION — single source of truth: 20261129.12
+     Bump this (date.N, +1 each push) AND find/replace every "?v=20261129.12"
      below AND the BUILD constant near the top of the main script, together,
      in the same commit, whenever index.html or any cc-*/views/* file changes.
      Browsers and GitHub Pages' CDN cache by the exact URL including the
@@ -302,19 +302,19 @@ body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;bac
      Loaded after the shell's own <style> above so these win the cascade for
      shared :root tokens, then the per-module stylesheets each builder's view
      relies on. -->
-<link rel="stylesheet" href="cc-design.css?v=20261129.11">
-<link rel="stylesheet" href="cc-skin.css?v=20261129.11">
-<link rel="stylesheet" href="cc-widgets.css?v=20261129.11">
-<link rel="stylesheet" href="cc-pages.css?v=20261129.11">
-<link rel="stylesheet" href="cc-sources2.css?v=20261129.11">
-<link rel="stylesheet" href="views/views.css?v=20261129.11">
-<link rel="stylesheet" href="cc-v2.css?v=20261129.11">
+<link rel="stylesheet" href="cc-design.css?v=20261129.12">
+<link rel="stylesheet" href="cc-skin.css?v=20261129.12">
+<link rel="stylesheet" href="cc-widgets.css?v=20261129.12">
+<link rel="stylesheet" href="cc-pages.css?v=20261129.12">
+<link rel="stylesheet" href="cc-sources2.css?v=20261129.12">
+<link rel="stylesheet" href="views/views.css?v=20261129.12">
+<link rel="stylesheet" href="cc-v2.css?v=20261129.12">
 <!-- 2026-11-24 audit: cc-biz.css and cc-systems.css stopped loading, not deleted — see the matching
      note by the script tags below. -->
 
 </head>
 <body>
-<script src="cc-loader.js?v=20261129.11" onerror="void 0"></script>
+<script src="cc-loader.js?v=20261129.12" onerror="void 0"></script>
 
 <div class="shell">
 <nav class="rail" id="rail"></nav>
@@ -322,12 +322,12 @@ body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;bac
   <div class="topbar">
     <div class="tb-nav" id="tbnav">
       <button type="button" class="tb-navbtn" id="navback" title="Back" disabled><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span id="navback-l">Back</span></button>
-      <button type="button" class="tb-navbtn" id="navhome" title="Home: all categories"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
     </div>
     <div class="tb-brand">
       <span class="tb-mark"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3"/><path d="M16 4h3a1 1 0 0 1 1 1v3"/><path d="M20 16v3a1 1 0 0 1-1 1h-3"/><path d="M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/></svg></span>
       <h1>Command Center</h1>
     </div>
+    <div class="tb-stats" id="tbstats" aria-label="Site stats"></div>
     <div class="tb-status">
       <span class="build-tag" id="bver" title="Build loaded in this browser right now — bump it if you need to confirm a change actually went live">v20261125.19</span>
       <span class="live off" id="live-ind">Offline</span>
@@ -350,10 +350,10 @@ body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 "use strict";
 
 /* ══════════ GLOBAL CC NAMESPACE (for external view scripts) ══════════ */
-var BUILD="20261129.11"; // keep in sync with every ?v= query string in this file — see the note at the top of <head>
+var BUILD="20261129.12"; // keep in sync with every ?v= query string in this file — see the note at the top of <head>
 try{var bv=document.getElementById("bver");if(bv){var bm=/^(\d{4})(\d\d)(\d\d)\.(\d+)$/.exec(BUILD),MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   /* 2026-11-28, JD's call: "make the version number easier to read". Same number, readable form:
-     20261129.11 shows as "Build Nov 28 · 1"; the raw string stays in the tooltip. */
+     20261129.12 shows as "Build Nov 28 · 1"; the raw string stays in the tooltip. */
   bv.innerHTML="";bv.appendChild(document.createTextNode(bm?"Build "+MON[+bm[2]-1]+" "+(+bm[3])+" · ":"Build "));var bn=document.createElement("b");bn.textContent=bm?bm[4]:BUILD;bv.appendChild(bn);bv.title="Build "+BUILD+" loaded in this browser"}}catch(e){}
 window.CC = window.CC || {};
 CC.views = CC.views || {};
@@ -1063,10 +1063,10 @@ function render(){
      changed — on navigation go() resets to the top itself. */
   var _sameTab=(_lastTab===TAB);
   var _aTop=app.scrollTop;
-  var _inEl=_sameTab?app.querySelector(".rt-scroll,.hp-grid-wrap,.hp-mod-scroll"):null;
+  var _inEl=_sameTab?app.querySelector(".rt-scroll,.hp-grid-wrap,.hp-mod-scroll,.sc-feed"):null;
   var _inTop=_inEl?_inEl.scrollTop:0;
   _lastTab=TAB;
-  function _restoreScroll(){ if(!_sameTab)return; try{ app.scrollTop=_aTop; if(_inTop){var n=app.querySelector(".rt-scroll,.hp-grid-wrap,.hp-mod-scroll"); if(n)n.scrollTop=_inTop;} }catch(e){} }
+  function _restoreScroll(){ if(!_sameTab)return; try{ app.scrollTop=_aTop; if(_inTop){var n=app.querySelector(".rt-scroll,.hp-grid-wrap,.hp-mod-scroll,.sc-feed"); if(n)n.scrollTop=_inTop;} }catch(e){} }
   app.innerHTML="";
   if(!D){app.appendChild(skeletonView());return}
   document.getElementById("stag").hidden=!D.sample;
@@ -1085,6 +1085,8 @@ function render(){
     /* Auto-register crumbs for every catPage: dashboard shows category name, -data shows "Name — Information"
        and steps back to the dashboard. */
     if(CC.catPages)Object.keys(CC.catPages).forEach(function(k0){var v=CC.catPages[k0],k=(CC.catLabel&&CC.catLabel[k0])||k0;CRUMB_TITLES[v]=k;CRUMB_TITLES[v+"-data"]=k+" — Information";CRUMB_BACK[v+"-data"]={id:v,l:k};CRUMB_TITLES[v+"-history"]=k+(v==="ubertaxi"?" — Weekend report":" — History");CRUMB_BACK[v+"-history"]={id:v,l:k}});
+    /* Sub-pages (CNT.COM Events): same title as their parent page, whose tab bar shows which one is open. */
+    if(CC.subPages)Object.keys(CC.subPages).forEach(function(k){var sp=CC.subPages[k];CRUMB_TITLES[k]=(CC.catLabel&&CC.catLabel[sp.cat])||sp.cat;CRUMB_BACK[k]={id:sp.back,l:CRUMB_TITLES[k]}});
     var back=CRUMB_BACK[TAB]||{id:"wall",l:"Overview"};
     function crumbIcon(d){return svgEl("svg",{viewBox:"0 0 24 24"},[svgEl("path",{d:d})])}
     var CHEVRON="M15 18l-6-6 6-6", HOUSE="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 21v-8h6v8";
@@ -1102,6 +1104,7 @@ function render(){
   var TAB_MAP = {wall:"Wall",today:"Today",biz:"Business",priv:"Private",sys:"System",build:"Build",crew:"Crew"};
   /* Auto-register catPage tab IDs → CC.views keys */
   if(CC.catPages)Object.keys(CC.catPages).forEach(function(k){var v=CC.catPages[k];var clean=k.replace(/[^A-Za-z0-9]/g,"");TAB_MAP[v]=clean;TAB_MAP[v+"-data"]=clean+"Data";TAB_MAP[v+"-history"]=clean+"History"});
+  if(CC.subPages)Object.keys(CC.subPages).forEach(function(k){TAB_MAP[k]=CC.subPages[k].view});
   var tabName = TAB_MAP[TAB] || TAB;
   if(CC.views[tabName]){
     try{
@@ -1136,7 +1139,8 @@ function hoistHeadActions(app){
   var slot=document.getElementById("crumb-acts");if(!slot)return;
   app.querySelectorAll(".hp-head").forEach(function(hd){
     if(!hd.children.length)return;
-    Array.prototype.slice.call(hd.children).forEach(function(c){slot.appendChild(c)});
+    /* .crumb-left children (CNT.COM's Scanner / Events tabs) sit next to the page title instead of on the right. */
+    Array.prototype.slice.call(hd.children).forEach(function(c){if(c.classList&&c.classList.contains("crumb-left"))slot.parentNode.insertBefore(c,slot);else slot.appendChild(c)});
     hd.classList.add("hp-head-hoisted");
   });
 }
@@ -1181,8 +1185,9 @@ function buildNav(){
      (.rmark/i, button[aria-selected]/.rlab/.rn) so the real Aurora
      Centered skin — Atlas-owned per CONTRACT.md — drives the rail
      instead of an ad hoc shell theme. */
-  var mark=h("div",{class:"rmark"});
-  var markSvg=svgEl("svg",{viewBox:"0 0 24 24"});markSvg.innerHTML=CC_MARK_ICON;mark.appendChild(markSvg);
+  /* Nov 29 evening, JD: the Home button lives in the top-left corner, in place of the logo mark. */
+  var mark=h("button",{type:"button",class:"rmark rhome",id:"railhome",title:"Home: all categories","aria-label":"Home","aria-current":TAB==="wall"?"page":"false",onclick:function(){if(TAB!=="wall")go("wall")}});
+  var markSvg=svgEl("svg",{viewBox:"0 0 24 24"});markSvg.innerHTML='<path d="M3 10.5l9-7 9 7V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z"/>';mark.appendChild(markSvg);
   rail.appendChild(mark);
   var bg=badges();
   function navBtn(id,label,svgInner){
@@ -1305,6 +1310,7 @@ function go(id){
   var allowed={wall:1,build:1,Sources:1,Records:1,Sheets:1};
   TABS.forEach(function(t){allowed[t.id]=1});
   if(CC.catPages)Object.keys(CC.catPages).forEach(function(k){var v=CC.catPages[k];allowed[v]=1;allowed[v+"-data"]=1;if(CC.views[k.replace(/[^A-Za-z0-9]/g,"")+"History"])allowed[v+"-history"]=1});
+  if(CC.subPages)Object.keys(CC.subPages).forEach(function(k){allowed[k]=1});
   if(!allowed[id]){console.warn('[nav] blocked go("'+id+'") — that page is retired, not reachable; returning to Overview');id="wall"}
   /* 2026-11-28, JD's call: persistent Home + Back on every page. Back walks a real history stack
      (not a fixed parent), mirrored into the browser's own history via the URL hash so the
@@ -1321,6 +1327,7 @@ var NAV_STACK=[];
 function pageLabel(id){
   if(id==="wall")return"Home";
   if(CC.catPages){var ks=Object.keys(CC.catPages);for(var i=0;i<ks.length;i++){var v=CC.catPages[ks[i]];if(v===id)return ks[i];if(v+"-data"===id)return ks[i]+" info";if(v+"-history"===id)return ks[i]+" history"}}
+  if(CC.subPages&&CC.subPages[id]){var sp=CC.subPages[id];return((CC.catLabel&&CC.catLabel[sp.cat])||sp.cat)+" "+sp.label}
   var T={build:"Update",Sources:"Sources",Records:"Records",Sheets:"Connected Sheets"};return T[id]||id;
 }
 function updateNavBtns(){
@@ -1328,9 +1335,10 @@ function updateNavBtns(){
   if(!b)return;
   var prev=NAV_STACK.length?NAV_STACK[NAV_STACK.length-1]:(TAB!=="wall"?parentOf(TAB):null);
   b.disabled=!prev;l.textContent="Back";b.title=prev?"Back to "+pageLabel(prev):"Nothing to go back to";
-  hm.classList.toggle("on",TAB==="wall");
+  if(hm)hm.classList.toggle("on",TAB==="wall");
+  var rh=document.getElementById("railhome");if(rh)rh.setAttribute("aria-current",TAB==="wall"?"page":"false");
 }
-function parentOf(id){if(/-data$/.test(id))return id.replace(/-data$/,"");return"wall"}
+function parentOf(id){if(CC.subPages&&CC.subPages[id])return CC.subPages[id].back;if(/-data$/.test(id))return id.replace(/-data$/,"");return"wall"}
 function goBack(){
   if(NAV_STACK.length){try{history.back();return}catch(e){} go(NAV_STACK[NAV_STACK.length-1],{back:true});return}
   if(TAB!=="wall")go(parentOf(TAB));
@@ -1407,13 +1415,88 @@ function skeletonView(){
   if(!hs||hs==="wall"){
     var g=h("div",{class:"ov-catgrid wv2-grid"});
     SK_CATS.forEach(function(n){
-      var nm=n==="Local / CENTCOM"?"Sentcom":n,c=(window.CC&&CC.catColor&&CC.catColor[n])||"var(--line)",ic=window.CC&&CC.catIconSvg?CC.catIconSvg(n,22):null;
+      var nm=n==="Local / CENTCOM"?"CNT.COM":n,c=(window.CC&&CC.catColor&&CC.catColor[n])||"var(--line)",ic=window.CC&&CC.catIconSvg?CC.catIconSvg(n,22):null;
       g.appendChild(h("div",{class:"ov-cat wv2-tile wv3-tile sk-tile",style:"--c:"+c},h("div",{class:"wv2-top"},h("div",{class:"ov-cat-icon",style:"--c:"+c},ic),h("div",{class:"wv2-name"},h("b",null,nm))),skBlocks()));
     });
     return h("div",{class:"ov ov-onlycats wv2"},g);
   }
   var p=h("div",{class:"sk sk-calm"});for(var i=0;i<6;i++)p.appendChild(h("div"));return p;
 }
+/* ══════════ QUIET REPAINTS (Nov 29, the flashing fix) ══════════
+   softRender() rebuilds the current page with animations and transitions switched off for a moment
+   (body.soft, cc-skin.css), so a data refresh swaps content in place instead of fading the whole page
+   out and back in. Used by data refreshes and by the Wall's card updates (cc-sheetfetch.js). */
+var _dataSig=null,_softT=null;
+function dataSig(d){try{var s=JSON.stringify(d),x=0;for(var i=0;i<s.length;i+=1)x=(x*31+s.charCodeAt(i))|0;return s.length+":"+x}catch(e){return String(Math.random())}}
+function softRender(){
+  var b=document.body;b.classList.add("soft");
+  try{render()}finally{if(_softT)clearTimeout(_softT);_softT=setTimeout(function(){_softT=null;b.classList.remove("soft")},450)}
+}
+CC.softRender=softRender;
+/* In-place age labels: any element with data-ago="<ms>" shows "12m", "3h", "2d" (+ data-ago-suffix);
+   any element with data-live="<ms>,<liveMs>,<okMs>" gets class sc-lv-live / -ok / -stale. */
+function agoShort(t){var m=(Date.now()-t)/60000;return m<1?"now":m<60?Math.max(1,Math.round(m))+"m":m<2880?Math.round(m/60)+"h":Math.round(m/1440)+"d"}
+CC.agoShort=agoShort;
+CC.tickAgo=function(){
+  document.querySelectorAll("[data-ago]").forEach(function(el){var t=+el.getAttribute("data-ago");if(!t)return;var s=agoShort(t),suf=el.getAttribute("data-ago-suffix")||"";var v=s==="now"?(suf?"just now":"now"):s+suf;if(el.textContent!==v)el.textContent=v});
+  document.querySelectorAll("[data-live]").forEach(function(el){var p=el.getAttribute("data-live").split(",").map(Number);if(!p[0])return;var a=Date.now()-p[0],lv=a<p[1]?"live":a<p[2]?"ok":"stale";["live","ok","stale","none"].forEach(function(k){el.classList.toggle("sc-lv-"+k,k===lv)})});
+};
+
+/* ══════════ TOP BAR STATS (Nov 29 evening, JD: universal helpful stats on the persistent top bar) ══════════
+   Clock with a calendar page, a countdown ring to the next data refresh, routines on time (meter),
+   home cards with fresh data (meter), and the last CNT.COM scanner call (click to open). Built once,
+   then only text and widths change, so the bar never flickers. */
+var TBS=null;
+function tbsSvg(d){var s=svgEl("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});s.innerHTML='<path d="'+d+'"/>';return s}
+function buildTopStats(){
+  var host=document.getElementById("tbstats");if(!host)return null;
+  host.innerHTML="";
+  function item(cls,title,kids,onclick){var e=h(onclick?"button":"div",{class:"tbs "+cls,title:title,type:onclick?"button":null,onclick:onclick||null},kids);host.appendChild(e);return e}
+  var T={};
+  T.calM=h("i");T.calD=h("b");T.time=h("b");T.day=h("small");
+  item("tbs-clock","Today",[h("span",{class:"tbs-cal"},T.calM,T.calD),h("span",{class:"tbs-tx"},T.time,T.day)]);
+  T.ccDot=h("i",{class:"tbs-dot"});T.ccTx=h("b");
+  item("tbs-cnt","Open CNT.COM Scanner",[tbsSvg("M4.9 19.1a10 10 0 0 1 0-14.2 M19.1 4.9a10 10 0 0 1 0 14.2 M7.8 16.2a6 6 0 0 1 0-8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"),T.ccDot,h("span",{class:"tbs-tx"},T.ccTx,h("small",null,"last scanner call"))],function(){go("local-centcom")});
+  var ring=svgEl("svg",{viewBox:"0 0 20 20",class:"tbs-ring","aria-hidden":"true"});
+  ring.innerHTML='<circle cx="10" cy="10" r="8" class="trk"/><circle cx="10" cy="10" r="8" class="val" pathLength="100" stroke-dasharray="100 100"/>';
+  T.ring=ring.lastChild;T.rfTx=h("b");
+  item("tbs-refresh","Next automatic data refresh",[ring,h("span",{class:"tbs-tx"},T.rfTx,h("small",null,"next refresh"))]);
+  T.rtBar=h("u");T.rtTx=h("b");T.rtSub=h("small");
+  item("tbs-routines","Routines reporting on time",[tbsSvg("M12 8v4l3 2 M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"),h("span",{class:"tbs-tx"},h("span",{class:"tbs-row"},T.rtTx,h("span",{class:"tbs-meter"},T.rtBar)),T.rtSub)]);
+  T.fcBar=h("u");T.fcTx=h("b");T.fcSub=h("small");
+  item("tbs-cards","Home cards whose data is fresh",[tbsSvg("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"),h("span",{class:"tbs-tx"},h("span",{class:"tbs-row"},T.fcTx,h("span",{class:"tbs-meter"},T.fcBar)),T.fcSub)]);
+  return T;
+}
+function setTxt(el,v){if(el&&el.textContent!==v)el.textContent=v}
+function tickTopStats(){
+  if(!TBS)TBS=buildTopStats();if(!TBS)return;
+  var n=new Date();
+  setTxt(TBS.calM,n.toLocaleDateString("en-US",{month:"short"}));setTxt(TBS.calD,String(n.getDate()));
+  setTxt(TBS.time,n.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}));setTxt(TBS.day,n.toLocaleDateString("en-US",{weekday:"long"}));
+  if(lastLoadTime&&refreshTimer){var left=Math.max(0,REFRESH_MS-(Date.now()-lastLoadTime)),m=Math.floor(left/60000),sec=Math.floor(left%60000/1000);
+    setTxt(TBS.rfTx,m+":"+(sec<10?"0":"")+sec);TBS.ring.setAttribute("stroke-dasharray",Math.round(left/REFRESH_MS*100)+" 100")}
+  else{setTxt(TBS.rfTx,lastLoadTime?"Paused":"Waiting");TBS.ring.setAttribute("stroke-dasharray","0 100")}
+}
+function paintTopStats(){
+  if(!TBS)TBS=buildTopStats();if(!TBS)return;
+  tickTopStats();
+  var rs=(D&&D.routines)||[],ok=rs.filter(function(r){return r.st==="ok"}).length,pr=(D&&D.problems||[]).length;
+  setTxt(TBS.rtTx,rs.length?ok+" of "+rs.length:"…");setTxt(TBS.rtSub,pr?pr+(pr===1?" problem open":" problems open"):"routines on time");
+  TBS.rtBar.style.width=(rs.length?Math.round(ok/rs.length*100):0)+"%";TBS.rtBar.className=!rs.length?"":ok/rs.length>=.8?"good":ok/rs.length>=.5?"warn":"bad";
+  /* same score as each home card's data meter (cc-pages.js dataHealth): routines plus the card's own feed health */
+  var A=CC.catAnswers||{},good=0,tot=0;
+  Object.keys(CC.catPages||{}).forEach(function(k){var parts=[],rh=null;try{rh=CC.routineHealth?CC.routineHealth(k):null}catch(e){}var ah=A[k]&&A[k].health;
+    if(rh)parts.push(rh);if(ah&&ah.pct!=null)parts.push(ah);if(!parts.length)return;tot++;
+    if(parts.reduce(function(q,p){return q+p.pct},0)/parts.length>=80)good++});
+  setTxt(TBS.fcTx,tot?good+" of "+tot:"…");setTxt(TBS.fcSub,"cards fresh");
+  TBS.fcBar.style.width=(tot?Math.round(good/tot*100):0)+"%";TBS.fcBar.className=!tot?"":good/tot>=.8?"good":good/tot>=.5?"warn":"bad";
+  var sc=CC._centcom&&CC._centcom.caches.scanner,last=0;
+  if(sc&&sc.rows&&sc.header){var iC=sc.header.indexOf("captured_at");if(iC>-1)sc.rows.forEach(function(r){var t=Date.parse(r[iC]);if(t&&t<=Date.now()+60000&&t>last)last=t})}
+  setTxt(TBS.ccTx,last?(agoShort(last)==="now"?"just now":agoShort(last)+" ago"):"…");
+  TBS.ccDot.className="tbs-dot"+(last?(Date.now()-last<2*3600000?" live":Date.now()-last<86400000?" ok":" stale"):"");
+}
+CC.paintTopStats=paintTopStats;
+
 /* ══════════ LOAD DATA ══════════ */
 function loadData(){
   var cfg=getCfg();
@@ -1426,15 +1509,28 @@ function loadData(){
   fetch(url).then(function(r){return r.json()}).then(function(j){
     if(!j.ok)throw new Error(j.error);
 
-    D=normalizeData(j.data);window.D=D;
+    /* Nov 29 (JD: "the whole website keeps randomly flashing"): a refresh used to throw the whole page
+       away and rebuild it with its entrance animation every time, even when nothing had changed. Now an
+       unchanged answer only updates the header, and a changed one repaints quietly (no animation). */
+    var sig=dataSig(j.data),had=!!D;
     lastLoadTime=Date.now();
+    if(had&&sig===_dataSig){
+      var li0=document.getElementById("live-ind");li0.textContent="Live";li0.className="live";
+      document.getElementById("refreshed").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+      if(TAB==="wall")softRender(); /* keeps the home cards' countdowns current, with no animation */
+      paintTopStats();if(CC.tickAgo)CC.tickAgo();
+      return;
+    }
+    _dataSig=sig;
+    D=normalizeData(j.data);window.D=D;
 
     var li=document.getElementById("live-ind");
     li.textContent="Live";li.className="live";
     document.getElementById("refreshed").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     document.getElementById("dbtn").hidden=false;
 
-    buildNav();render();
+    buildNav();if(had)softRender();else render();
+    paintTopStats();
 
     // Start auto-refresh
     if(!refreshTimer){
@@ -1457,14 +1553,18 @@ function loadData(){
   document.getElementById("rbtn").addEventListener("click",function(){D=null;render();loadData()});
   document.getElementById("dbtn").addEventListener("click",disconnect);
   document.getElementById("navback").addEventListener("click",goBack);
-  document.getElementById("navhome").addEventListener("click",function(){if(TAB!=="wall")go("wall")});
+  var _nh=document.getElementById("navhome");if(_nh)_nh.addEventListener("click",function(){if(TAB!=="wall")go("wall")});
   try{history.replaceState({cc:"wall"},"","#/wall")}catch(e){}
   updateNavBtns();
   initQuickLinkDnd();
   buildNav();render();loadData();
 
-  // Soft re-render every 30s to keep "ago" times fresh
-  setInterval(function(){if(D)render()},30000);
+  /* Nov 29: this used to rebuild the whole page every 30 s to keep "ago" times fresh, which replayed
+     every card's entrance animation: the random flashing JD saw. Ages are now updated in place
+     (CC.tickAgo) and the header clock and refresh countdown tick on their own. Nothing is rebuilt. */
+  setInterval(function(){tickTopStats()},1000);
+  setInterval(function(){paintTopStats();if(CC.tickAgo)CC.tickAgo()},30000);
+  paintTopStats();
 
   // Auto-lock on visibility change (pause refresh when hidden)
   document.addEventListener("visibilitychange",function(){
@@ -1487,43 +1587,43 @@ function loadData(){
      before any of them touch the page) but lets the browser fetch all 18 files in parallel
      instead of one at a time, which used to be a big chunk of the time before the page became
      interactive. -->
-<script defer src="cc-sheetfetch.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-fresh.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-inbox.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-motion.js?v=20261129.11" onerror="void 0"></script>
+<script defer src="cc-sheetfetch.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-fresh.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-inbox.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-motion.js?v=20261129.12" onerror="void 0"></script>
 <!-- 2026-11-24 audit: views/business.js, views/bizcharts.js, views/bizleads.js and cc-biz.js stopped
      loading here. Each one set CC.views.Business in turn, and every one of them was then silently
      overwritten by the next script in this list — the last word was always cc-active.js, so none of
      this work ever reached the live page (see Messages, 2026-11-24, for the full trace). Files are
      untouched on disk; nobody edited another builder's file to fix this, only index.html's load list.
      cc-active.js now owns Business outright and only needs CC.crm/CC.nurture (loaded below) to count. -->
-<script defer src="views/timeline.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="views/system.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="views/shooting.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-widgets.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-nurture.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-crm.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-active.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-sources2.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-map.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-records.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-sheets.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-build.js?v=20261129.11" onerror="void 0"></script>
+<script defer src="views/timeline.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="views/system.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="views/shooting.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-widgets.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-nurture.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-crm.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-active.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-sources2.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-map.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-records.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-sheets.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-build.js?v=20261129.12" onerror="void 0"></script>
 <!-- cc-systems.js stopped loading too: it registers CC.views.Systems (trailing "s"), but the router
      only ever looks up CC.views.System (views/system.js, Argus) for the System tab — the key never
      matched, so this file has been dead code since it was added. Archived, not deleted. -->
-<script defer src="cc-body-fig.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-body3d.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-body.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-viz.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-health.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-health-more.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-health-history.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-faith.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-categories.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-sentcom.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-pages.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-know.js?v=20261129.11" onerror="void 0"></script>
-<script defer src="cc-source.js?v=20261129.11" onerror="void 0"></script>
+<script defer src="cc-body-fig.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-body3d.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-body.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-viz.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-health.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-health-more.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-health-history.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-faith.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-categories.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-sentcom.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-pages.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-know.js?v=20261129.12" onerror="void 0"></script>
+<script defer src="cc-source.js?v=20261129.12" onerror="void 0"></script>
 </body>
 </html>

@@ -879,7 +879,7 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .w4-stack{display:flex;flex-direction:column-reverse;overflow:hidden;background:none;opacity:1}
 .w4-stack u{display:block;width:100%;min-height:2px}
 .w4-col4 i{display:block;height:10px;font-style:normal;font-size:9px;line-height:10px;text-align:center;color:var(--muted);white-space:nowrap;overflow:visible}
-/* Sentcom (Nov 29) */
+/* CNT.COM (was Sentcom), Nov 29 */
 .sc .hp-head{display:flex;align-items:center;gap:10px}
 .sc-sum{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-right:6px}
 .sc-chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.025);font-size:12px;color:var(--muted);white-space:nowrap}
@@ -959,6 +959,100 @@ a.sc-f:hover{border-color:color-mix(in srgb,var(--text) 25%,transparent);backgro
 .sc-f-when{font-weight:700}
 .sc-f-src::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.5;margin-right:6px;vertical-align:middle}
 @media (max-width:1100px){.sc-grid{grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:minmax(260px,auto)}.sc-grid>*{grid-column:auto!important;grid-row:auto!important}.sc-b-map{grid-column:1/-1!important;min-height:380px}.sc.hp-canvas{overflow-y:auto}.sc-sum{display:none}}
+/* CNT.COM v2 (Nov 29 evening): Scanner / Events tabs, fixed time column, liveness tags, calendar pages */
+.crumb-left{margin-right:auto}
+.sc-tabs{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);flex:none}
+.sc-tab{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 13px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.01em}
+.sc-tab:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.sc-tab.on{background:var(--accent);color:#fff;box-shadow:0 0 14px color-mix(in srgb,var(--accent) 35%,transparent)}
+.sc-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sc-box-r{display:flex;align-items:center;gap:10px}
+/* feed card: [icon or calendar page] [text] [fixed time + liveness column] */
+.sc-f{align-items:stretch}
+.sc-f-t{flex:0 0 84px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:3px;text-align:right;padding-left:4px;border-left:1px solid var(--line)}
+.sc-f-t>b{font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-f-t>small{font-size:10.5px;color:var(--muted);white-space:nowrap}
+.sc-lv{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sc-lv i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.sc-lv-live i{background:var(--green);box-shadow:0 0 0 0 color-mix(in srgb,var(--green) 55%,transparent);animation:sclv 2s ease-out infinite}
+.sc-lv-live{color:var(--green)}
+.sc-lv-ok i{background:var(--amber)}
+.sc-lv-stale i{background:transparent;border:1.5px solid var(--muted);box-sizing:border-box}
+@keyframes sclv{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--green) 55%,transparent)}100%{box-shadow:0 0 0 6px transparent}}
+.sc-read{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid var(--line);border-radius:999px}
+.sc-f-t .sc-lv{margin-top:auto}
+.sc-f-kind{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.sc-f-meta>span{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-hbars{gap:0;justify-content:flex-start;min-height:0;overflow:hidden}
+.sc-hb{flex:0 1 27px;min-height:15px}
+.sc-st{font-size:10.5px;font-weight:750;padding:2px 7px;border-radius:999px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.sc-st-now{color:#0b0d12;background:#4fbfb0;border-color:#4fbfb0}
+.sc-st-ahead{color:var(--text)}
+/* calendar page: same size and spot on every Events card */
+.sc-calp{flex:0 0 46px;align-self:flex-start;display:flex;flex-direction:column;align-items:center;border-radius:9px;overflow:hidden;border:1px solid color-mix(in srgb,var(--pc) 45%,var(--line));background:rgba(255,255,255,.03);font-variant-numeric:tabular-nums}
+.sc-calp i{display:block;width:100%;text-align:center;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 0;background:color-mix(in srgb,var(--pc) 75%,transparent);color:#0b0d12}
+.sc-calp b{font-size:17px;font-weight:800;line-height:1.1;color:var(--text);padding-top:2px}
+.sc-calp small{font-size:9.5px;color:var(--muted);padding-bottom:3px;white-space:nowrap}
+.sc-calp.lg{flex-basis:60px}.sc-calp.lg b{font-size:24px}.sc-calp.lg i{font-size:10.5px}
+/* Events: next up */
+.sc-next{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:0;padding-bottom:2px}
+.sc-next-hero{display:flex;gap:14px;align-items:flex-start;min-width:0}
+.sc-next-m{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sc-next-m em{font-style:normal;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.sc-next-m b{font-size:15px;font-weight:750;line-height:1.3;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sc-next-m small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-next-row{display:grid;grid-template-columns:52px 8px 1fr;align-items:center;gap:8px;font-size:12px;padding-top:8px;border-top:1px solid var(--line)}
+.sc-next-d{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.sc-next-dot{width:8px;height:8px;border-radius:50%}
+.sc-next-t{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Events: 4-week calendar */
+.sc-cal{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(4,minmax(0,1fr));gap:3px}
+.sc-cal>i{font-style:normal;font-size:9.5px;color:var(--muted);text-align:center}
+.sc-cal u{position:relative;border-radius:5px;background:rgba(255,255,255,.035);text-decoration:none;display:flex;align-items:center;justify-content:center}
+.sc-cal u small{position:absolute;top:2px;left:4px;font-size:9px;color:var(--muted)}
+.sc-cal u b{font-size:11px;font-weight:800;color:#fff}
+.sc-cal u.past{opacity:.35}
+.sc-cal u.today{outline:2px solid var(--accent);outline-offset:-2px}
+.sc-col.ahead .sc-col-s{opacity:.5}
+.sc-col.now i{color:var(--text);font-weight:700}
+/* map snap-back button */
+.sc-snap-bar a.sc-snap{display:flex!important;align-items:center;justify-content:center;width:30px;height:30px;background:#161a22;color:#e9ecf2;border:0}
+.sc-snap-bar a.sc-snap:hover{background:#1f2430}
+
+/* Home button in the top-left corner, in place of the logo (Nov 29 evening) */
+.rail button.rhome{width:40px;min-height:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:11px;background:var(--accent);color:#fff;border:0;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 50%,transparent);cursor:pointer;margin-bottom:22px;transition:transform .15s ease,box-shadow .15s ease}
+.rail button.rhome svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rail button.rhome:hover{color:#fff;transform:translateY(-1px);box-shadow:0 0 24px color-mix(in srgb,var(--accent) 70%,transparent)}
+.rail button.rhome[aria-current="page"]{outline:2px solid color-mix(in srgb,#fff 70%,transparent);outline-offset:3px}
+.rail button.rhome:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* Top bar stats (Nov 29 evening): clock, refresh countdown, routines meter, fresh cards meter, last scanner call */
+.topbar .tb-brand{flex:0 0 auto}
+/* items that do not fit wrap onto a hidden second line, so a stat is either shown whole or not at all */
+.tb-stats{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;height:36px;overflow:hidden}
+.tbs{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+button.tbs{cursor:pointer}button.tbs:hover{border-color:color-mix(in srgb,var(--text) 25%,transparent);color:var(--text)}
+button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tbs>svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tbs-tx{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.tbs-tx b{font-size:12.5px;font-weight:750;color:var(--text);white-space:nowrap}
+.tbs-tx small{font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.tbs-row{display:flex;align-items:center;gap:7px}
+.tbs-meter{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.tbs-meter u{display:block;height:100%;width:0;border-radius:inherit;background:var(--muted);transition:width .4s ease}
+.tbs-meter u.good{background:var(--green)}.tbs-meter u.warn{background:var(--amber)}.tbs-meter u.bad{background:var(--red)}
+.tbs-cal{display:flex;flex-direction:column;align-items:center;width:26px;border-radius:5px;overflow:hidden;border:1px solid var(--line);flex:none}
+.tbs-cal i{display:block;width:100%;text-align:center;font-style:normal;font-size:7.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--red);color:#fff;line-height:10px}
+.tbs-cal b{font-size:12px;font-weight:800;color:var(--text);line-height:15px}
+.tbs-ring{width:20px;height:20px;transform:rotate(-90deg);flex:none}
+.tbs-ring circle{fill:none;stroke-width:2.6}
+.tbs-ring .trk{stroke:rgba(255,255,255,.1)}
+.tbs-ring .val{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .9s linear}
+.tbs-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.tbs-dot.live{background:var(--green)}.tbs-dot.ok{background:var(--amber)}.tbs-dot.stale{background:transparent;border:1.5px solid var(--muted);box-sizing:border-box}
+[data-theme=light] .tbs,[data-theme=light] .sc-tabs{background:rgba(255,255,255,.5)}
+@media (max-width:1280px){.topbar .build-tag{display:none}}
+@media (max-width:700px){.tb-stats{display:none}}
 /* Information tables: rejected dates (Nov 29) */
 .hp-baddate{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(255,107,122,.5)}
 .hp-baddate i{font-style:normal;text-decoration:none;display:inline-block;font-size:9.5px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:#ff8f9b;border:1px solid rgba(255,107,122,.4);border-radius:999px;padding:1px 6px}
@@ -1085,3 +1179,13 @@ a.sc-f:hover{border-color:color-mix(in srgb,var(--text) 25%,transparent);backgro
 .hx-pr-v{grid-area:v;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .hx-pr-v small{display:block;font-size:9px;font-weight:500;color:var(--muted,#9aa3b2)}
 .hx-pr-d{grid-area:d;font-size:10px;color:var(--muted,#9aa3b2);text-align:right}
+/* CNT.COM on a phone (Nov 29 evening): one column, page scrolls, title and tabs wrap */
+@media (max-width:700px){
+  .crumb.crumb-v2{flex-wrap:wrap;row-gap:8px}
+  .crumb.crumb-v2 .crumb-acts{flex-wrap:wrap}
+  .sc.hp-canvas{overflow:visible;flex:none}
+  .sc-grid{display:flex!important;flex-direction:column;gap:12px}
+  .sc-grid>.sc-box{flex:none;min-height:260px}
+  .sc-grid>.sc-b-map{min-height:420px}
+  .sc-grid>.sc-b-feed{min-height:560px;max-height:80vh}
+}
