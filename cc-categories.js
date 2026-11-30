@@ -109,10 +109,11 @@
      load in parallel instead of one-at-a-time, and a short-lived localStorage cache means a
      revisit or page reload within a few minutes shows the sheet instantly instead of
      re-reading it from scratch every time. */
-  function loadSheet(sheetId, gid, api, cache, onDone, cap, label) {
+  function loadSheet(sheetId, gid, api, cache, onDone, cap, label, more) {
     if (!CC.fetchSheetPaginated) { cache.err = "Sheet reader not loaded"; onDone(); return; }
     CC.fetchSheetPaginated({
       sheetId: sheetId, gid: gid, cap: cap || 2000, cache: cache, onDone: onDone,
+      force: !!(more && more.force), quiet: !!(more && more.quiet),
       sheetsUrl: sheetsUrl(api), errLabel: "Could not load " + (label || "sheet"),
       onProgress: function (loaded, total) { cache.progress = {loaded: loaded, total: total}; onDone(); }
     });
@@ -2442,6 +2443,10 @@
      most recently updated_at row per id) so the dashboard reads clean either way, but the sheet
      itself still needs a fix on Apollo's end. */
   CC.catPages["Local / CENTCOM"] = "local-centcom";
+  /* Nov 29 evening: CNT.COM is two pages, Scanner (local-centcom, above) and Events (this one).
+     index.html reads CC.subPages for routing, the page title and the Back button. */
+  CC.subPages = CC.subPages || {};
+  CC.subPages["local-centcom-events"] = {view: "LocalCENTCOMEvents", cat: "Local / CENTCOM", back: "local-centcom", label: "Events"};
 
   var CENTCOM_SHEET = "1cVQtcyfT5-1xRa1N4i5tsAgGBXzPoEKme-ijl73LFhc";
   var CENTCOM_FEED_GID = "2064150175";

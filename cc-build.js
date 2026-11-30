@@ -104,7 +104,10 @@
         S.byId = byId; S.err = null; S.at = api.nowMs ? api.nowMs() : Date.now();
       })
       .catch(function (e) { S.err = e.message === "noconfig" ? "Not connected: add sheets_url in Config." : "Could not read the Build Status tab."; })
-      .then(function () { S.loading = false; api.render(); });
+      /* Nov 29 (flashing fix): S.at is stamped even when the tab comes back empty, so an empty read no
+         longer sets off read -> repaint -> read again in a tight loop (that loop rebuilt the Wall ~50
+         times a second). The repaint is quiet: no entrance animation. */
+      .then(function () { S.loading = false; if (!S.at) S.at = Date.now(); (CC.softRender || api.render)(); });
   }
 
   function stageOn(node, s) { return !!node && (node[s] === "TRUE" || node[s] === true); }
@@ -155,7 +158,7 @@
     layerStatus: function (g) { return LAYERS.map(function (L) { var st = idsStatus(layerIds(g, L.key)); return {label: L.label, pct: st.pct, n: st.n}; }); },
     ready: function () { return Object.keys(S.byId).length > 0; },
     error: function () { return S.err; },
-    ensureLoaded: function (api) { if (Object.keys(S.byId).length === 0 && !S.loading && !S.err) load(api); },
+    ensureLoaded: function (api) { if (!S.at && !S.loading && !S.err) load(api); },
     open: function (laneName) { S.openLane = laneName; S.openLayer = null; }
   };
 
@@ -294,7 +297,7 @@
 
   CC.views.Build = function (api) {
     ensureFont();
-    if (Object.keys(S.byId).length === 0 && !S.loading && !S.err) load(api);
+    if (!S.at && !S.loading && !S.err) load(api);
 
     var wrap = h("div", {class: "bld-wrap"});
 
