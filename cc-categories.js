@@ -1843,6 +1843,14 @@
       return o;
     });
   }
+  /* Nov 29 evening: the Option+Shift source check (cc-source.js) names the routines that write each
+     category's data. It reads the Admin Data Routines tab once, quietly, the first time it is needed. */
+  CC.routinesList = function () { return admRoutines(); };
+  CC.routinesState = function () { return ROUT_CACHE.err ? "error" : ROUT_CACHE.rows ? "ready" : ROUT_CACHE.loading ? "loading" : "idle"; };
+  CC.ensureRoutines = function (done) {
+    if (ROUT_CACHE.rows || ROUT_CACHE.err || ROUT_CACHE.loading || !CC.api || !CC.api.data) return;
+    loadSheet(ADMIN_DATA, ROUT_GID, CC.api, ROUT_CACHE, function () { if (done) done(); }, 300, "Routines", {quiet: true});
+  };
   /* Wall v3: data-pipeline health per hub category, from the routines that feed it. On time (last
      run within 1.5 cadences, not failed) = full marks; within 3 cadences = half; later or failed = 0.
      Routines that have never run yet (scheduled) are left out. */

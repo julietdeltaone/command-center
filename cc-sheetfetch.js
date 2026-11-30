@@ -117,6 +117,50 @@
      already keeps; onDone is called every time cache changes in a way worth repainting —
      once immediately with cached data if we have it, and again once a fresh fetch lands. */
   CC.loadStats = CC.loadStats || {started: 0, done: 0, failed: 0, label: ""};
+  /* Nov 29 evening (JD: Option+Shift should answer "where did this come from, who put it here, is it
+     current?"): every tab this page reads is noted here with when it was read, whether it came fresh
+     from Google Sheets or from this browser's saved copy, how many rows, and the newest time stamp in
+     it. cc-source.js shows this in the source check panel. Stamp columns (captured_at, updated_at,
+     last_run ...) say when a row was written; date columns (when, date, day) say what a row is about,
+     and events can be dated ahead, so only stamps count toward "dates in the future". */
+  CC.sheetReads = CC.sheetReads || {};
+  var STAMP_RE = /(^|_)(captured|updated|created|logged|imported|synced|scraped|fetched|written|added|modified|recorded|timestamp|time_?stamp|run|last_run|last_seen|checked)(_at|_on|_time)?$|_at$/i;
+  var DATE_RE = /(^|_)(date|when|day|time|start|end|due|month|week)$|^(when|date|day|time)/i;
+  function parseT(v) {
+    if (v == null || v === "") return null;
+    if (typeof v === "number") return v > 3e11 ? v : null;
+    var s = String(v).trim(); if (s.length < 6 || !/\d/.test(s)) return null;
+    var t = Date.parse(s); if (!isNaN(t)) return t;
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?)?/i.exec(s);
+    if (!m) return null;
+    var hh = m[4] ? +m[4] % 12 + (/pm/i.test(m[6] || "") ? 12 : 0) : 0;
+    return new Date(+m[3], +m[1] - 1, +m[2], hh, m[5] ? +m[5] : 0).getTime();
+  }
+  CC.noteSheetRead = function (sheetId, gid, header, rows, readAt, how, label) {
+    try {
+      var H = header || [], now = Date.now(), stamps = [], dates = [];
+      H.forEach(function (n, i) { n = String(n || "").trim(); if (/_am_pm$/i.test(n)) return; if (STAMP_RE.test(n)) stamps.push(i); else if (DATE_RE.test(n)) dates.push(i); });
+      var o = {sheetId: sheetId, gid: String(gid), label: label || "", readAt: readAt, how: how, rows: (rows || []).length, cols: H.length,
+        stampCol: null, newest: null, oldest: null, future: 0, futureMax: null, dateCol: null, newestDate: null, ahead: 0, bad: 0};
+      function scan(idx, isStamp) {
+        idx.forEach(function (i) {
+          var col = String(H[i]), nw = null, od = null, fut = 0, fmax = null, ahead = 0, bad = 0;
+          (rows || []).forEach(function (r) {
+            var t = parseT(r[i]); if (t == null) return;
+            if (new Date(t).getFullYear() < 2015) { bad++; return; }
+            if (t > now + 5 * 60000) { if (isStamp) { fut++; if (!fmax || t > fmax) fmax = t; return; } ahead++; return; }
+            if (nw == null || t > nw) nw = t; if (od == null || t < od) od = t;
+          });
+          if (isStamp) { if (nw != null && (o.newest == null || nw > o.newest)) { o.newest = nw; o.stampCol = col; o.oldest = od; } o.future += fut; if (fmax && (!o.futureMax || fmax > o.futureMax)) o.futureMax = fmax; }
+          else if (nw != null && (o.newestDate == null || nw > o.newestDate)) { o.newestDate = nw; o.dateCol = col; }
+          if (!isStamp) o.ahead += ahead; o.bad += bad;
+        });
+      }
+      scan(stamps, true); scan(dates, false);
+      CC.sheetReads[sheetId + "_" + gid] = o;
+    } catch (e) { /* never let bookkeeping break a page */ }
+  };
+
   CC.fetchSheetPaginated = function (opts) {
     var cache = opts.cache;
     /* Multiple widgets can share one cache (e.g. Health's hero/heatmap/trend widgets all
@@ -140,6 +184,7 @@
       cache.header = cached.header;
       cache.rows = cached.rows;
       cache.ts = cached.ts;
+      CC.noteSheetRead(opts.sheetId, opts.gid, cached.header, cached.rows, cached.ts, "saved", opts.errLabel);
       tick(); opts.onDone();
       if (age < FRESH_MS) return; // fresh enough, skip the network entirely
       // stale-but-usable: already showing cached rows above; fall through to a quiet
@@ -153,6 +198,7 @@
       cache.header = res.header;
       cache.rows = res.rows;
       cache.ts = Date.now();
+      CC.noteSheetRead(opts.sheetId, opts.gid, res.header, res.rows, cache.ts, "live", opts.errLabel);
       cache.err = null;
       cache.loading = false;
       cache.progress = null; tick();

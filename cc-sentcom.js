@@ -366,7 +366,10 @@
     page.appendChild(grid);
     function box(cls, title, right) {
       var r = h("div", {class: "sc-box-r"}, right || null), b = h("div", {class: "sc-box-b"});
-      var el = h("section", {class: "hp-mod sc-box " + cls}, h("div", {class: "sc-box-h"}, h("span", null, title), r), b);
+      /* Option+Shift source check: every box names its exact tab */
+      var gid = active === "scanner" ? X.gids.scanner : X.gids.feed;
+      var el = h("section", {class: "hp-mod sc-box " + cls, "data-src": "https://docs.google.com/spreadsheets/d/" + X.sheet + "/edit#gid=" + gid,
+        "data-src-label": "CENTCOM › " + (active === "scanner" ? "Scanner" : "Feed")}, h("div", {class: "sc-box-h"}, h("span", null, title), r), b);
       el._b = b; el._r = r; grid.appendChild(el); return el;
     }
     function seg(label, opts, get, set) {
