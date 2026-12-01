@@ -236,7 +236,10 @@
      descriptions, nothing truncated, no rings cutting text) ---------- */
   function heatMap(m) {
     var start = m.asof - STRIP + 1;
-    var list = m.list.slice().sort(function (a, b) { return (b.me - a.me) || ((b.posts30 == null ? -1 : b.posts30) - (a.posts30 == null ? -1 : a.posts30)) || a.name.localeCompare(b.name); });
+    /* Dec 1 (JD): only accounts that actually posted in the last 30 days, plus you. Checked against the
+       Business Pulse data: the accounts left out have an unchanged post total and an old last-post date. */
+    var shown = m.list.filter(function (b) { return b.me || (b.posts30 != null && b.posts30 > 0); });
+    var list = shown.sort(function (a, b) { return (b.me - a.me) || ((b.posts30 == null ? -1 : b.posts30) - (a.posts30 == null ? -1 : a.posts30)) || a.name.localeCompare(b.name); });
     var g = h("div", {class: "b4-heat", style: "--n:" + STRIP});
     g.appendChild(h("span"));
     for (var n = start; n <= m.asof; n++) { var dd = new Date(n * DAY); g.appendChild(h("span", {class: "b4-wk"}, dd.getUTCDay() === 1 ? dshort(diso(n)) : "")); }
@@ -269,15 +272,20 @@
       st("You", me && me.posts30 != null ? me.posts30 + (me.posts30 === 1 ? " post" : " posts") : "—", lastAge != null ? "last post " + lastAge + "d ago" : "", me && med != null && me.posts30 != null ? (me.posts30 >= med ? "good" : me.posts30 > 0 ? "warn" : "bad") : ""),
       st("Silent", quiet + " of " + tr.length, "no post in 30 days", ""));
   }
+  /* Dec 1 (JD: "those should be more like widget stuff"): one tile per board, the leader in big type, the
+     top three as bars scaled to the leader, and a rank chip for you. */
   function leaderList(m) {
     return h("div", {class: "b4-lead"}, m.boards.map(function (b) {
+      var mx = Math.max.apply(null, b.top.map(function (x) { return Math.abs(x[b.k]); }).concat([1])), lead = b.top[0];
       return h("div", {class: "b4-board"},
-        h("div", {class: "b4-eb"}, b.t),
+        h("div", {class: "b4-eb"}, b.t, h("small", null, b.s)),
+        lead ? h("div", {class: "b4-bigv"}, h("b", null, b.f(lead[b.k])), h("a", {href: lead.url, target: "_blank", rel: "noopener"}, lead.me ? "You" : lead.name)) : h("div", {class: "b4-bigv"}, h("b", null, "—")),
         h("ol", null, b.top.map(function (x, i) {
-          return h("li", {class: x.me ? "me" : ""}, h("span", {class: "b4-pl p" + (i + 1)}, String(i + 1)),
-            h("a", {href: x.url, target: "_blank", rel: "noopener"}, x.me ? "You" : x.name), h("b", null, b.f(x[b.k])));
+          return h("li", {class: x.me ? "me" : "", title: (x.me ? "You" : x.name) + ": " + b.f(x[b.k])}, h("span", {class: "b4-pl p" + (i + 1)}, String(i + 1)),
+            h("a", {href: x.url, target: "_blank", rel: "noopener"}, x.me ? "You" : x.name),
+            h("em", {class: "b4-lbar"}, h("i", {style: "width:" + Math.max(4, Math.round(Math.abs(x[b.k]) / mx * 100)) + "%"})));
         })),
-        h("div", {class: "b4-you"}, b.me ? (b.me.place <= 3 ? "You're in the top three" : "You · " + b.me.place + " of " + b.me.of + " · " + b.f(b.me.v)) : "You · not ranked"));
+        h("div", {class: "b4-you" + (b.me && b.me.place <= 3 ? " top" : "")}, b.me ? (b.me.place <= 3 ? "You're in the top three" : "You: " + b.me.place + " of " + b.me.of + ", " + b.f(b.me.v)) : "You: not ranked"));
     }));
   }
   function igCard(api) {

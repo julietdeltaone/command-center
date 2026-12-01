@@ -180,6 +180,7 @@
     return Math.round(hh / 24) + " days";
   }
   function cadTxt(min) { if (!min) return "no set schedule"; if (min < 60) return "every " + min + " min"; if (min < 1440) return "every " + Math.round(min / 60) + " h"; if (min === 1440) return "daily"; if (min === 10080) return "weekly"; return "every " + Math.round(min / 1440) + " days"; }
+  function CN(c) { return (CC.catLabel && CC.catLabel[c]) || c; }
   function catOf(src) {
     var p = parseUrl(src && src.url), cat = p && p.key && CAT_BY_SHEET[p.key];
     if (cat) return cat;
@@ -299,8 +300,8 @@
       '<div class="ccs-sec"><div class="ccs-st">' + ic(I.who) + 'Who put it here</div>' +
         (rt ? rts.map(function (o, i) {
           return '<div class="ccs-who' + (i ? " alt" : "") + '"><b>' + esc(o.name) + '</b><small>' +
-            esc([o.cat, o.runsOn ? "runs on " + o.runsOn : "", cadTxt(o.cad), o.outputs ? "last wrote " + o.outputs + " rows" : ""].filter(Boolean).join(" · ")) + '</small></div>';
-        }).join("") : '<div class="ccs-sub">' + (rState === "loading" ? "Reading the routines list..." : rState === "error" ? "Couldn't read the routines list." : "No routine on file writes this" + (cat ? " (" + esc(cat) + ")" : "") + ". It may be typed in by hand.") + '</div>') + '</div>' +
+            esc([CN(o.cat), o.runsOn ? "runs on " + o.runsOn : "", cadTxt(o.cad), o.outputs ? "last wrote " + o.outputs + " rows" : ""].filter(Boolean).join(" · ")) + '</small></div>';
+        }).join("") : '<div class="ccs-sub">' + (rState === "loading" ? "Reading the routines list..." : rState === "error" ? "Couldn't read the routines list." : "No routine on file writes this" + (cat ? " (" + esc(CN(cat)) + ")" : "") + ". It may be typed in by hand.") + '</div>') + '</div>' +
       '<div class="ccs-sec"><div class="ccs-st">' + ic(I.clock) + 'Is it current</div>' +
         clockRow("#4fbfb0", "Newest row", newest, newestCol ? "from column " + esc(newestCol) + (newestIsStamp ? "" : " (a date, not a write stamp)") : "") +
         clockRow("#b48cf2", "Writer last ran", runAt, rt ? esc((rt.status || "no status") + " · " + cadTxt(cad) + (due ? (due < now ? " · was due " : " · next due ") + fullT(due) : "")) : "") +

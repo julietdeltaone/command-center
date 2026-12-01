@@ -879,7 +879,7 @@ a.b4-c:hover{transform:scale(1.4);box-shadow:0 0 0 1.5px var(--text);position:re
 .w4-stack{display:flex;flex-direction:column-reverse;overflow:hidden;background:none;opacity:1}
 .w4-stack u{display:block;width:100%;min-height:2px}
 .w4-col4 i{display:block;height:10px;font-style:normal;font-size:9px;line-height:10px;text-align:center;color:var(--muted);white-space:nowrap;overflow:visible}
-/* CNT.COM (was Sentcom), Nov 29 */
+/* CENTCOM (was Sentcom), Nov 29 */
 .sc .hp-head{display:flex;align-items:center;gap:10px}
 .sc-sum{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-right:6px}
 .sc-chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.025);font-size:12px;color:var(--muted);white-space:nowrap}
@@ -959,7 +959,7 @@ a.sc-f:hover{border-color:color-mix(in srgb,var(--text) 25%,transparent);backgro
 .sc-f-when{font-weight:700}
 .sc-f-src::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.5;margin-right:6px;vertical-align:middle}
 @media (max-width:1100px){.sc-grid{grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:minmax(260px,auto)}.sc-grid>*{grid-column:auto!important;grid-row:auto!important}.sc-b-map{grid-column:1/-1!important;min-height:380px}.sc.hp-canvas{overflow-y:auto}.sc-sum{display:none}}
-/* CNT.COM v2 (Nov 29 evening): Scanner / Events tabs, fixed time column, liveness tags, calendar pages */
+/* CENTCOM v2 (Nov 29 evening): Scanner / Events tabs, fixed time column, liveness tags, calendar pages */
 .crumb-left{margin-right:auto}
 .sc-tabs{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);flex:none}
 .sc-tab{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 13px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.01em}
@@ -1179,7 +1179,7 @@ button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hx-pr-v{grid-area:v;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .hx-pr-v small{display:block;font-size:9px;font-weight:500;color:var(--muted,#9aa3b2)}
 .hx-pr-d{grid-area:d;font-size:10px;color:var(--muted,#9aa3b2);text-align:right}
-/* CNT.COM on a phone (Nov 29 evening): one column, page scrolls, title and tabs wrap */
+/* CENTCOM on a phone (Nov 29 evening): one column, page scrolls, title and tabs wrap */
 @media (max-width:700px){
   .crumb.crumb-v2{flex-wrap:wrap;row-gap:8px}
   .crumb.crumb-v2 .crumb-acts{flex-wrap:wrap}
@@ -1290,3 +1290,13 @@ button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hv2-body>.hc.fd-wg:nth-child(n){grid-column:span 5}
 @media(max-width:1100px){.hv2-body>.hc.fd-food:nth-child(n),.hv2-body>.hc.fd-wg:nth-child(n){grid-column:1/-1}}
 .wg-st .hmx-st b{white-space:normal;font-size:16px}
+
+/* Business leaders as widgets (Dec 1) */
+.b4-lead .b4-board{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.b4-lead .b4-board .b4-eb{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.b4-lead .b4-board .b4-eb small{display:block;font-size:10px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+.b4-lead .b4-bigv{display:flex;flex-direction:column;line-height:1.15}.b4-bigv b{font-size:24px;font-weight:800;letter-spacing:-.01em}.b4-bigv a{font-size:11.5px;color:var(--muted);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b4-lead .b4-board ol li{display:grid;grid-template-columns:18px minmax(0,1fr) 54px;gap:6px;align-items:center}
+.b4-lbar{display:block;height:5px;border-radius:3px;background:var(--line2,rgba(255,255,255,.1));overflow:hidden}.b4-lbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.b4-lead .b4-board li.me .b4-lbar i{background:var(--green,#4fd18b)}
+.b4-you.top{color:var(--green,#4fd18b)}

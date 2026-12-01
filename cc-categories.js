@@ -1826,6 +1826,8 @@
     if (r.cad && Date.now() - r.t > r.cad * 60000 * 2) return {cls: "warn", text: "Overdue · last ran " + eastern(r.t)};
     return {cls: "good", text: "Healthy"};
   }
+  /* Display name for a category (CENTCOM, not the internal "Local / CENTCOM" key the routines use). */
+  function CL(c) { return (CC.catLabel && CC.catLabel[c]) || c; }
   function admRoutines() {
     if (!ROUT_CACHE.rows) return [];
     var H = ROUT_CACHE.header, ix = {};
@@ -2065,9 +2067,9 @@
           h("div", {class: "adm2-kpis"}, kpi(good.length + " / " + R.length, "healthy", "good"), kpi(String(warn.length), "overdue", warn.length ? "warn" : ""), kpi(String(bad.length), "failed", bad.length ? "bad" : ""), kpi(String(day), "ran in 24 h")),
           h("div", {class: "adm2-bar"}, seg(good.length, "good", "healthy"), seg(warn.length, "warn", "overdue"), seg(bad.length, "bad", "failed")),
           h("div", {class: "adm2-cols"},
-            h("div", {class: "adm2-list"}, h("h4", null, "Needs attention"), attn.length ? attn.slice(0, 7).map(function (x) { return row(x.name, x.h.text, x.cat, x.h.cls); }) : h("div", {class: "adm2-empty"}, "Everything is on schedule.")),
-            h("div", {class: "adm2-list"}, h("h4", null, "Last runs"), recent.slice(0, 7).map(function (x) { return row(x.name, x.cat + (x.status ? " · " + x.status : ""), ago(x.t), x.h.cls); }))),
-          breakdown("Routines by category", R.map(function (x) { return x.cat; }), R.filter(function (x) { return x.h.cls !== "good"; }).map(function (x) { return x.cat; })))
+            h("div", {class: "adm2-list"}, h("h4", null, "Needs attention"), attn.length ? attn.slice(0, 7).map(function (x) { return row(x.name, x.h.text, CL(x.cat), x.h.cls); }) : h("div", {class: "adm2-empty"}, "Everything is on schedule.")),
+            h("div", {class: "adm2-list"}, h("h4", null, "Last runs"), recent.slice(0, 7).map(function (x) { return row(x.name, CL(x.cat) + (x.status ? " · " + x.status : ""), ago(x.t), x.h.cls); }))),
+          breakdown("Routines by category", R.map(function (x) { return CL(x.cat); }), R.filter(function (x) { return x.h.cls !== "good"; }).map(function (x) { return CL(x.cat); })))
           : h("div", {class: "hp-mod-ph"}, h("b", null, ROUT_CACHE.err ? "Couldn't load routines" : "Loading routines…"), ROUT_CACHE.err ? h("span", null, ROUT_CACHE.err) : null));
       var bands = {now: [], next: [], later: []}; T.forEach(function (o) { bands[tqPriBand(o.pri)].push(o); });
       var blocked = T.filter(function (o) { return tqStatusCls(o.status) === "bad"; }), awaiting = T.filter(function (o) { return tqStatusCls(o.status) === "warn"; });
@@ -2139,7 +2141,7 @@
         var open = q || ADM.f !== "all" ? true : !!ADM.open[c], att = g.filter(function (x) { return x.h.cls !== "good"; }).length, last = 0;
         g.forEach(function (x) { if (x.t > last) last = x.t; });
         scroll.appendChild(h("button", {type: "button", class: "rt-grp", "aria-expanded": open ? "true" : "false", onclick: function () { ADM.open[c] = !open; paintPanel(R); }},
-          h("span", {class: "rt-chev" + (open ? " open" : "")}, "›"), h("b", null, c), h("span", {class: "rt-cnt"}, g.length),
+          h("span", {class: "rt-chev" + (open ? " open" : "")}, "›"), h("b", null, CL(c)), h("span", {class: "rt-cnt"}, g.length),
           h("span", {class: "rt-seg3"}, g.map(function (x) { return h("i", {class: x.h.cls}); })),
           h("span", {class: "rt-gmeta"}, att ? att + " need attention" : "healthy" + (last ? " · last " + shortTime(last) : ""))));
         if (open) g.forEach(function (o) {
@@ -2165,7 +2167,7 @@
       var rowNum = ROUT_CACHE.rows.findIndex(function (r) { return String(r[0]).trim() === o.name; }) + 2;
       var kv = function (k, v) { return v ? h("div", {class: "adm-kv"}, h("span", null, k), h("b", null, v)) : null; };
       var closeBtn = h("button", {type: "button", class: "rt-x", "aria-label": "Close", title: "Close (Esc)", onclick: close}, "✕");
-      sheet.appendChild(h("header", null, h("div", null, h("small", null, o.cat), h("h3", null, o.name)), closeBtn));
+      sheet.appendChild(h("header", null, h("div", null, h("small", null, CL(o.cat)), h("h3", null, o.name)), closeBtn));
       sheet.appendChild(h("div", {class: "rt-sbody"},
         o.desc ? h("p", {class: "adm-desc"}, o.desc) : null,
         h("div", {class: "rt-health lg " + o.h.cls}, h("i"), o.h.text, o.life && o.life !== "active" ? h("em", null, " · " + o.life) : null),
@@ -2456,7 +2458,7 @@
      most recently updated_at row per id) so the dashboard reads clean either way, but the sheet
      itself still needs a fix on Apollo's end. */
   CC.catPages["Local / CENTCOM"] = "local-centcom";
-  /* Nov 29 evening: CNT.CENTCOM is two pages, Scanner (local-centcom, above) and Events (this one).
+  /* Nov 29 evening: CENTCOM is two pages, Scanner (local-centcom, above) and Events (this one).
      index.html reads CC.subPages for routing, the page title and the Back button. */
   CC.subPages = CC.subPages || {};
   CC.subPages["local-centcom-events"] = {view: "LocalCENTCOMEvents", cat: "Local / CENTCOM", back: "local-centcom", label: "Events"};

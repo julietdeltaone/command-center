@@ -1,8 +1,8 @@
-/* CNT.CENTCOM (was Sentcom, before that Local / CENTCOM). Owner: Atlas (claude).
+/* CENTCOM (was Sentcom, before that Local / CENTCOM). Owner: Atlas (claude).
    Nov 29, 2026, JD's first brief: a smooth map of local happenings around Potsdam with small icons by type,
    incidents by type for the month, trends, a typical profile, every feed entry linking to its source with
    what / where / when / source, and never any duplicate entries.
-   Nov 29 evening, JD's second brief: the name is always CNT.CENTCOM (all caps). Two pages with a tab bar:
+   Nov 29 evening, JD's second brief: the name is always CENTCOM (all caps). Two pages with a tab bar:
      Scanner = dispatch calls (map, month by type, trend, typical call, towns, hour heatmap, live feed).
      Events  = local happenings with the same footprint (map, month by kind, per week, next up, towns,
                4-week calendar, activity feed with the date in the same spot on every card).
@@ -138,6 +138,38 @@
     ["Alexandria Bay", 44.3359, -75.9180, /alexandria bay/i], ["Plattsburgh", 44.6995, -73.4529, /plattsburgh/i], ["Lowville", 43.7867, -75.4924, /lowville/i],
     ["Philadelphia", 44.1542, -75.7088, /philadelphia,? ny|martin's greenhouse/i]
   ];
+
+  /* ---------- street-address geocoding (Dec 1, JD: "435 Sweeney Rd" was pinned in the wrong Sweeney Road) ----------
+     A street address in a dispatch line used to be pinned at its town's centre with a small random offset,
+     which made it look exact when it was not. Now each address is looked up on OpenStreetMap (Nominatim),
+     limited to St. Lawrence County and its neighbours, one lookup per 1.2 s, and the answer is kept in this
+     browser. The result must land within 12 km of the town the dispatch names; otherwise it is rejected.
+     Until an address is found (or if it cannot be found) the pin stays at the town centre and the popup
+     says so, instead of implying a street-level spot. */
+  var GEO = {c: {}, q: [], busy: false, cb: null, N: 0};
+  try { GEO.c = JSON.parse(localStorage.getItem("cc_geo_v2") || "{}") || {}; } catch (e) {}
+  function geoSave() { try { localStorage.setItem("cc_geo_v2", JSON.stringify(GEO.c)); } catch (e) {} }
+  function km(a, b, c, d) { var R = 6371, dl = (c - a) * Math.PI / 180, dn = (d - b) * Math.PI / 180, x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a * Math.PI / 180) * Math.cos(c * Math.PI / 180) * Math.sin(dn / 2) * Math.sin(dn / 2); return 2 * R * Math.asin(Math.sqrt(x)); }
+  function geoTown(name) { return String(name || "").replace(/^.*, /, "").replace(/^(Downtown|Clarkson University|SUNY Potsdam|Potsdam Hospital)$/i, "Potsdam").replace(/^(Maple|Mayfield|Munson) (St|Dr)$/i, "Potsdam"); }
+  function geoLookup(addr, town, centre) {
+    var key = (addr + "|" + town).toLowerCase(), hit = GEO.c[key];
+    if (hit !== undefined) return hit;           /* object = found, false = looked up and not found */
+    if (GEO.q.some(function (j) { return j.key === key; })) return undefined;
+    GEO.q.push({key: key, addr: addr, town: town, centre: centre}); geoRun(); return undefined;
+  }
+  function geoRun() {
+    if (GEO.busy || !GEO.q.length) return;
+    GEO.busy = true; var j = GEO.q.shift();
+    var u = "https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=us&bounded=1&viewbox=-75.75,45.12,-74.3,44.2&q=" + encodeURIComponent(j.addr + ", " + j.town + ", NY");
+    fetch(u, {headers: {"Accept": "application/json"}}).then(function (r) { return r.json(); }).then(function (a) {
+      var best = null;
+      (a || []).forEach(function (r) { var la = +r.lat, ln = +r.lon, d = km(j.centre[0], j.centre[1], la, ln); if (d <= 12 && (!best || d < best.d)) best = {lat: la, lng: ln, d: d}; });
+      GEO.c[j.key] = best ? {lat: best.lat, lng: best.lng} : false; geoSave();
+    }).catch(function () { /* network trouble: leave unresolved, retry on a later paint */ }).then(function () {
+      setTimeout(function () { GEO.busy = false; if (GEO.cb) GEO.cb(); geoRun(); }, 1200);
+    });
+  }
+  function PCENTRE(town, pl) { for (var i = 0; i < PLACES.length; i++) if (PLACES[i][0] === town) return [PLACES[i][1], PLACES[i][2]]; return [pl.lat, pl.lng]; }
   function hash(s) { var x = 0; s = String(s); for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x; }
   /* Agency names ("Potsdam Rescue", "Canton Fire") say who answered, not where it happened, so they
      are taken out before matching a town. If no town is left, the answering agency's home town is used. */
@@ -349,7 +381,7 @@
   var PAGES = {scanner: "local-centcom", events: "local-centcom-events"};
   var RADIO = "M4.9 19.1a10 10 0 0 1 0-14.2 M19.1 4.9a10 10 0 0 1 0 14.2 M7.8 16.2a6 6 0 0 1 0-8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z";
   function tabsBar(active, api) {
-    var nav = h("nav", {class: "sc-tabs crumb-left", "aria-label": "CNT.CENTCOM pages"});
+    var nav = h("nav", {class: "sc-tabs crumb-left", "aria-label": "CENTCOM pages"});
     [["scanner", "Scanner", RADIO], ["events", "Events", EVT.d]].forEach(function (t) {
       nav.appendChild(h("button", {type: "button", class: "sc-tab" + (active === t[0] ? " on" : ""), "aria-current": active === t[0] ? "page" : null,
         onclick: function () { if (active !== t[0]) api.go(PAGES[t[0]]); }}, icon(t[2], 15), h("span", null, t[1])));
@@ -359,7 +391,7 @@
   function frame(active, api) {
     var page = h("div", {class: "hp-wrap hp-canvas sc sc-" + active});
     var sum = h("div", {class: "sc-sum"});
-    var head = h("div", {class: "hp-head", "aria-label": "CNT.CENTCOM " + active}, tabsBar(active, api), sum,
+    var head = h("div", {class: "hp-head", "aria-label": "CENTCOM " + active}, tabsBar(active, api), sum,
       h("button", {type: "button", class: "hp-next", onclick: function () { api.go("local-centcom-data"); }}, "Information →"));
     page.appendChild(head);
     var grid = h("div", {class: "sc-grid"});
@@ -384,7 +416,7 @@
     return {page: page, sum: sum, box: box, seg: seg};
   }
 
-  /* Re-read the CNT.CENTCOM tabs every 5 minutes while one of these pages is open, quietly, in place:
+  /* Re-read the CENTCOM tabs every 5 minutes while one of these pages is open, quietly, in place:
      the page keeps showing what it has and only the changed boxes repaint. */
   var REREAD_MS = 5 * 60000;
   function startRereads(page, api, paint) {
@@ -444,6 +476,7 @@
     var bClock = F.box("sc-b-clock", "When calls come in");
     var bFeed = F.box("sc-b-feed", "Live feed");
     var schedule = scheduler(paint);
+    GEO.cb = schedule;
     mountMap(M, bMap, paint);
 
     function paint() {
@@ -457,7 +490,13 @@
       (inc || []).forEach(function (x, i) {
         if (x.t < since) return;
         if (!x.place) { unplaced++; return; }
-        pts.push({id: "s" + x.t + i, lat: x.place.lat, lng: x.place.lng, type: x.type, what: x.text, where: (x.addr ? x.addr + ", " : "") + x.place.name, when: whenStr(x.t), src: x.src, link: x.link});
+        var lat = x.place.lat, lng = x.place.lng, wh = x.place.name, exact = false;
+        if (x.addr) {
+          var tn = geoTown(x.place.name), g = geoLookup(x.addr, tn, PCENTRE(tn, x.place));
+          if (g) { lat = g.lat; lng = g.lng; wh = x.addr + ", " + tn; exact = true; }
+          else wh = x.addr + ", " + tn + (g === false ? " (address not found on the map, pinned at the town centre)" : " (locating the address, pinned at the town centre for now)");
+        }
+        pts.push({id: "s" + x.t + i + (exact ? "x" : ""), lat: lat, lng: lng, type: x.type, what: x.text, where: wh, when: whenStr(x.t), src: x.src, link: x.link});
       });
       try { drawMarkers(M, pts, "s" + SC.win); } catch (e) { console.warn("[cntcom] markers", e); }
       legend(mapNote, pts, TYPE_BY, inc, true, unplaced);
