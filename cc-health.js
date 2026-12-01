@@ -936,6 +936,8 @@
       var last = dk.slice().reverse().slice(0, 3).map(function (k) { return m.days[k]; });
       rows.push({w: "list", q: "Last workouts", list: last.map(function (o) { var cardioOnly = o.top === "Cardio"; return {a: o.top + " · " + (cardioOnly && o.cardioMin ? Math.round(o.cardioMin) + " min" : o.sets + " sets"), sub: fmtDay(o.t) + " · " + daysAgoTxt(o.t)}; })});
     }
+    var lastW = null; if (m) Object.keys(m.days).forEach(function (k) { var o = m.days[k]; if (o.t && (!lastW || o.t > lastW)) lastW = o.t; });
+    rows.unshift({w: "last", q: "Last time", items: [{l: "Workout", t: lastW, target: 3}, {l: "Sleep logged", t: newestS, target: 1}]});
     var fh = CC.feedHealth(newestS, 36, CC.body && CC.body.sleepErr && CC.body.sleepErr());
     CC.setCatAnswers("Health", {answers: rows, health: newestS ? {pct: fh.pct, k: fh.k, note: "sleep " + fh.note.replace("newest data ", "")} : null});
   }

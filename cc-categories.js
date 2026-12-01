@@ -451,9 +451,10 @@
       if (a["Type"] === "depository") cash += cur; else if (a["Type"] === "investment") inv += cur; else if (a["Type"] === "credit") { owe += cur; limit += num(a["Limit"]) || 0; }
     });
     var tx = finRows("tx").map(function (r) { return {t: ms(r["Date"]), amt: num(r["Amount"]), cat: String(r["Category"] || ""), name: r["Name"], acct: r["Account"], src: r["Source"]}; }).filter(function (x) { return x.t && x.amt != null; });
-    var spend30 = 0, income30 = 0, byCat = {}, weeks = [0, 0, 0, 0, 0, 0, 0, 0];
+    var spend30 = 0, income30 = 0, byCat = {}, weeks = [0, 0, 0, 0, 0, 0, 0, 0], spendTx = [];
     tx.forEach(function (x) {
       if (FIN_SKIP.test(x.cat)) return;
+      if (x.amt > 0) spendTx.push({t: x.t, amt: x.amt, name: x.name, acct: x.acct, c: x.cat.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (m) { return m.toUpperCase(); }) || "Other"});
       var wk = Math.floor((now - x.t) / (7 * 86400000));
       if (x.amt > 0) { if (wk >= 0 && wk < 8) weeks[7 - wk] += x.amt; if (x.t >= d30) { spend30 += x.amt; var c = x.cat.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (m) { return m.toUpperCase(); }) || "Other"; byCat[c] = (byCat[c] || 0) + x.amt; } }
       else if (x.t >= d30) income30 += -x.amt;
@@ -485,7 +486,7 @@
       byDate[d] = (byDate[d] || 0) + (ty === "credit" ? -cur : cur);
     });
     var trend = Object.keys(byDate).sort().map(function (d) { return {d: d, v: byDate[d]}; });
-    return {acc: acc, cash: cash, inv: inv, owe: owe, limit: limit, net: cash + inv - owe, updated: updated, spend30: spend30, income30: income30, cats: cats, weeks: weeks, bills: bills, hold: hold, trend: trend, ready: !!FIN.acc.rows};
+    return {spendTx: spendTx, acc: acc, cash: cash, inv: inv, owe: owe, limit: limit, net: cash + inv - owe, updated: updated, spend30: spend30, income30: income30, cats: cats, weeks: weeks, bills: bills, hold: hold, trend: trend, ready: !!FIN.acc.rows};
   }
   function m0(n) { return n == null ? "—" : (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(n)).toLocaleString("en-US"); }
 
@@ -497,6 +498,31 @@
     var body = h("div", {class: "fin2-grid"});
     page.appendChild(body);
 
+    /* Dec 1 (JD: "an option to see dropdowns of line-by-line transactions by category"). Each category row
+       opens to its transactions, newest first; the period switch re-cuts the list. Display only. */
+    var FINST = {days: 30, open: {}};
+    function finCatList(m) {
+      var wrap = h("div", {class: "fin2-cats"}), now = Date.now();
+      function paintCats() {
+        wrap.innerHTML = "";
+        var since = now - FINST.days * 86400000, by = {};
+        m.spendTx.forEach(function (x) { if (x.t >= since) (by[x.c] = by[x.c] || {v: 0, tx: []}), by[x.c].v += x.amt, by[x.c].tx.push(x); });
+        var cats = Object.keys(by).map(function (k) { return {k: k, v: by[k].v, tx: by[k].tx.sort(function (a, b) { return b.t - a.t; })}; }).sort(function (a, b) { return b.v - a.v; });
+        var mx = cats.length ? cats[0].v : 1;
+        wrap.appendChild(h("span", {class: "hx-seg fin2-per", role: "group"}, [[7, "7 d"], [30, "30 d"], [90, "90 d"]].map(function (o) { return h("button", {type: "button", class: FINST.days === o[0] ? "on" : "", "aria-pressed": FINST.days === o[0] ? "true" : "false", onclick: function () { FINST.days = o[0]; paintCats(); }}, o[1]); })));
+        cats.slice(0, 12).forEach(function (c) {
+          var open = !!FINST.open[c.k];
+          var row = h("button", {type: "button", class: "fin2-ch" + (open ? " open" : ""), "aria-expanded": open ? "true" : "false", onclick: function () { FINST.open[c.k] = !open; paintCats(); }},
+            h("span", {class: "fin2-chev"}, "›"), h("span", {class: "fin2-hl"}, c.k), h("div", {class: "fin2-ht"}, h("u", {style: "width:" + Math.max(2, c.v / mx * 100) + "%"})), h("b", null, m0(c.v)), h("small", null, c.tx.length + (c.tx.length === 1 ? " txn" : " txns")));
+          wrap.appendChild(row);
+          if (open) wrap.appendChild(h("div", {class: "fin2-tx", role: "list"}, c.tx.slice(0, 60).map(function (x) {
+            return h("div", {class: "fin2-tr", role: "listitem"}, h("span", {class: "fin2-td"}, new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric"})), h("span", {class: "fin2-tn", title: x.name}, x.name || "Unnamed"), h("span", {class: "fin2-ta"}, String(x.acct || "").replace(/^.*··/, "··")), h("b", null, m0(x.amt)));
+          }), c.tx.length > 60 ? h("div", {class: "fin2-more"}, "Showing the latest 60 of " + c.tx.length) : null));
+        });
+        if (!cats.length) wrap.appendChild(h("div", {class: "hc-empty"}, "No spending in this period"));
+      }
+      paintCats(); return wrap;
+    }
     function hbar(label, v, mx, right, cls) {
       return h("div", {class: "fin2-hb" + (cls ? " " + cls : "")}, h("span", {class: "fin2-hl"}, label), h("div", {class: "fin2-ht"}, h("u", {style: "width:" + (mx ? Math.max(2, v / mx * 100) : 0) + "%"})), h("b", null, right));
     }
@@ -527,7 +553,7 @@
       var mxC = m.cats.length ? m.cats[0].v : 1, mxW = Math.max.apply(null, m.weeks.concat([1]));
       var spBody = FIN.tx.rows ? h("div", {class: "fin2-sp"},
         h("div", {class: "fin2-weeks", title: "Spending per week, last 8 weeks"}, m.weeks.map(function (v, i) { return h("div", {class: "fin2-wk"}, h("u", {style: "height:" + (v ? Math.max(3, v / mxW * 100) : 0) + "%"}), h("i", null, i === 7 ? "this wk" : (7 - i) + "w")); })),
-        h("div", {class: "fin2-cats"}, m.cats.slice(0, 7).map(function (c) { return hbar(c.k, c.v, mxC, m0(c.v)); })))
+        finCatList(m))
         : modPlaceholder(readingText("transactions", FIN.tx));
       body.appendChild(mod("Spending", null, h("span", {class: "hc-r"}, "30 days by category · 8 weeks"), spBody, false));
       /* bills */
@@ -554,6 +580,7 @@
           {w: "stat", icon: "bank", q: "Net worth", a: m0(m.net), sub: "cash " + m0(m.cash) + " · invested " + m0(m.inv) + " · cards " + m0(m.owe), k: m.net >= 0 ? "good" : "bad"},
           {w: "stat", span: 1, icon: "cash", q: "Spent 30d", a: FIN.tx.rows ? m0(m.spend30) : "…", sub: "no transfers"},
           {w: "stat", span: 1, icon: "trend", q: "Income 30d", a: FIN.tx.rows ? m0(m.income30) : "…", sub: "money in"},
+          {w: "last", q: "Last time", items: [{l: "Spending", t: m.spendTx && m.spendTx.length ? Math.max.apply(null, m.spendTx.map(function (x) { return x.t; })) : null, target: 3}, {l: "Bank sync", t: m.updated, target: 1}]},
           {w: "cal", q: "Next bill", t: nb ? nb.t : null, a: nb ? nb.name + (nb.amt ? " · " + m0(nb.amt) : "") : "None coming up"},
           {w: "bars", q: "Spending per week", values: m.weeks.map(Math.round), labels: m.weeks.map(function (v, i) { return i === 7 ? "now" : ""; }), a: m0(m.weeks.reduce(function (a, b) { return a + b; }, 0)) + " in 8 weeks"}
         ], CC.feedHealth(m.updated, 12, FIN.acc.err));
@@ -1496,6 +1523,90 @@
     }));
   }
 
+
+  /* ---------- Phone patterns (Dec 1, JD: "do better on the Orion information, more heat map stuff for the
+     battery and the other phone stuff" and "for photos, the metadata like the location, not the amount") ----------
+     One module, four tabs. Battery, Screen open and Messages are weekday-by-hour heat maps built from the
+     Orion sheets already read for this page. Photos shows where and when photos were taken, from the
+     photo metadata: places at town level (street addresses are not shown), camera or screenshot, and how
+     many days ago each place was last visited. */
+  var HEAT_DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  function wdIdx(t) { return (new Date(t).getDay() + 6) % 7; }
+  function heatGrid(cells, colorOf, titleOf) {
+    /* cells[d][hr] = value or null */
+    var g = h("div", {class: "ph-grid"});
+    g.appendChild(h("span"));
+    for (var hr = 0; hr < 24; hr++) g.appendChild(h("span", {class: "ph-hr"}, hr % 6 === 0 ? (hr === 0 ? "12a" : hr === 12 ? "12p" : hr > 12 ? (hr - 12) + "p" : hr + "a") : ""));
+    for (var d = 0; d < 7; d++) {
+      g.appendChild(h("span", {class: "ph-dn"}, HEAT_DN[d]));
+      for (var k = 0; k < 24; k++) {
+        var v = cells[d][k];
+        g.appendChild(v == null ? h("i", {class: "ph-c nil", title: HEAT_DN[d] + " " + k + ":00, no reading"}) : h("i", {class: "ph-c", style: "background:" + colorOf(v), title: titleOf(HEAT_DN[d], k, v)}));
+      }
+    }
+    return g;
+  }
+  function emptyCells() { var c = []; for (var d = 0; d < 7; d++) { c.push([]); for (var k = 0; k < 24; k++) c[d].push(null); } return c; }
+  function phoneHeat(kind, deviceRows, msgRows) {
+    var dh = PC.device.header || [], iS = col(dh, "slot_time"), iB = col(dh, "battery_level"), iL = col(dh, "device_locked_state"), sums = emptyCells(), ns = emptyCells(), lastT = null;
+    if (kind === "Messages") {
+      var mh = PC.messages.header || [], iT = col(mh, "time"), cnt = emptyCells();
+      msgRows.forEach(function (r) { var t = iT != null ? ms(r[iT]) : null; if (t == null) return; var d = wdIdx(t), k = new Date(t).getHours(); cnt[d][k] = (cnt[d][k] || 0) + 1; if (!lastT || t > lastT) lastT = t; });
+      var mx = 1; cnt.forEach(function (r) { r.forEach(function (v) { if (v > mx) mx = v; }); });
+      return {grid: heatGrid(cnt, function (v) { return "color-mix(in srgb,var(--accent) " + Math.round(25 + 75 * v / mx) + "%,transparent)"; }, function (dn, k, v) { return dn + " " + k + ":00: " + v + (v === 1 ? " message" : " messages"); }), legend: "messages by weekday and hour, all time on file · darker = more", last: lastT, lastTxt: "Last message"};
+    }
+    deviceRows.forEach(function (r) {
+      var t = iS != null ? ms(r[iS]) : null; if (t == null) return; var d = wdIdx(t), k = new Date(t).getHours(), v = null;
+      if (kind === "Battery") v = iB != null ? numAt(r, iB) : null; else { var lk = iL != null ? String(r[iL] || "").toLowerCase() : ""; v = lk ? (/unlock|open|no|false/.test(lk) && !/^locked/.test(lk) ? 1 : 0) : null; }
+      if (v == null) return; sums[d][k] = (sums[d][k] || 0) + v; ns[d][k] = (ns[d][k] || 0) + 1; if (!lastT || t > lastT) lastT = t;
+    });
+    var avg = emptyCells(); for (var d2 = 0; d2 < 7; d2++) for (var k2 = 0; k2 < 24; k2++) if (ns[d2][k2]) avg[d2][k2] = sums[d2][k2] / ns[d2][k2];
+    if (kind === "Battery") return {grid: heatGrid(avg, function (v) { return v < 20 ? "var(--red)" : v < 40 ? "var(--amber)" : "color-mix(in srgb,var(--green) " + Math.round(45 + 55 * Math.min(1, (v - 40) / 60)) + "%,transparent)"; }, function (dn, k, v) { return dn + " " + k + ":00: battery averages " + Math.round(v) + "%"; }), legend: "average battery by weekday and hour · red under 20% · amber under 40% · green is healthy", last: lastT, lastTxt: "Last battery reading"};
+    return {grid: heatGrid(avg, function (v) { return "color-mix(in srgb,var(--accent) " + Math.round(20 + 80 * v) + "%,transparent)"; }, function (dn, k, v) { return dn + " " + k + ":00: phone was unlocked " + Math.round(v * 100) + "% of readings"; }), legend: "share of readings with the phone unlocked · darker = in use more", last: lastT, lastTxt: "Last screen reading"};
+  }
+  function photoParse(s) { var t = Date.parse(String(s || "").replace(" at ", " ")); return isNaN(t) ? null : t; }
+  function photoTown(loc) {
+    var m = /(?:^|\s)([A-Z][A-Za-z.' -]+?)\s+([A-Z]{2})\s+\d{5}/.exec(String(loc || "").replace(/\(Lat\/Long:.*$/, "")); if (m) { var w = m[1].split(/\s+/); var town = w.slice(-1)[0]; return town + ", " + m[2]; }
+    return null;
+  }
+  function photoModule(photoRows) {
+    var ph = PC.photos.header || [], iT = col(ph, "photo_time"), iL = col(ph, "location"), iSc = col(ph, "screenshot"), iC = col(ph, "camera");
+    var places = {}, none = 0, shots = 0, cam = {}, lastAny = null;
+    photoRows.forEach(function (r) {
+      var t = iT != null ? photoParse(r[iT]) : null, sc = iSc != null && /^yes/i.test(String(r[iSc] || "")), tn = iL != null ? photoTown(r[iL]) : null;
+      if (t && (!lastAny || t > lastAny)) lastAny = t;
+      if (sc) shots++; if (iC != null && r[iC]) cam[r[iC]] = (cam[r[iC]] || 0) + 1;
+      if (!tn) { none++; return; }
+      var p = places[tn] || (places[tn] = {n: 0, last: 0, first: Infinity}); p.n++; if (t) { if (t > p.last) p.last = t; if (t < p.first) p.first = t; }
+    });
+    var list = Object.keys(places).map(function (k) { return {k: k, p: places[k]}; }).sort(function (a, b) { return b.p.last - a.p.last; });
+    var wrap = h("div", {class: "ph-photos"});
+    function daysAgo(t) { var d = Math.floor((Date.now() - t) / 86400000); return d <= 0 ? "today" : d === 1 ? "1 day ago" : d + " days ago"; }
+    if (!list.length) wrap.appendChild(h("div", {class: "hc-empty"}, "No photo locations on file"));
+    list.slice(0, 8).forEach(function (x) {
+      wrap.appendChild(h("div", {class: "ph-pl", title: x.k + ": last photo " + new Date(x.p.last).toLocaleString("en-US")},
+        h("b", null, x.k), h("span", {class: "ph-pd"}, x.p.last ? "last " + daysAgo(x.p.last) + " · " + new Date(x.p.last).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : ""),
+        h("em", {class: "ph-pbar", "aria-hidden": "true"}, h("i", {style: "width:" + Math.max(6, Math.round(x.p.n / list.reduce(function (m, y) { return Math.max(m, y.p.n); }, 1) * 100)) + "%"}))));
+    });
+    var camName = Object.keys(cam).sort(function (a, b) { return cam[b] - cam[a]; })[0];
+    return {grid: wrap, legend: "where photos were taken (town level) · " + (shots ? shots + " of them screenshots · " : "") + (none ? none + " have no location" : "every photo has a location") + (camName ? " · camera: " + camName : ""), last: lastAny, lastTxt: "Last photo taken"};
+  }
+  function heatModule(deviceRows, msgRows, photoRows) {
+    var kinds = ["Battery", "Screen open", "Messages", "Photos"], box = h("div", {class: "ph-box"}), seg = h("span", {class: "hx-seg", role: "group"});
+    function paint() {
+      seg.innerHTML = ""; box.innerHTML = "";
+      kinds.forEach(function (k) { seg.appendChild(h("button", {type: "button", class: PERS.heat === k ? "on" : "", "aria-pressed": PERS.heat === k ? "true" : "false", onclick: function () { PERS.heat = k; paint(); }}, k)); });
+      var r;
+      try { r = PERS.heat === "Photos" ? photoModule(photoRows) : phoneHeat(PERS.heat === "Screen open" ? "Screen" : PERS.heat, deviceRows, msgRows); } catch (e) { box.appendChild(h("div", {class: "hc-empty"}, "Couldn't draw this view")); return; }
+      box.appendChild(r.grid);
+      box.appendChild(h("div", {class: "ph-last"}, h("b", null, r.last ? r.lastTxt + ": " + (function () { var d = Math.floor((Date.now() - r.last) / 86400000); return d <= 0 ? "today" : d === 1 ? "1 day ago" : d + " days ago"; })() : r.lastTxt + ": none on file"), r.last ? h("span", null, new Date(r.last).toLocaleString("en-US", {weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"})) : null));
+      box.appendChild(h("small", {class: "ph-leg"}, r.legend));
+    }
+    if (!PERS.heat) PERS.heat = "Battery";
+    paint();
+    return mod("Phone patterns", null, seg, box, false);
+  }
+
   function phoneDays(devRows, netRows) {
     var dh = PC.device.header || [], iS = col(dh, "slot_time"), iL = col(dh, "device_locked_state"), iBr = col(dh, "screen_brightness"), iB = col(dh, "battery_level");
     var nh = PC.network.header || [], nS = col(nh, "slot_time"), nW = col(nh, "wifi_connected"), nN = col(nh, "wifi_network_name");
@@ -1605,11 +1716,12 @@
       } else if (PC.messages.err) tiles.push(tile("Messages", "!", PC.messages.err, "watch"));
       else tiles.push(tile("Messages", "…", "loading"));
 
-      /* PHOTOS — total distinct, new this week */
+      /* PHOTOS: Dec 1, JD does not want the amount; the tile says when the last photo was taken and where */
       if (PC.photos.rows) {
-        var ph = PC.photos.header, iFs = col(ph, "first_seen");
-        var wk = photoRows.filter(function (r) { var t = iFs != null ? ms(r[iFs]) : null; return t && (Date.now() - t) < 7 * 86400000; }).length;
-        tiles.push(tile("Photos", photoRows.length.toLocaleString(), wk + " new this week", null));
+        var ph = PC.photos.header, iPt = col(ph, "photo_time"), iPl = col(ph, "location"), lastP = null, lastPl = "";
+        photoRows.forEach(function (r) { var t = iPt != null ? photoParse(r[iPt]) : null; if (t && (!lastP || t > lastP)) { lastP = t; lastPl = iPl != null ? (photoTown(r[iPl]) || "") : ""; } });
+        var dP = lastP ? Math.floor((Date.now() - lastP) / 86400000) : null;
+        tiles.push(tile("Last photo", dP == null ? "—" : dP <= 0 ? "today" : dP === 1 ? "1 day ago" : dP + " days ago", lastP ? new Date(lastP).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) + (lastPl ? " · " + lastPl : "") : "", null));
       } else tiles.push(tile("Photos", PC.photos.err ? "!" : "…", PC.photos.err || "loading"));
 
       /* BATTERY — latest reading */
@@ -1676,10 +1788,11 @@
         h("b", null, "Faith"), h("span", null, "Sermon notes, scriptures, key points and recurring themes. Click to open →"));
 
       body.innerHTML = "";
-      body.className = "hp-canvas-body pv2-body"; body.style.gridTemplateColumns = "1fr 1.45fr"; body.style.gridTemplateRows = "1fr 1fr";
+      body.className = "hp-canvas-body pv2-body"; body.style.gridTemplateColumns = "0.9fr 1.45fr 1.15fr"; body.style.gridTemplateRows = "1fr 1fr";
       body.appendChild(mod("Messages", null, null, msgBody));
       body.appendChild(mod("Phone, day to day", null, h("span", {class: "pv2-sub"}, "Orion readings, last 7 days"), devBody, false));
       body.appendChild(mod("Upcoming", null, null, upBody));
+      body.appendChild(heatModule(deviceRows, msgRows, photoRows));
       headWrap.insertBefore(h("button", {type: "button", class: "hp-next", onclick: function () { PERS.section = "faith"; paint(); }}, "Faith →"), headWrap.firstChild);
       void faithBody;
 
@@ -1691,10 +1804,14 @@
         var rh3 = PC.reminders.header || [], iO3 = col(rh3, "open_reminders"), rem = reminderRows.length && iO3 != null ? reminderRows[reminderRows.length - 1][iO3] : null;
         var wk = [], wl = [];
         for (var wi = 6; wi >= 0; wi--) { var wt = Date.now() - wi * 86400000; wk.push(byDay ? byDay[dayKey2(wt)] || 0 : 0); wl.push(new Date(wt).toLocaleDateString("en-US", {weekday: "narrow"})); }
+        var lastMsg = null, lastPh = null;
+        if (PC.messages.rows) { var iTm = col(PC.messages.header || [], "time"); msgRows.forEach(function (r) { var t = iTm != null ? ms(r[iTm]) : null; if (t && (!lastMsg || t > lastMsg)) lastMsg = t; }); }
+        if (PC.photos.rows) { var iPh = col(PC.photos.header || [], "photo_time"); photoRows.forEach(function (r) { var t = iPh != null ? photoParse(r[iPh]) : null; if (t && (!lastPh || t > lastPh)) lastPh = t; }); }
         answers("Personal", [
           {w: "cal", q: "Next on the calendar", t: nextE ? nextE.t : null, a: nextE ? nextE.ti.slice(0, 60) : "Nothing coming up", sub: nextE ? whenTxt(nextE.t) : ""},
           {w: "stat", span: 1, icon: "msg", q: "Messages", a: PC.messages.rows ? String(byDay[today] || 0) : "—", sub: PC.messages.rows ? (byDay[dayKey2(Date.now() - 86400000)] || 0) + " yesterday" : ""},
           {w: "stat", span: 1, icon: "bell", q: "Reminders", a: rem != null && rem !== "" ? String(rem) : "—", sub: "reminders"},
+          {w: "last", q: "Last time", items: [{l: "Message", t: lastMsg, target: 2}, {l: "Photo", t: lastPh, target: 7}, {l: "Battery read", t: t3, target: 1}]},
           {w: "bars", q: "Messages, last 7 days", values: PC.messages.rows ? wk : [], labels: wl, a: PC.messages.rows ? wk.reduce(function (x, y) { return x + y; }, 0) + " total" : "—"},
           {w: "meter", q: "Phone battery", a: b3 != null ? b3 + "%" : "—", pct: b3 || 0, sub: t3 ? "read " + ago(t3) : "", k: b3 == null ? null : b3 < 20 ? "bad" : b3 < 40 ? "warn" : "good"}
         ], CC.feedHealth(t3, 1, PC.device.err));

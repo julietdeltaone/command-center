@@ -366,6 +366,16 @@
         h("div", {class: "w4-agoring", style: kStyle(r.k)}, wIcon(r.icon || "clock", 15), h("b", r.t ? {"data-ago": r.t} : null, r.t ? agoTxt(r.t) : "—")),
         h("div", {class: "w4-cal-txt"}, h("div", {class: "w4-q"}, h("span", null, clean(r.q))),
           h("b", {class: "w4-line strong"}, clean(r.a || "—")), r.sub ? h("small", null, clean(r.sub)) : null));
+    } else if (w === "last") {
+      /* Dec 1 (JD: "when was the last of each thing, down to the days"): one line per thing, days ago in
+         words plus the calendar date. it.target (days) colours it: within target good, within 2x amber, else red. */
+      el = h("div", {class: cls}, head(r), h("div", {class: "w4-lasts"}, (r.items || []).map(function (it) {
+        var d = it.t ? Math.floor((Date.now() - it.t) / 86400000) : null;
+        var k = it.k || (d == null ? "bad" : it.target ? (d <= it.target ? "good" : d <= it.target * 2 ? "warn" : "bad") : null);
+        return h("div", {class: "w4-last", title: it.t ? new Date(it.t).toLocaleString("en-US", {weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"}) : "No date on file"},
+          h("span", null, clean(it.l)), h("b", {style: kStyle(k)}, d == null ? "none on file" : d <= 0 ? "today" : d === 1 ? "1 day ago" : d + " days ago"),
+          h("small", null, it.t ? new Date(it.t).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : ""));
+      })));
     } else if (w === "meter") {
       var pct = Math.max(0, Math.min(100, r.pct || 0));
       el = h("div", {class: cls}, head(r),
