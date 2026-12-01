@@ -1,8 +1,8 @@
-/* CNT.COM (was Sentcom, before that Local / CENTCOM). Owner: Atlas (claude).
+/* CNT.CENTCOM (was Sentcom, before that Local / CENTCOM). Owner: Atlas (claude).
    Nov 29, 2026, JD's first brief: a smooth map of local happenings around Potsdam with small icons by type,
    incidents by type for the month, trends, a typical profile, every feed entry linking to its source with
    what / where / when / source, and never any duplicate entries.
-   Nov 29 evening, JD's second brief: the name is always CNT.COM (all caps). Two pages with a tab bar:
+   Nov 29 evening, JD's second brief: the name is always CNT.CENTCOM (all caps). Two pages with a tab bar:
      Scanner = dispatch calls (map, month by type, trend, typical call, towns, hour heatmap, live feed).
      Events  = local happenings with the same footprint (map, month by kind, per week, next up, towns,
                4-week calendar, activity feed with the date in the same spot on every card).
@@ -349,7 +349,7 @@
   var PAGES = {scanner: "local-centcom", events: "local-centcom-events"};
   var RADIO = "M4.9 19.1a10 10 0 0 1 0-14.2 M19.1 4.9a10 10 0 0 1 0 14.2 M7.8 16.2a6 6 0 0 1 0-8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z";
   function tabsBar(active, api) {
-    var nav = h("nav", {class: "sc-tabs crumb-left", "aria-label": "CNT.COM pages"});
+    var nav = h("nav", {class: "sc-tabs crumb-left", "aria-label": "CNT.CENTCOM pages"});
     [["scanner", "Scanner", RADIO], ["events", "Events", EVT.d]].forEach(function (t) {
       nav.appendChild(h("button", {type: "button", class: "sc-tab" + (active === t[0] ? " on" : ""), "aria-current": active === t[0] ? "page" : null,
         onclick: function () { if (active !== t[0]) api.go(PAGES[t[0]]); }}, icon(t[2], 15), h("span", null, t[1])));
@@ -359,7 +359,7 @@
   function frame(active, api) {
     var page = h("div", {class: "hp-wrap hp-canvas sc sc-" + active});
     var sum = h("div", {class: "sc-sum"});
-    var head = h("div", {class: "hp-head", "aria-label": "CNT.COM " + active}, tabsBar(active, api), sum,
+    var head = h("div", {class: "hp-head", "aria-label": "CNT.CENTCOM " + active}, tabsBar(active, api), sum,
       h("button", {type: "button", class: "hp-next", onclick: function () { api.go("local-centcom-data"); }}, "Information →"));
     page.appendChild(head);
     var grid = h("div", {class: "sc-grid"});
@@ -384,7 +384,7 @@
     return {page: page, sum: sum, box: box, seg: seg};
   }
 
-  /* Re-read the CNT.COM tabs every 5 minutes while one of these pages is open, quietly, in place:
+  /* Re-read the CNT.CENTCOM tabs every 5 minutes while one of these pages is open, quietly, in place:
      the page keeps showing what it has and only the changed boxes repaint. */
   var REREAD_MS = 5 * 60000;
   function startRereads(page, api, paint) {

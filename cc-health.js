@@ -352,14 +352,14 @@
   function heatmapCard(api) {
     var body = h("div", {class: "hmx"});
     var cap = h("span", {class: "hc-cap"});
-    var car = carousel(["Calendar", "Muscles by week", "Weekly split"], function () { paint(); });
+    var car = carousel(["Calendar", "PR heat map", "Weekly split"], function () { paint(); });
     var el = card("Training calendar", h("span", {class: "hc-car"}, cap, car.el), body, "hc-heat");
     swipe(body, car.step);
     function paint() {
       body.innerHTML = "";
       var m = workoutModel();
       if (!m) { body.appendChild(loading(PW, "Workouts history")); return; }
-      [paintCalendar, paintWeeks, paintSplit][car.get()](m);
+      [paintCalendar, paintPR, paintSplit][car.get()](m);
     }
     function paintCalendar(m) {
       var today = startOfDay(Date.now());
@@ -404,128 +404,136 @@
       var topCat = Object.keys(catCount).sort(function (a, b) { return catCount[b] - catCount[a]; })[0];
       var perWk = trainDays / weeks;
       cap.textContent = weeks + " weeks · " + new Date(+start).toLocaleDateString("en-US", {month: "short", day: "numeric"}) + " to today";
-      var stats = h("div", {class: "hmx-stats"},
-        stat("Training days", String(trainDays), perWk.toFixed(1) + " a week", perWk >= 3.5 ? "good" : perWk >= 2.5 ? "n" : "warn"),
-        stat("Sets logged", sets.toLocaleString("en-US"), Math.round(sets / Math.max(1, trainDays)) + " per session", "n"),
-        stat("Longest break", gap + (gap === 1 ? " day" : " days"), gapEnd ? "ended " + new Date(gapEnd).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "ongoing", gap >= 7 ? "warn" : "good"),
-        stat("Most trained", topCat || "—", topCat ? catCount[topCat] + " days led" : "", null, topCat ? catColor(topCat) : null));
+      var sinceLast = since;
+      var stats = h("div", {class: "hmx-stats one"},
+        stat("Sessions a week", perWk.toFixed(1), trainDays + " training days in " + weeks + " weeks · target 4", perWk >= 3.5 ? "good" : perWk >= 2.5 ? "n" : "warn", null, perWk / 4),
+        stat("Since last session", sinceLast == null ? "—" : sinceLast === 0 ? "today" : sinceLast + (sinceLast === 1 ? " day" : " days"), "rest days between sessions", sinceLast == null ? null : sinceLast <= 2 ? "good" : sinceLast <= 4 ? "n" : "warn", null, sinceLast == null ? 0 : Math.max(0, 1 - sinceLast / 7)),
+        stat("Longest break", gap + (gap === 1 ? " day" : " days"), gapEnd ? "ended " + new Date(gapEnd).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "still going", gap >= 7 ? "warn" : "good", null, Math.min(1, gap / 14)),
+        stat("Sets per session", String(Math.round(sets / Math.max(1, trainDays))), sets.toLocaleString("en-US") + " sets in total", "n", null, Math.min(1, sets / Math.max(1, trainDays) / 30)));
       var legend = h("div", {class: "hmx-leg"},
         ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Legs", "Cardio"].map(function (c) { return h("span", null, h("i", {style: "background:" + catColor(c)}), c); }),
         h("span", {class: "hmx-leg-n"}, "colour = group trained most that day · darker = more sets · hover a day for detail"));
       body.appendChild(h("div", {class: "hmx-main"}, h("div", {class: "hmx-left"}, grid, legend), stats));
     }
 
-    /* View 2 — rows are muscle groups, columns are weeks, each cell is that week's sets for the
-       group. Each row is shaded against its own busiest week, so a small group like biceps still
-       shows its rhythm next to legs. */
-    function paintWeeks(m) {
-      var today = startOfDay(Date.now()), cur = weekKey(today);
-      var nW = Math.max(6, Math.min(16, Math.ceil(daysBetween(m.earliest, today) / 7) + 1));
-      var wks = []; for (var i = nW - 1; i >= 0; i--) wks.push(weekKey(addDays(new Date(cur), -7 * i)));
-      var cell = {}, last = {}, seen = {}, wkTot = {}, wkGroups = {};
-      Object.keys(m.days).forEach(function (k) {
-        var o = m.days[k], w = weekKey(o.t);
-        Object.keys(o.cats).forEach(function (c) {
-          if (!c) return;
-          if (!last[c] || o.t > last[c]) last[c] = o.t;
-          if (w < wks[0]) return;
-          seen[c] = 1;
-          cell[w + "|" + c] = (cell[w + "|" + c] || 0) + o.cats[c];
-          wkTot[w] = (wkTot[w] || 0) + o.cats[c];
-          if (c !== "Cardio") (wkGroups[w] || (wkGroups[w] = {}))[c] = 1;
+    /* View 2 — PR heat map (Dec 1, JD: "a year-long calendar, a heat map of PRs, every time a PR
+       happens that'll be an indicator"). A PR is a set whose estimated 1RM (Epley: weight x (1 + reps / 30))
+       beats every earlier set of that lift. A lift's first-ever session sets the baseline and is not
+       counted. Computed from the same Workouts rows as the other views, so it needs no extra read. */
+    function prDays(m) {
+      if (m._pr) return m._pr;
+      var hd = PW.header, iDate = col(hd, "Date"), iCat = col(hd, "Category"), iEx = col(hd, "Exercise"), iWt = col(hd, "Weight (lb)"), iRep = col(hd, "Reps");
+      var sets = [];
+      PW.rows.forEach(function (r) {
+        var t = iDate != null ? ms(r[iDate]) : null, ex = iEx != null ? r[iEx] : "", cat = iCat != null ? r[iCat] : "";
+        var w = numAt(r, iWt), rp = numAt(r, iRep);
+        if (t == null || !ex || cat === "Cardio" || !w || !rp || rp > 20) return;
+        sets.push({t: startOfDay(t).getTime(), ex: ex, cat: cat, e: w * (1 + rp / 30), w: w, rp: rp});
+      });
+      sets.sort(function (a, b) { return a.t - b.t; });
+      var best = {}, first = {}, days = {}, list = [];
+      var byEx = {}; sets.forEach(function (s) { (byEx[s.ex] = byEx[s.ex] || []).push(s); });
+      Object.keys(byEx).forEach(function (ex) {
+        var arr = byEx[ex], baseT = arr[0].t, top = 0, dayBest = {};
+        arr.forEach(function (s) {
+          if (s.t === baseT) { top = Math.max(top, s.e); return; }
+          if (s.e > top + 0.01) { top = s.e; dayBest[s.t] = s; }
+        });
+        Object.keys(dayBest).forEach(function (t) {
+          var s = dayBest[t], k = ymd(new Date(+t)), o = days[k] || (days[k] = {t: +t, n: 0, items: []});
+          o.n++; o.items.push(s); list.push(s);
         });
       });
-      var groups = GROUPS.filter(function (c) { return seen[c]; }).concat(Object.keys(seen).filter(function (c) { return GROUPS.indexOf(c) < 0; }).sort());
-      if (!groups.length) { body.appendChild(h("div", {class: "hc-empty"}, "No sets in the last " + nW + " weeks.")); return; }
-      var grid = h("div", {class: "hmw-grid", style: "grid-template-columns:76px repeat(" + nW + ",minmax(0,1fr));grid-template-rows:14px repeat(" + (groups.length + 1) + ",14px)"});
-      grid.appendChild(h("span"));
-      wks.forEach(function (w, j) {
-        grid.appendChild(h("span", {class: "hmx-mon hmw-wk"}, w === cur ? "now" : (nW - 1 - j) % 2 === 1 ? "" : fmtWeek(w)));
-      });
-      var totals = {};
-      groups.forEach(function (c) {
-        var mx = 1; wks.forEach(function (w) { mx = Math.max(mx, cell[w + "|" + c] || 0); });
-        grid.appendChild(h("span", {class: "hmw-lab"}, h("i", {style: "background:" + catColor(c)}), c));
-        wks.forEach(function (w) {
-          var v = cell[w + "|" + c] || 0; totals[c] = (totals[c] || 0) + v;
-          var t = c + " · week of " + fmtWeek(w) + ": " + (v ? v + " set" + (v === 1 ? "" : "s") : "none") + (w === cur ? " (week in progress)" : "");
-          var e = v ? h("i", {class: "hmw-c", title: t, style: "background:color-mix(in srgb," + catColor(c) + " " + Math.round(28 + 72 * v / mx) + "%,transparent)"}, h("b", null, String(v)))
-            : h("i", {class: "hmw-c rest", title: t});
-          if (w === cur) e.classList.add("cur");
-          grid.appendChild(e);
-        });
-      });
-      grid.appendChild(h("span", {class: "hmw-lab hmw-tot"}, "All sets"));
-      wks.forEach(function (w) { grid.appendChild(h("span", {class: "hmw-n" + (w === cur ? " cur" : ""), title: "Week of " + fmtWeek(w) + ": " + (wkTot[w] || 0) + " sets"}, wkTot[w] ? String(wkTot[w]) : "·")); });
-
-      var lift = groups.filter(function (c) { return c !== "Cardio" && c !== "Abs"; });
-      var top = lift.slice().sort(function (a, b) { return (totals[b] || 0) - (totals[a] || 0); })[0];
-      var od = lift.concat(PROG_CATS.filter(function (c) { return lift.indexOf(c) < 0 && last[c]; }))
-        .map(function (c) { return {c: c, d: last[c] ? daysBetween(last[c], today) : 999}; }).sort(function (a, b) { return b.d - a.d; })[0];
-      var done = wks.filter(function (w) { return w < cur; });
-      var gpw = done.length ? done.reduce(function (s, w) { return s + Object.keys(wkGroups[w] || {}).length; }, 0) / done.length : 0;
-      var best = done.slice().sort(function (a, b) { return (wkTot[b] || 0) - (wkTot[a] || 0); })[0];
-      cap.textContent = nW + " weeks · sets per muscle group";
-      var stats = h("div", {class: "hmx-stats"},
-        stat("Most trained", top || "—", top ? (totals[top] / nW).toFixed(1) + " sets a week" : "", null, top ? catColor(top) : null),
-        stat("Waiting longest", od ? od.c : "—", od ? (od.d >= 999 ? "not in window" : od.d === 0 ? "trained today" : od.d + (od.d === 1 ? " day" : " days") + " since") : "", od && od.d >= 10 ? "warn" : "good"),
-        stat("Groups a week", gpw.toFixed(1), "of " + PROG_CATS.length + " lifting groups", gpw >= 5 ? "good" : gpw >= 3.5 ? "n" : "warn"),
-        stat("Biggest week", best ? String(wkTot[best]) + " sets" : "—", best ? "week of " + fmtWeek(best) : "", "n"));
-      var legend = h("div", {class: "hmx-leg"}, h("span", {class: "hmx-leg-n"}, "number = sets · each row shaded against its own busiest week · outlined = this week, still going"));
+      m._pr = {days: days, list: list.sort(function (a, b) { return a.t - b.t; })};
+      return m._pr;
+    }
+    function paintPR(m) {
+      var P = prDays(m), today = startOfDay(Date.now()), weeks = 53;
+      var dow = (today.getDay() + 6) % 7, start = addDays(today, -dow - (weeks - 1) * 7);
+      var grid = h("div", {class: "hmx-grid", style: "grid-template-columns:30px repeat(" + weeks + ",minmax(0,1fr))"});
+      grid.appendChild(h("span", {class: "hmx-corner"}));
+      var lastMon = -1, lastMonCol = -1;
+      for (var w = 0; w < weeks; w++) {
+        var wd = addDays(start, w * 7), mo = wd.getMonth(), showMon = mo !== lastMon && (w - lastMonCol >= 3 || lastMonCol < 0);
+        grid.appendChild(h("span", {class: "hmx-mon"}, showMon ? wd.toLocaleDateString("en-US", {month: "short"}) : ""));
+        if (mo !== lastMon) { lastMon = mo; if (showMon) lastMonCol = w; }
+      }
+      var DOWS = ["Mon", "", "Wed", "", "Fri", "", "Sun"], total = 0, prDaysN = 0, byMonth = {};
+      for (var d = 0; d < 7; d++) {
+        grid.appendChild(h("span", {class: "hmx-dow"}, DOWS[d]));
+        for (var w2 = 0; w2 < weeks; w2++) {
+          var day = addDays(start, w2 * 7 + d), k = ymd(day), o = P.days[k], cell;
+          if (day > today) cell = h("i", {class: "hmx-c fut"});
+          else if (!o) cell = h("i", {class: "hmx-c rest", title: fmtDay(day) + ": no PR"});
+          else {
+            total += o.n; prDaysN++; var mk = day.getFullYear() + "-" + day.getMonth(); byMonth[mk] = (byMonth[mk] || 0) + o.n;
+            var tip = o.items.map(function (s) { return s.ex + " " + s.w + " lb x " + s.rp; }).join("; ");
+            cell = h("i", {class: "hmx-c pr pr" + Math.min(3, o.n), title: fmtDay(day) + ": " + o.n + " PR" + (o.n === 1 ? "" : "s") + " (" + tip + ")"});
+          }
+          if (+day === +today) cell.classList.add("today");
+          grid.appendChild(cell);
+        }
+      }
+      var yearAgo = +start, recent = P.list.filter(function (s) { return s.t >= yearAgo; });
+      var lastPR = P.list[P.list.length - 1], hot = Object.keys(byMonth).sort(function (a, b) { return byMonth[b] - byMonth[a]; })[0];
+      var hotTxt = "—", hotSub = "";
+      if (hot) { var hp = hot.split("-"); hotTxt = new Date(+hp[0], +hp[1], 1).toLocaleDateString("en-US", {month: "long"}); hotSub = byMonth[hot] + " PR" + (byMonth[hot] === 1 ? "" : "s") + " that month"; }
+      var since = lastPR ? daysBetween(lastPR.t, today) : null;
+      cap.textContent = "53 weeks · every day a lift set a new personal best";
+      var stats = h("div", {class: "hmx-stats one"},
+        stat("PRs this year", String(recent.length), "across " + prDaysN + " training day" + (prDaysN === 1 ? "" : "s"), null, "var(--accent)", prDaysN / 52),
+        stat("Last PR", lastPR ? new Date(lastPR.t).toLocaleDateString("en-US", {month: "short", day: "numeric"}) : "—", lastPR ? lastPR.ex + " · " + (since === 0 ? "today" : since + (since === 1 ? " day ago" : " days ago")) : "", since == null ? null : since <= 14 ? "good" : since <= 35 ? "n" : "warn", null, since == null ? 0 : Math.max(0, 1 - since / 60)),
+        stat("Hottest month", hotTxt, hotSub, null, null, null));
+      var legend = h("div", {class: "hmx-leg"},
+        h("span", null, "Fewer"), h("i", {class: "hmx-c rest", style: "width:11px;height:11px"}), h("i", {class: "hmx-c pr pr1", style: "width:11px;height:11px"}), h("i", {class: "hmx-c pr pr2", style: "width:11px;height:11px"}), h("i", {class: "hmx-c pr pr3", style: "width:11px;height:11px"}), h("span", null, "More"),
+        h("span", {class: "hmx-leg-n"}, "PR = new best estimated 1RM for a lift · a lift's first session is the baseline · hover a day"));
       body.appendChild(h("div", {class: "hmx-main"}, h("div", {class: "hmx-left"}, grid, legend), stats));
     }
 
-    /* View 3 — the weekly split: which days of the week each group gets trained, last 12 weeks. */
+    /* View 3 — the weekly split, redrawn Dec 1 (JD: "kind of hard to read"). One column per weekday.
+       Each column says how often that day is a training day (a row of 12 squares, one per week, newest on
+       the right) and which muscle groups usually fall on it (coloured chips with how many of those
+       sessions included the group). */
     function paintSplit(m) {
       var today = startOfDay(Date.now()), NW = 12;
       var start = weekKey(addDays(new Date(weekKey(today)), -7 * (NW - 1)));
       var DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-      var cell = {}, sess = [0, 0, 0, 0, 0, 0, 0], seen = {}, pairs = {}, totals = {};
+      var wkIdx = function (t) { return Math.round((weekKey(t) - start) / (7 * DAY)); };
+      var sess = [0, 0, 0, 0, 0, 0, 0], pips = DN.map(function () { return []; }), grp = DN.map(function () { return {}; });
       Object.keys(m.days).forEach(function (k) {
         var o = m.days[k]; if (o.t < start) return;
-        var d = (new Date(o.t).getDay() + 6) % 7; sess[d]++;
-        var lifts = [];
-        Object.keys(o.cats).forEach(function (c) {
-          if (!c) return; seen[c] = 1;
-          cell[d + "|" + c] = (cell[d + "|" + c] || 0) + o.cats[c];
-          totals[c] = (totals[c] || 0) + o.cats[c];
-          if (c !== "Cardio" && c !== "Abs") lifts.push(c);
-        });
-        lifts.sort();
-        for (var a = 0; a < lifts.length; a++) for (var b = a + 1; b < lifts.length; b++) { var pk = lifts[a] + " + " + lifts[b]; pairs[pk] = (pairs[pk] || 0) + 1; }
+        var d = (new Date(o.t).getDay() + 6) % 7, wi = wkIdx(o.t);
+        sess[d]++; pips[d][wi] = 1;
+        Object.keys(o.cats).forEach(function (c) { if (c) grp[d][c] = (grp[d][c] || 0) + 1; });
       });
-      var groups = GROUPS.filter(function (c) { return seen[c]; }).concat(Object.keys(seen).filter(function (c) { return GROUPS.indexOf(c) < 0; }).sort());
-      if (!groups.length) { body.appendChild(h("div", {class: "hc-empty"}, "No sets in the last " + NW + " weeks.")); return; }
-      var grid = h("div", {class: "hmw-grid", style: "grid-template-columns:76px repeat(7,minmax(0,1fr));grid-template-rows:14px repeat(" + (groups.length + 1) + ",14px)"});
-      grid.appendChild(h("span"));
-      DN.forEach(function (d) { grid.appendChild(h("span", {class: "hmx-mon hmw-wk"}, d)); });
-      groups.forEach(function (c) {
-        var mx = 1; for (var d = 0; d < 7; d++) mx = Math.max(mx, cell[d + "|" + c] || 0);
-        grid.appendChild(h("span", {class: "hmw-lab"}, h("i", {style: "background:" + catColor(c)}), c));
-        for (var d2 = 0; d2 < 7; d2++) {
-          var v = cell[d2 + "|" + c] || 0, t = c + " on " + DN[d2] + "s, last " + NW + " weeks: " + (v ? v + " sets" : "none");
-          grid.appendChild(v ? h("i", {class: "hmw-c", title: t, style: "background:color-mix(in srgb," + catColor(c) + " " + Math.round(28 + 72 * v / mx) + "%,transparent)"}, h("b", null, String(v)))
-            : h("i", {class: "hmw-c rest", title: t}));
-        }
-      });
-      grid.appendChild(h("span", {class: "hmw-lab hmw-tot"}, "Sessions"));
-      sess.forEach(function (n, d) { grid.appendChild(h("span", {class: "hmw-n", title: n + " training days on " + DN[d] + "s in the last " + NW + " weeks"}, n ? String(n) : "·")); });
-
+      if (!sess.some(function (n) { return n; })) { body.appendChild(h("div", {class: "hc-empty"}, "No sets in the last " + NW + " weeks.")); return; }
+      var cols = h("div", {class: "spl-cols"}, DN.map(function (name, d) {
+        var chips = Object.keys(grp[d]).filter(function (c) { return grp[d][c] / Math.max(1, sess[d]) >= 0.25; })
+          .sort(function (a, b) { return grp[d][b] - grp[d][a]; }).slice(0, 4);
+        var rest = sess[d] === 0;
+        return h("div", {class: "spl-col" + (rest ? " rest" : ""), title: name + "s: trained in " + sess[d] + " of the last " + NW + " weeks"},
+          h("b", {class: "spl-d"}, name),
+          h("div", {class: "spl-pips"}, (function () { var a = []; for (var i = 0; i < NW; i++) a.push(h("i", {class: pips[d][i] ? "on" : ""})); return a; })()),
+          h("small", {class: "spl-n"}, rest ? "rest day" : sess[d] + " of " + NW + " weeks"),
+          h("div", {class: "spl-chips"}, chips.map(function (c) {
+            return h("span", {class: "spl-chip", style: "--c:" + catColor(c), title: c + " in " + grp[d][c] + " of " + sess[d] + " sessions"}, h("i"), c, h("em", null, grp[d][c] + "/" + sess[d]));
+          })));
+      }));
       var order = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) { return sess[b] - sess[a]; });
-      var busy = order[0], quiet = order[6];
-      var pair = Object.keys(pairs).sort(function (a, b) { return pairs[b] - pairs[a]; })[0];
-      var legDay = null, lmx = 0; for (var d3 = 0; d3 < 7; d3++) { var lv = cell[d3 + "|Legs"] || 0; if (lv > lmx) { lmx = lv; legDay = d3; } }
-      cap.textContent = "last " + NW + " weeks · sets by weekday";
-      var stats = h("div", {class: "hmx-stats"},
-        stat("Busiest day", DN[busy], sess[busy] + " of " + NW + " weeks", "n"),
-        stat("Quietest day", DN[quiet], sess[quiet] ? sess[quiet] + " of " + NW + " weeks" : "always rest", "n"),
-        (function (s) { s.querySelector("b").classList.add("wrap"); return s; })(stat("Usual pairing", pair || "—", pair ? "together on " + pairs[pair] + " days" : "", null)),
-        stat("Leg day", legDay != null ? DN[legDay] : "—", legDay != null ? lmx + " leg sets on " + DN[legDay] + "s" : "no legs logged", legDay != null ? "good" : "warn", legDay != null ? catColor("Legs") : null));
-      var legend = h("div", {class: "hmx-leg"}, h("span", {class: "hmx-leg-n"}, "number = sets on that weekday · each row shaded against its own busiest day"));
-      body.appendChild(h("div", {class: "hmx-main"}, h("div", {class: "hmx-left"}, grid, legend), stats));
+      var restDays = DN.filter(function (n, d) { return sess[d] <= 1; });
+      var perWk = sess.reduce(function (a, b) { return a + b; }, 0) / NW;
+      cap.textContent = "last " + NW + " weeks · what each weekday usually is";
+      var stats = h("div", {class: "hmx-stats one"},
+        stat("Most regular day", DN[order[0]], sess[order[0]] + " of " + NW + " weeks", "n", null, sess[order[0]] / NW),
+        stat("Sessions a week", perWk.toFixed(1), "target 4", perWk >= 3.5 ? "good" : perWk >= 2.5 ? "n" : "warn", null, perWk / 4),
+        stat("Usual rest days", restDays.length ? restDays.join(", ") : "none", restDays.length ? "trained at most once in " + NW + " weeks" : "every day gets trained", null, null, null));
+      body.appendChild(h("div", {class: "hmx-main"}, h("div", {class: "hmx-left"}, cols,
+        h("div", {class: "hmx-leg"}, h("span", {class: "hmx-leg-n", style: "margin-left:0"}, "squares = one per week, newest on the right · chips = groups in at least a quarter of that day's sessions, with how many"))), stats));
     }
-    function stat(l, v, s, k, c) {
-      return h("div", {class: "hmx-st"}, h("span", null, l), h("b", {style: c ? "color:" + c : (k ? "color:" + V().col(k) : "")}, v), h("small", null, s));
+    function stat(l, v, s, k, c, meter) {
+      var colr = c || (k ? V().col(k) : "var(--accent)");
+      return h("div", {class: "hmx-st"}, h("span", null, l), h("b", {style: c ? "color:" + c : (k ? "color:" + V().col(k) : "")}, v), h("small", null, s),
+        meter != null ? h("em", {class: "hmx-meter", style: "--c:" + colr, "aria-hidden": "true"}, h("i", {style: "width:" + Math.round(Math.max(0, Math.min(1, meter)) * 100) + "%"})) : null);
     }
     paint();
     if (!PW.rows && !PW.err) loadAllWorkouts(api, paint);
@@ -965,7 +973,6 @@
     body.appendChild(mixCard(api));
     body.appendChild(cardioCard(api));
     body.appendChild(sleepCard(api));
-    body.appendChild(vitalsCard(api));
     page.appendChild(body);
     return page;
   };

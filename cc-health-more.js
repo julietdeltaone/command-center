@@ -202,26 +202,52 @@
     el._paint = paint; return el;
   }
 
-  /* ---------- 5. Records ---------- */
+  /* ---------- 5. Records ----------
+     Dec 1 (JD): vitals out, personal records in; a switcher you can tap instead of a dropdown, and easy to
+     move around: pills with a count per muscle group, previous / next arrows, arrow keys and swipe. */
   var CATC = {Chest: "#ff6b81", Back: "#5aa9e6", Legs: "#a6ff3b", Shoulders: "#f9c74f", Biceps: "#b48cf2", Triceps: "#ff9f5a", Abs: "#3bdcff", Cardio: "#4fbfb0"};
+  function dateTxt(t) { return new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}); }
+  function spark(pts, col) {
+    if (pts.length < 2) return null;
+    var W = 56, H = 18, mn = Math.min.apply(null, pts), mx = Math.max.apply(null, pts), sp = mx - mn || 1;
+    var svg = s("svg", {viewBox: "0 0 " + W + " " + H, class: "hx-spark", "aria-hidden": "true"});
+    svg.appendChild(s("polyline", {points: pts.map(function (v, i) { return (i / (pts.length - 1) * (W - 2) + 1).toFixed(1) + "," + (H - 2 - (v - mn) / sp * (H - 4)).toFixed(1); }).join(" "), fill: "none", stroke: col, "stroke-width": 1.6, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+    return svg;
+  }
   function recordsCard(api) {
-    var right = h("span"), body = h("div", {class: "hx-col"}), el = card("Personal records", right, body);
+    var body = h("div", {class: "hx-col"}), el = card("Personal records", h("span", {class: "hc-cap"}, "best estimated 1RM per lift"), body, "hx-rec");
+    var x0 = 0;
+    el.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, {passive: true});
+    el.addEventListener("touchend", function (e) { var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); }, {passive: true});
+    var cats = ["All"];
+    function step(d) { var i = cats.indexOf(ST.cat); ST.cat = cats[(Math.max(0, i) + d + cats.length) % cats.length]; paint(); var on = el.querySelector(".hx-pill.on"); if (on && on.scrollIntoView) on.scrollIntoView({block: "nearest", inline: "center"}); }
     function paint() {
-      body.innerHTML = ""; right.innerHTML = "";
+      body.innerHTML = "";
       if (!C.lifts.rows) { body.appendChild(wait(C.lifts, "lifts")); return; }
       var prs = C.lifts.rows.filter(function (r) { return /^true$/i.test(String(r.is_pr)) && num(r.e1rm_lb); });
-      var cats = ["All"].concat(Object.keys(prs.reduce(function (a, r) { if (r.category) a[r.category] = 1; return a; }, {})).sort());
-      right.appendChild(h("select", {class: "hx-sel", "aria-label": "Muscle group", onchange: function () { ST.cat = this.value; paint(); }}, cats.map(function (c) { var o = h("option", {value: c}, c); if (c === ST.cat) o.selected = true; return o; })));
-      var best = {};
-      prs.forEach(function (r) { if (ST.cat !== "All" && r.category !== ST.cat) return; var k = r.exercise, v = num(r.e1rm_lb); if (!best[k] || dayMs(r.date) > dayMs(best[k].date)) best[k] = r; });
-      var list = Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return dayMs(b.date) - dayMs(a.date); }).slice(0, 4);
+      var count = {}; prs.forEach(function (r) { if (r.category) count[r.category] = (count[r.category] || 0) + 1; });
+      cats = ["All"].concat(Object.keys(count).sort(function (a, b) { return count[b] - count[a]; }));
+      if (cats.indexOf(ST.cat) < 0) ST.cat = "All";
+      var pills = h("div", {class: "hx-pills", role: "tablist", "aria-label": "Muscle group"}, cats.map(function (c) {
+        var n = c === "All" ? prs.length : count[c], col = CATC[c] || "var(--accent)";
+        return h("button", {type: "button", role: "tab", class: "hx-pill" + (c === ST.cat ? " on" : ""), "aria-selected": c === ST.cat ? "true" : "false", style: "--c:" + col,
+          onclick: function () { ST.cat = c; paint(); }}, h("i"), c, h("em", null, String(n)));
+      }));
+      pills.addEventListener("keydown", function (e) { if (e.key === "ArrowRight") { e.preventDefault(); step(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } });
+      body.appendChild(h("div", {class: "hx-pillbar"}, h("button", {type: "button", class: "hx-arr", "aria-label": "Previous muscle group", onclick: function () { step(-1); }}, "‹"), pills,
+        h("button", {type: "button", class: "hx-arr", "aria-label": "Next muscle group", onclick: function () { step(1); }}, "›")));
+      var byEx = {};
+      prs.forEach(function (r) { if (ST.cat !== "All" && r.category !== ST.cat) return; (byEx[r.exercise] = byEx[r.exercise] || []).push(r); });
+      var list = Object.keys(byEx).map(function (k) {
+        var arr = byEx[k].sort(function (a, b) { return dayMs(a.date) - dayMs(b.date); }); return {ex: k, last: arr[arr.length - 1], hist: arr.map(function (r) { return num(r.e1rm_lb); })};
+      }).sort(function (a, b) { return dayMs(b.last.date) - dayMs(a.last.date); }).slice(0, 6);
       if (!list.length) { body.appendChild(h("div", {class: "hc-empty"}, "No records in the recent log")); return; }
-      body.appendChild(h("div", {class: "hx-prs"}, list.map(function (r) {
-        var c = CATC[r.category] || "#8a93a6", d = Math.round((Date.now() - dayMs(r.date)) / 86400000);
-        return h("div", {class: "hx-pr", style: "--c:" + c, title: r.exercise + ": " + r.weight_lb + " lb x " + r.reps + " on " + r.date},
-          h("span", {class: "hx-pr-cat"}, r.category || ""), h("b", null, r.exercise),
-          h("span", {class: "hx-pr-v"}, Math.round(num(r.e1rm_lb)) + " lb", h("small", null, "est. 1RM")),
-          h("small", {class: "hx-pr-d"}, d <= 0 ? "today" : d === 1 ? "yesterday" : d + "d ago"));
+      body.appendChild(h("div", {class: "hx-prs"}, list.map(function (o) {
+        var r = o.last, c = CATC[r.category] || "#8a93a6", d = Math.round((Date.now() - dayMs(r.date)) / 86400000);
+        return h("div", {class: "hx-pr", style: "--c:" + c, title: o.ex + ": " + r.weight_lb + " lb x " + r.reps + " on " + r.date},
+          h("span", {class: "hx-pr-cat"}, r.category || ""), h("b", null, o.ex), spark(o.hist, c),
+          h("span", {class: "hx-pr-v"}, Math.round(num(r.e1rm_lb)) + " lb", h("small", null, r.weight_lb + " x " + r.reps)),
+          h("small", {class: "hx-pr-d"}, dateTxt(dayMs(r.date)) + (d <= 14 ? " · " + (d <= 0 ? "today" : d + "d ago") : "")));
       })));
     }
     el._paint = paint; return el;
@@ -232,7 +258,7 @@
   CC.views.Health = function (api) {
     var page = base(api), body = page.querySelector(".hv2-body");
     if (!body) return page;
-    var cards = [ringsCard(api), stepsCard(api), heartCard(api), stagesCard(api), recordsCard(api)];
+    var cards = [recordsCard(api), ringsCard(api), stepsCard(api), heartCard(api), stagesCard(api)];
     cards.forEach(function (c) { body.appendChild(c); c._paint(); });
     function repaint() { cards.forEach(function (c) { c._paint(); }); }
     loadTail(api, "daily", repaint); loadTail(api, "nights", repaint); loadTail(api, "lifts", repaint);

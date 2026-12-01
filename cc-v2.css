@@ -1225,3 +1225,46 @@ button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ccs-ck-ok svg{color:#6ee7a0}.ccs-ck-warn svg{color:#f5c46d}.ccs-ck-bad svg{color:#ff8f9b}.ccs-ck-info svg{color:#8b93a6}
 .ccs-ck-bad span{color:#ffc2c8}
 .ccs-foot{padding:8px 14px;font-size:10.5px;color:#8b93a6}
+
+/* Health Dec 1: PR heat map, weekly split columns, stat meters */
+.hmx-stats.one{grid-template-columns:1fr;gap:12px;flex:0 0 210px}
+.hmx-st .hmx-meter{display:block;height:4px;border-radius:2px;background:var(--line2,rgba(255,255,255,.1));overflow:hidden;margin-top:5px}
+.hmx-st .hmx-meter i{display:block;height:100%;background:var(--c,var(--accent));border-radius:2px}
+.hmx-c.pr{background:var(--amber,#f0b450)}
+.hmx-c.pr1{opacity:.5}.hmx-c.pr2{opacity:.78}.hmx-c.pr3{opacity:1;box-shadow:0 0 0 1px var(--amber,#f0b450)}
+.spl-cols{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;flex:1 1 auto;align-items:stretch}
+.spl-col{display:flex;flex-direction:column;gap:6px;padding:8px 8px 10px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.spl-col.rest{opacity:.55}
+.spl-d{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.spl-pips{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.spl-pips i{height:9px;border-radius:2px;background:var(--line2,rgba(255,255,255,.1))}
+.spl-pips i.on{background:var(--accent)}
+.spl-n{font-size:10.5px;color:var(--muted)}
+.spl-chips{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.spl-chip{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;min-width:0}
+.spl-chip i{width:8px;height:8px;border-radius:2px;background:var(--c);flex:0 0 auto}
+.spl-chip em{margin-left:auto;font-style:normal;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:720px){.hmx-main{flex-direction:column}.hmx-stats.one{flex:0 0 auto;border-left:0;padding-left:0;grid-template-columns:1fr 1fr}.spl-cols{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.hx-pillbar{display:flex;align-items:center;gap:4px}
+.hx-pills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;padding:2px 0}
+.hx-pills::-webkit-scrollbar{display:none}
+.hx-pill{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:600 11.5px inherit;cursor:pointer}
+.hx-pill i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.hx-pill em{font-style:normal;font-size:10px;opacity:.75;font-variant-numeric:tabular-nums}
+.hx-pill.on{color:var(--text);border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
+.hx-pill:focus-visible,.hx-arr:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hx-arr{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);font-size:16px;line-height:1;cursor:pointer}
+.hx-pr{grid-template-columns:1fr auto auto;grid-template-areas:"cat sp d" "name sp v"}
+.hx-pr .hx-spark{grid-area:sp;width:56px;height:18px;align-self:center;margin:0 6px}
+.hh-prog{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.hh-prog-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px}
+.hh-prog-top span{color:var(--muted)}
+.hh-prog-bar{height:8px;border-radius:4px;background:var(--line2,rgba(255,255,255,.1));overflow:hidden}
+.hh-prog-bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s}
+.hh-prog-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 14px;font-size:11.5px}
+.hh-prog-list li{display:grid;grid-template-columns:10px auto;gap:0 8px;align-items:center}
+.hh-prog-list li i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.hh-prog-list li span{grid-column:2;color:var(--muted);font-size:10.5px}
+.hh-prog-list .hh-pg-live i{background:var(--green,#4fd18b)}
+.hh-prog-list .hh-pg-stale i{background:var(--amber,#f0b450)}
+.hh-prog-list .hh-pg-empty i{background:var(--red,#ff6b7a)}

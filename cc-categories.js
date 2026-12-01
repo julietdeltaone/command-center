@@ -1830,10 +1830,12 @@
     if (!ROUT_CACHE.rows) return [];
     var H = ROUT_CACHE.header, ix = {};
     ["routine", "cadence_min", "last_run", "last_status", "last_output_count", "writer", "routine_id", "category", "description", "frequency",
-     "feeds_hub", "feeds_to", "why_not_in_hub", "runs_on", "status", "notes"].forEach(function (n) { ix[n] = colCI(H, n); });
+     "tab", "module", "feeds_hub", "feeds_to", "why_not_in_hub", "runs_on", "status", "notes"].forEach(function (n) { ix[n] = colCI(H, n); });
     function g(row, n) { return ix[n] != null && row[ix[n]] != null ? String(row[ix[n]]).trim() : ""; }
     /* 2026-11-28: same hide rule as the main data API: merged, disabled, retired or done rows are left out. */
-    return ROUT_CACHE.rows.filter(function (r) { return g(r, "routine") && ["merged", "disabled", "retired", "done"].indexOf(g(r, "status").toLowerCase()) < 0; }).map(function (r) {
+    /* Dec 1 (JD): Contacts Pro is not part of this dashboard, so its routines are left out everywhere. */
+    var NOT_HERE = /contacts.?pro|north-country-circle|^daily-ten/i;
+    return ROUT_CACHE.rows.filter(function (r) { return g(r, "routine") && !NOT_HERE.test([g(r, "category"), g(r, "routine_id"), g(r, "tab"), g(r, "module")].join(" ")) && ["merged", "disabled", "retired", "done"].indexOf(g(r, "status").toLowerCase()) < 0; }).map(function (r) {
       var o = {name: g(r, "routine"), id: g(r, "routine_id") || g(r, "routine").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         cat: g(r, "category") || "Unsorted", desc: g(r, "description"), freq: g(r, "frequency"), cad: Number(g(r, "cadence_min")) || 0,
         t: ms(g(r, "last_run")), status: g(r, "last_status"), outputs: g(r, "last_output_count"),
@@ -2451,7 +2453,7 @@
      most recently updated_at row per id) so the dashboard reads clean either way, but the sheet
      itself still needs a fix on Apollo's end. */
   CC.catPages["Local / CENTCOM"] = "local-centcom";
-  /* Nov 29 evening: CNT.COM is two pages, Scanner (local-centcom, above) and Events (this one).
+  /* Nov 29 evening: CNT.CENTCOM is two pages, Scanner (local-centcom, above) and Events (this one).
      index.html reads CC.subPages for routing, the page title and the Back button. */
   CC.subPages = CC.subPages || {};
   CC.subPages["local-centcom-events"] = {view: "LocalCENTCOMEvents", cat: "Local / CENTCOM", back: "local-centcom", label: "Events"};

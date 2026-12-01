@@ -178,6 +178,32 @@
       h("div", {class: "hh-legend wrap"}, CATS.map(function (c, i) { return h("span", null, h("i", {style: "background:" + COL[i]}), c); }))), "hh-mix");
   }
 
+  /* Build progress (Dec 1, JD: a progress bar for how much is left before History is live, not just loaded).
+     Each of the four tabs is worth 25%: 15% once it holds real rows, the other 10% once its newest row is
+     inside its refresh window, so the bar only reaches 100% when everything is both filled in and still
+     being fed. Dates are the newest row in the tab, shown absolute. */
+  var FEEDS = [["daily", "Activity", "date", 3], ["nights", "Sleep", "night_of", 3], ["lifts", "Strength", "date", 7], ["monthly", "Heart", "month", 40]];
+  function newest(k, field) {
+    var r = rows(k); if (!r) return null; var best = null;
+    r.forEach(function (o) { var d = dkey(String(o[field] || "").length === 7 ? o[field] + "-28" : o[field]); if (d && (!best || d > best)) best = d; });
+    return best;
+  }
+  function buildBar() {
+    var pct = 0, items = FEEDS.map(function (f) {
+      var c = C[f[0]], last = newest(f[0], f[2]), state;
+      if (!c.rows && !c.err) state = "read";
+      else if (!last) state = "empty";
+      else { var age = (Date.now() - new Date(last + "T12:00").getTime()) / 864e5; state = age <= f[3] ? "live" : "stale"; pct += 15 + (state === "live" ? 10 : 0); if (state === "stale") pct += 0; }
+      var lbl = {read: "Reading", empty: "Not loaded yet", stale: "Loaded, last row " + (last ? new Date(last + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "") + ", no longer updating", live: "Live, last row " + (last ? new Date(last + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "")}[state];
+      return h("li", {class: "hh-pg-" + state}, h("i"), h("b", null, f[1]), h("span", null, lbl));
+    });
+    pct = Math.round(pct);
+    return h("div", {class: "hh-prog"}, h("div", {class: "hh-prog-top"}, h("b", null, pct >= 100 ? "History is live" : "History is a work in progress"),
+      h("span", null, pct + "% built · loaded = 15 points per tab, still updating = 10 more")),
+      h("div", {class: "hh-prog-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct)}, h("i", {style: "width:" + pct + "%"})),
+      h("ul", {class: "hh-prog-list"}, items));
+  }
+
   CC.views.HealthHistory = function (api) {
     var page = h("div", {class: "hp-wrap hp-canvas hh"});
     var banner = h("div", {class: "hh-banner"});
@@ -188,7 +214,7 @@
       grid.innerHTML = "";
       [heart(), sleep(paint), strength(paint), activity(), mix()].forEach(function (m) { grid.appendChild(m); });
       var anySample = Object.keys(TABS).some(function (k) { return k !== "workouts" && (C[k].err || (C[k].rows && !C[k].rows.length)); });
-      banner.innerHTML = ""; if (anySample) banner.appendChild(h("div", null, h("b", null, "Sample data."), " Your real history appears here as soon as Luna finishes loading the Apple Health export and FitNotes into the Health History sheet."));
+      banner.innerHTML = ""; banner.appendChild(buildBar()); if (anySample) banner.appendChild(h("div", null, h("b", null, "Sample data."), " Your real history appears here as soon as Luna finishes loading the Apple Health export and FitNotes into the Health History sheet."));
     }
     paint();
     Object.keys(TABS).forEach(function (k) {

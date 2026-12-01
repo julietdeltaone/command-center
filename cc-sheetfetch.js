@@ -168,7 +168,7 @@
        onDone instead of dropping it — otherwise only the first caller ever repaints when
        the data lands and the rest stay stuck showing their loading state forever. */
     if (cache.loading) { (cache._waiters = cache._waiters || []).push(opts.onDone); return; }
-    /* Nov 29: opts.force re-reads a tab that is already loaded (CNT.COM re-reads every 5 minutes);
+    /* Nov 29: opts.force re-reads a tab that is already loaded (CNT.CENTCOM re-reads every 5 minutes);
        opts.quiet keeps that re-read out of the loading line so it never shows as the page loading again.
        cache.ts is when the rows were read from the sheet, for the "sheet read" liveness tags. */
     if (cache.rows && !opts.force) { opts.onDone(); return; }
@@ -275,9 +275,9 @@
      repaint, so tiles fill in as each category's data lands instead of waiting for a click. */
   var _wallT = null;
   /* Display names that differ from the internal category key. Nov 29 evening, JD: the name is always
-     CNT.COM, all caps (it was briefly "Sentcom"; voice dictation may spell it other ways). The internal
+     CNT.CENTCOM, all caps (it was briefly "Sentcom"; voice dictation may spell it other ways). The internal
      key stays "Local / CENTCOM" so routines, sources and sheets keep matching. */
-  CC.catLabel = {"Local / CENTCOM": "CNT.COM"};
+  CC.catLabel = {"Local / CENTCOM": "CNT.CENTCOM"};
   /* Nov 29 (the flashing fix): every card update used to rebuild the whole Wall with its entrance
      animation, even when the card said exactly the same thing again (each re-read, each repaint).
      Now an update that changes nothing is ignored, and a real change repaints quietly (CC.softRender). */
