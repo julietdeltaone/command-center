@@ -158,7 +158,8 @@
     layerStatus: function (g) { return LAYERS.map(function (L) { var st = idsStatus(layerIds(g, L.key)); return {label: L.label, pct: st.pct, n: st.n}; }); },
     ready: function () { return Object.keys(S.byId).length > 0; },
     error: function () { return S.err; },
-    ensureLoaded: function (api) { if (!S.at && !S.loading && !S.err) load(api); },
+    /* Dec 1 (JD scrapped the Build page; Build Status tab being deleted): lanes stay for the Wall, nothing is read. */
+    ensureLoaded: function () {},
     open: function (laneName) { S.openLane = laneName; S.openLayer = null; }
   };
 
