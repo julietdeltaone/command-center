@@ -23,7 +23,13 @@
   CC.railMeter = function (rail) {
     var sp = rail.querySelector(".rsp"); if (!sp) return;
     var box = document.createElement("div"); box.className = "rmeter"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "System health by category");
-    sp.appendChild(box);
+    /* Freshness lens switch (cc-source.js): tints every card by how current it is. */
+    var lens = document.createElement("button"); lens.type = "button"; lens.id = "feLens"; lens.className = "rm-lens";
+    lens.setAttribute("aria-pressed", CC.freshLens && CC.freshLens.get() ? "true" : "false"); lens.setAttribute("aria-label", "Freshness lens: tint every card by how current its data is");
+    lens.title = "Freshness lens: tint every card by how current its data is";
+    lens.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    lens.onclick = function () { if (CC.freshLens) CC.freshLens.toggle(); };
+    sp.appendChild(lens); sp.appendChild(box);
     function paint() {
       box.innerHTML = "";
       var G = groups();

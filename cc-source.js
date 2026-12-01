@@ -308,6 +308,7 @@
         tl + '</div>' +
       '<div class="ccs-sec ccs-checks">' + checks.map(function (c) { return '<div class="ccs-ck ccs-ck-' + c.k + '">' + ic(I[c.k]) + '<span>' + esc(c.t) + '</span></div>'; }).join("") + '</div>' +
       '<div class="ccs-foot">Times are on this computer\'s clock: ' + esc(new Date(now).toLocaleString("en-US", {weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"})) + '</div>';
+    buildCheck.last = verdict[0];
     return html;
   }
   var lastEl = null, lastSrc = null;
@@ -352,6 +353,71 @@
     if (src) { var w = window.open(src.url, "_blank"); if (w) { try { w.opener = null; } catch (x) {} } }
   }, true);
 
+
+  /* ================= Freshness edge + lens (Dec 1, JD picked proposal A plus B's switch) =================
+     A: a thin bar along the top edge of every card that has a real source. Its colour is the Source check
+        verdict (green current, amber check it or getting old, red stale or broken, grey unverified), so "is
+        it current" costs no clicks. Clicking the bar pins the full Source check panel next to the card.
+     B: a switch (in the rail, above the health meter) that tints every card's outline by the same verdict,
+        for a quick whole-page audit. Remembered in this browser. Option+Shift still works as before. */
+  var FE = {on: false, timer: 0, last: 0, vcache: {}, pin: null};
+  try { FE.on = localStorage.getItem("cc_lens") === "1"; } catch (e) {}
+  var VCOL = {ok: "var(--green,#4fd18b)", warn: "var(--amber,#f0b450)", bad: "var(--red,#ff6b7a)", unk: "var(--muted,#8a8fa3)"};
+  var VTXT = {ok: "Current", warn: "Check it", bad: "Stale or broken", unk: "Unverified"};
+  function verdictFor(el, src) {
+    var key = (src.url || "") + "|" + page(), c = FE.vcache[key], now = Date.now();
+    if (c && now - c.t < 30000) return c.v;
+    var v = "unk"; try { buildCheck(el, src); v = buildCheck.last || "unk"; } catch (e) {}
+    FE.vcache[key] = {t: now, v: v === "none" ? "unk" : v}; return FE.vcache[key].v;
+  }
+  function paintEdges() {
+    FE.last = Date.now();
+    var all = document.body.querySelectorAll("section, article, div, button, li, a"), marked = [], i, e;
+    document.querySelectorAll(".fe-edge").forEach(function (n) { n.remove(); });
+    document.querySelectorAll(".fe-card").forEach(function (n) { n.classList.remove("fe-card", "fe-ok", "fe-warn", "fe-bad", "fe-unk"); n.__fe = null; });
+    for (i = 0; i < all.length && marked.length < 120; i++) {
+      e = all[i];
+      if (!e.offsetParent) continue;
+      if (e.closest(".cc-src-tip, .topbar, header, nav, .rail, #rail, #mob")) continue;
+      if (marked.some(function (m) { return m.contains(e); })) continue;
+      if (!isCard(e)) continue;
+      var src = resolve(e); if (!src) continue;
+      var v = verdictFor(e, src); if (!VCOL[v]) v = "unk";
+      var bar = document.createElement("button"); bar.type = "button"; bar.className = "fe-edge"; bar.style.setProperty("--fe", VCOL[v]);
+      bar.setAttribute("aria-label", VTXT[v] + ". Show where this card comes from, who writes it and when");
+      bar.title = VTXT[v] + " · click for the source";
+      (function (card, s2) { bar.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); pinPanel(card, s2); }); })(e, src);
+      if (getComputedStyle(e).position === "static") e.style.position = "relative";
+      e.classList.add("fe-card", "fe-" + v); e.appendChild(bar); marked.push(e);
+    }
+  }
+  function schedule() {
+    if (FE.timer) return;
+    var wait = Math.max(1500, 8000 - (Date.now() - FE.last));
+    FE.timer = setTimeout(function () { FE.timer = 0; if (ON) return; if (FE.pin && FE.pin.style.display === "block") { schedule(); return; } try { paintEdges(); } catch (e) { console.warn("[edge]", e); } }, wait);
+  }
+  function pinPanel(el, src) {
+    hidePin();
+    var p = document.createElement("div"); p.className = "cc-src-tip ccs fe-pin"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "Source check");
+    var b = buildCheck(el, src); p.innerHTML = '<button type="button" class="fe-x" aria-label="Close">Close</button>' + b;
+    document.body.appendChild(p); p.style.display = "block"; FE.pin = p;
+    var r = el.getBoundingClientRect(), w = p.offsetWidth, hh = p.offsetHeight, gap = 10, x, y;
+    if (r.right + gap + w <= innerWidth - 8) x = r.right + gap; else if (r.left - gap - w >= 8) x = r.left - gap - w; else x = Math.max(8, Math.min(innerWidth - w - 8, r.left));
+    y = Math.max(8, Math.min(innerHeight - hh - 8, r.top));
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.querySelector(".fe-x").addEventListener("click", hidePin);
+    p.querySelector(".fe-x").focus();
+  }
+  function hidePin() { if (FE.pin) { FE.pin.remove(); FE.pin = null; } }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hidePin(); });
+  document.addEventListener("mousedown", function (e) { if (FE.pin && !e.target.closest(".fe-pin, .fe-edge")) hidePin(); }, true);
+  function setLens(on) { FE.on = !!on; document.documentElement.classList.toggle("fe-lens", FE.on); try { localStorage.setItem("cc_lens", FE.on ? "1" : "0"); } catch (e) {} var b = document.getElementById("feLens"); if (b) { b.setAttribute("aria-pressed", FE.on ? "true" : "false"); b.title = FE.on ? "Freshness lens on: cards are tinted by how current they are" : "Freshness lens off"; } }
+  CC.freshLens = {toggle: function () { setLens(!FE.on); }, set: setLens, get: function () { return FE.on; }, repaint: function () { FE.vcache = {}; paintEdges(); }};
+  setLens(FE.on);
+  new MutationObserver(function (m) { if (m.every(function (r) { return r.target.closest && r.target.closest(".fe-edge, .fe-pin"); })) return; schedule(); }).observe(document.body, {childList: true, subtree: true});
+  addEventListener("hashchange", function () { FE.vcache = {}; setTimeout(schedule, 600); });
+  setTimeout(schedule, 3000);
+
   var st = document.createElement("style");
   st.textContent =
     "html.cc-src-mode, html.cc-src-mode *{cursor:pointer!important}" +
@@ -364,7 +430,16 @@
       "font:600 11.5px/1.3 inherit;letter-spacing:.01em;color:#fff;background:color-mix(in srgb,var(--accent,#8b7bff) 88%,#000);" +
       "box-shadow:0 4px 18px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".cc-src-tip.muted{background:#2a2d38;color:var(--muted,#aab)}" +
-    "@media (prefers-reduced-motion:reduce){.cc-src-on{transition:none}}";
+    ".fe-edge{position:absolute!important;left:0;right:0;top:0;height:4px;padding:0;margin:0;border:0;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;background:var(--fe);opacity:.9;cursor:pointer;z-index:3;transition:height .12s}" +
+    ".fe-edge:hover,.fe-edge:focus-visible{height:8px;opacity:1}" +
+    ".fe-edge:focus-visible{outline:2px solid var(--accent,#8b7bff);outline-offset:1px}" +
+    "html.fe-lens .fe-card.fe-ok{box-shadow:inset 0 0 0 1px var(--green,#4fd18b)!important}" +
+    "html.fe-lens .fe-card.fe-warn{box-shadow:inset 0 0 0 1.5px var(--amber,#f0b450),0 0 14px color-mix(in srgb,var(--amber,#f0b450) 22%,transparent)!important}" +
+    "html.fe-lens .fe-card.fe-bad{box-shadow:inset 0 0 0 2px var(--red,#ff6b7a),0 0 18px color-mix(in srgb,var(--red,#ff6b7a) 30%,transparent)!important}" +
+    "html.fe-lens .fe-card.fe-unk{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--muted,#8a8fa3) 70%,transparent)!important}" +
+    ".cc-src-tip.fe-pin{display:block;pointer-events:auto;white-space:normal;max-width:360px;overflow:auto;max-height:calc(100vh - 16px);cursor:default;z-index:2147483001}" +
+    ".fe-x{float:right;margin:8px 8px 0 0;border:1px solid var(--line,rgba(255,255,255,.2));background:transparent;color:inherit;border-radius:6px;padding:2px 8px;font:600 11px inherit;cursor:pointer}" +
+    "@media (prefers-reduced-motion:reduce){.cc-src-on,.fe-edge{transition:none}}";
   document.head.appendChild(st);
   CC.sourceMode = {resolve: resolve, on: on, off: off, check: function (el) { var s = resolve(el); return buildCheck(el, s); }};
   /* read the routines list quietly once the hub is up, so the first Option+Shift already knows the writers */
