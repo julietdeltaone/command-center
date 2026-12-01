@@ -17,7 +17,7 @@
     health: ["1f1EsQ-qwlJ4U_e7Qv77mUuQfaFov4Ye4rquoGlX6k9w", "Health Data"],
     ledger: ["1q55Fji0zxyxLejxQSXFHguvu3C3hi2Jie4HDzYZ39LM", "Projects and Ledger"],
     pulse: ["1qoVocRUbWy10aXwubXrS6YI6NZaQk_QaDA_QKv523nk", "Business Pulse"],
-    socw: ["1xzW1TGwCtKxNIOP4py--4aBUn95KQemBOzgI8wbsRk0", "Social & Website Watch"],
+    socw: ["1feWx7EtthSFXvQhYej6-vOvowNAvbf58rjCl1nlwZ4g", "Social & Website Watch"],
     socData: ["1Azc5F5FcXWJjFyqhdz50B8j4szYrwJmv3u5t3bQZKbg", "Social Data"],
     socTracker: ["1FMaZUjc2wp4GAJQMgciyGWtBfVykMbWvFHf2Nn4pJnU", "Social Tracker"],
     fin: ["1-PXlHgh0rrJhhAJZZqaiE9cwDn6LUqxyT_j-5KzxMW0", "Finance Data"],
@@ -49,8 +49,8 @@
         R(/projects|ledger|on you|waiting|scheduled|shot|collect|next shoot/i, "ledger", "0", "Projects"),
         R(/instagram posting|market pulse|leaders|most posts|largest following|fastest growing/i, "pulse", "570304817", "IG Activity"),
         R(/competitor|moves|ai search|ladder|activity outside/i, "pulse", "1641812027", "Moves"),
-        R(/website|main site|pricing page|portfolio/i, "socw", "1246215395", "Website"),
-        R(/social|linkedin|instagram|facebook|google business|days since last post/i, "socw", "1642331537", "Channels")
+        R(/website|main site|pricing page|portfolio/i, "socw", "787349516", "Website"),
+        R(/social|linkedin|instagram|facebook|google business|days since last post/i, "socw", "0", "Channels")
       ],
       wall: [
         R(/^business\b/i, "ledger", "0", "Projects"),

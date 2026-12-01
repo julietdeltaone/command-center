@@ -49,7 +49,7 @@
 
   /* ---------- sheets (ids are not secrets; the reader URL with its key stays in Config) ---------- */
   var COMP_SHEET = "1qoVocRUbWy10aXwubXrS6YI6NZaQk_QaDA_QKv523nk", COMP_ROSTER_GID = "664165850", COMP_MOVES_GID = "1641812027";
-  var SOCW_SHEET = "1xzW1TGwCtKxNIOP4py--4aBUn95KQemBOzgI8wbsRk0", SOCW_CHANNELS_GID = "1642331537", SOCW_WEBSITE_GID = "1246215395";
+  var SOCW_SHEET = "1feWx7EtthSFXvQhYej6-vOvowNAvbf58rjCl1nlwZ4g", SOCW_CHANNELS_GID = "0", SOCW_WEBSITE_GID = "787349516"; /* Luna's rebuilt sheet, Nov 30 */
   function sheetLink(id, gid) { return "https://docs.google.com/spreadsheets/d/" + id + "/edit#gid=" + gid; }
   var C_MOVES = {}, C_ROSTER = {}, S_CH = {}, S_WEB = {};
   function load(api, id, gid, cache, cb, cap) {
@@ -331,6 +331,9 @@
     var ch = asObjects(S_CH), web = asObjects(S_WEB), src = ch ? "sheet" : "seed", now = nowOf(api);
     ch = (ch || SOCW_SEED.channels).filter(function (r) { return r.channel; });
     web = (web || SOCW_SEED.website).filter(function (r) { return r.site; });
+    /* The Website tab is an append-only change log: show the newest date for each site, not every row. */
+    var newestBy = {}; web.forEach(function (r) { var k = r.site, t = ms(r.last_update) || 0; if (!newestBy[k] || t > newestBy[k].t) newestBy[k] = {t: t, r: r}; });
+    web = Object.keys(newestBy).map(function (k) { return newestBy[k].r; });
     function row(name, date, target, source, kind) {
       var t = ms(date), d = t ? Math.max(0, dayDelta(now, t)) : null, tg = Number(target) || 7;
       return {name: name, d: d, target: tg, k: ageState(d, tg), src: source || "", kind: kind};

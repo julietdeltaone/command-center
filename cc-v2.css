@@ -1268,3 +1268,25 @@ button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hh-prog-list .hh-pg-live i{background:var(--green,#4fd18b)}
 .hh-prog-list .hh-pg-stale i{background:var(--amber,#f0b450)}
 .hh-prog-list .hh-pg-empty i{background:var(--red,#ff6b7a)}
+
+/* Health food + weight goal (Dec 1) */
+.fd-top{display:grid;grid-template-columns:auto auto 1fr;gap:16px;align-items:center}
+.fd-ringbox{display:flex;align-items:center;gap:10px}.fd-ring{width:76px;height:76px;flex:0 0 auto}
+.fd-ringl b{display:block;font-size:20px;font-weight:800;line-height:1.1}.fd-ringl small{font-size:11px;color:var(--muted)}
+.fd-macros{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.fd-macros span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700;display:block}.fd-macros b{font-size:15px}
+.fd-log{display:flex;flex-direction:column;gap:2px;max-height:210px;overflow:auto}
+.fd-row{display:grid;grid-template-columns:62px 1fr auto auto;gap:10px;font-size:12px;padding:4px 0;border-top:1px solid var(--line);align-items:baseline}
+.fd-t{color:var(--muted);font-variant-numeric:tabular-nums}.fd-i{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fd-c,.fd-p{color:var(--muted);font-variant-numeric:tabular-nums}
+.fd-nav{display:inline-flex;align-items:center;gap:8px;font-size:11.5px}.fd-nav button{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}.fd-nav button[disabled]{opacity:.3;cursor:default}
+.wg-ends{display:flex;justify-content:space-between;gap:12px}.wg-ends small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}.wg-ends b{font-size:18px}
+.wg-track{position:relative;height:12px;border-radius:6px;background:var(--line2,rgba(255,255,255,.1));margin:10px 6px}
+.wg-fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--accent)}
+.wg-mk{position:absolute;top:-4px;width:4px;height:20px;border-radius:2px;margin-left:-2px}.wg-mk.exp{background:var(--amber)}.wg-mk.cur{background:var(--text)}
+.wg-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}.wg-leg span{display:inline-flex;align-items:center;gap:6px}
+.wg-sw{width:10px;height:10px;border-radius:2px;display:inline-block}.wg-sw.exp{background:var(--amber)}.wg-sw.cur{background:var(--text)}
+.wg-st.hmx-stats.one{flex:none;border-left:0;padding-left:0;grid-template-columns:repeat(3,1fr)}
+@media(max-width:720px){.fd-top{grid-template-columns:1fr}.fd-row{grid-template-columns:54px 1fr auto}.fd-p{display:none}.wg-st.hmx-stats.one{grid-template-columns:1fr}}
+.hv2-body>.hc.fd-food:nth-child(n){grid-column:span 7}
+.hv2-body>.hc.fd-wg:nth-child(n){grid-column:span 5}
+@media(max-width:1100px){.hv2-body>.hc.fd-food:nth-child(n),.hv2-body>.hc.fd-wg:nth-child(n){grid-column:1/-1}}
+.wg-st .hmx-st b{white-space:normal;font-size:16px}
