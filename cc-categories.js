@@ -1848,6 +1848,8 @@
   /* Nov 29 evening: the Option+Shift source check (cc-source.js) names the routines that write each
      category's data. It reads the Admin Data Routines tab once, quietly, the first time it is needed. */
   CC.routinesList = function () { return admRoutines(); };
+  /* Dec 1: the rail meter jumps straight to one routine's detail sheet on the Admin page. */
+  CC.admJump = function (rid) { ADM.jump = rid; CC.go("admin"); };
   CC.routinesState = function () { return ROUT_CACHE.err ? "error" : ROUT_CACHE.rows ? "ready" : ROUT_CACHE.loading ? "loading" : "idle"; };
   CC.ensureRoutines = function (done) {
     if (ROUT_CACHE.rows || ROUT_CACHE.err || ROUT_CACHE.loading || !CC.api || !CC.api.data) return;
@@ -2320,6 +2322,7 @@
     }
 
     showSection(null);
+    if (ADM.jump) { var jp = ADM.jump; ADM.jump = null; showSection("routines"); ADM.rid = jp; paintSheet(); }
     if (!ROUT_CACHE.rows && !ROUT_CACHE.err) loadSheet(ADMIN_DATA, ROUT_GID, api, ROUT_CACHE, onDataChange, 300, "Routines");
     if (!TQ_CACHE.rows && !TQ_CACHE.err) loadSheet(TQ_SHEET, TQ_GID, api, TQ_CACHE, onDataChange, 500, "Task Queue");
     function loadRuns() { if (!RUNLOG_CACHE.rows && !RUNLOG_CACHE.err) loadSheet(ADMIN_DATA, RUNLOG_GID, api, RUNLOG_CACHE, onDataChange, 1500, "RunLog"); }
