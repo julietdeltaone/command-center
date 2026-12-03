@@ -295,11 +295,13 @@
     if (!m) return h("section", {class: "hc b4-ig"}, h("div", {class: "hc-empty"}, PULSE.err || "Reading Business Pulse…"));
     return h("section", {class: "hc b4-ig", "data-src": "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=570304817"},
       h("div", {class: "b4-ig-top"}, igStats(m), link),
-      h("div", {class: "b4-ig-body"},
-        h("div", {class: "b4-heat-w"}, heatMap(m),
-          h("div", {class: "b4-leg"}, h("i", {class: "b4-c t0"}), "none", h("i", {class: "b4-c t1"}), "1", h("i", {class: "b4-c t2"}), "2", h("i", {class: "b4-c t3"}), "3+",
-            h("em", null, m.perma ? "click a square for the post" : "click a square for the account"))),
-        leaderList(m)));
+      h("div", {class: "b4-heat-w"}, heatMap(m),
+        h("div", {class: "b4-leg"}, h("i", {class: "b4-c t0"}), "none", h("i", {class: "b4-c t1"}), "1", h("i", {class: "b4-c t2"}), "2", h("i", {class: "b4-c t3"}), "3+",
+          h("em", null, m.perma ? "click a square for the post" : "click a square for the account"))));
+  }
+  function leadCard(api) {
+    var m = pulseModel(api);
+    return m ? h("section", {class: "hc b4-leadcard"}, leaderList(m)) : null;
   }
   function feedCard(api) {
     var now = nowOf(api), cm = compModel(api);
@@ -388,7 +390,7 @@
     var overdue = open.filter(function (r) { return r.d != null && r.d < 0; });
     var by = {}; rows.forEach(function (r) { by[r.st] = (by[r.st] || 0) + 1; });
     open.sort(function (a, b) { return (a.due == null ? 9e15 : a.due) - (b.due == null ? 9e15 : b.due); });
-    return {total: scored.length, done: done, overdue: overdue.length, next: open.slice(0, 3), by: by};
+    return {total: scored.length, done: done, overdue: overdue.length, next: open.slice(0, 10), by: by};
   }
   function actionCard(api) {
     var m = actionModel(api), V_ = V();
@@ -406,12 +408,12 @@
             m.overdue ? h("span", {class: "lw-chip", style: "--c:var(--red)"}, h("i"), h("b", null, m.overdue), " overdue") : null,
             Object.keys(m.by).map(function (s) { return h("span", {class: "lw-chip", style: "--c:var(--" + (col[s] || "muted") + ")"}, h("i"), h("b", null, m.by[s]), " " + s.toLowerCase()); }))),
         h("div", {class: "bz3-eb"}, "Next up"),
-        m.next.length ? m.next.map(function (r) {
+        m.next.length ? h("div", {class: "bz3-act-list"}, m.next.map(function (r) {
           var late = r.d != null && r.d < 0;
           return h("div", {class: "bz3-act-r" + (late ? " late" : "")},
             h("span", {class: "bz3-act-t"}, r.text),
             h("span", {class: "bz3-act-d"}, r.d == null ? "no date" : late ? Math.abs(r.d) + "d late" : r.d === 0 ? "today" : r.d + "d"));
-        }) : h("div", {class: "hc-empty"}, "Everything is done."));
+        })) : h("div", {class: "hc-empty"}, "Everything is done."));
     }
     return card("Growth action plan", right, body, "bz3-c-act");
   }
@@ -434,8 +436,10 @@
       var sw = socwCard(api);
       body.innerHTML = "";
       body.appendChild(h("div", {class: "b4-main"}, ls.node,
-        h("div", {class: "b4-row"}, igCard(api), sw.node),
-        actionCard(api)));
+        h("div", {class: "b4-row3"},
+          h("div", {class: "b4-colA"}, igCard(api), actionCard(api)),
+          leadCard(api),
+          sw.node)));
       body.appendChild(feedCard(api));
       /* Wall v3: last competitor post, waiting on you, channel ages, next shoot */
       if (CC.setCatAnswers) (function () {

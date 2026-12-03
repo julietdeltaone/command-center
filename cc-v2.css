@@ -1338,3 +1338,27 @@ button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bz3-act-r{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 10px;border:1px solid var(--line);border-radius:10px;font-size:12.5px}
 .bz3-act-r.late{border-color:color-mix(in srgb,var(--red) 50%,transparent);background:color-mix(in srgb,var(--red) 6%,transparent)}
 .bz3-act-t{min-width:0;color:var(--text)}.bz3-act-d{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap}.bz3-act-r.late .bz3-act-d{color:var(--red)}
+
+/* Business page: three columns that fill the screen, no blank gaps */
+.b4-row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,330px) clamp(300px,18vw,380px);gap:10px;align-items:stretch;grid-template-rows:minmax(0,1fr);flex:1 1 0;min-height:560px}
+.b4-colA{display:flex;flex-direction:column;gap:10px;min-width:0}
+.b4-colA .b4-ig{flex:0 0 auto}.b4-colA .bz3-c-act{flex:1 1 auto;min-height:0}
+.b4-colA .bz3-c-act .hc-b{display:flex;flex-direction:column;min-height:0}
+.b4-colA .bz3-act{flex:1 1 auto;min-height:0}
+.b4-ig-top{justify-content:space-between}
+.b4-ig .b4-heat-w{flex:1 1 auto;width:100%}
+.b4-ig .b4-heat{grid-template-columns:max-content repeat(var(--n),minmax(12px,1fr)) 28px;width:100%}
+.b4-ig .b4-c{width:auto;height:12px}.b4-ig .b4-wk{width:auto;min-width:0}
+.b4-leadcard{display:flex;flex-direction:column;min-width:0}
+.b4-leadcard .hc-b,.b4-leadcard>.b4-lead{flex:1 1 auto}
+.b4-leadcard .b4-lead{display:flex;flex-direction:column;justify-content:space-between;gap:10px;flex:1 1 auto;min-width:0}
+.b4-leadcard .b4-board{flex:1 1 auto;justify-content:space-around}
+.b4-row3>.bz3-c-socw{display:flex;flex-direction:column}
+.b4-row3>.bz3-c-socw .hc-b{flex:1 1 auto;display:flex;flex-direction:column}
+.b4-row3>.bz3-c-socw .bz3-socw{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between}
+.b4 .b4-row3 .bz3-c-socw .bz3-sw{flex:1 1 auto!important}
+.bz3-act-list{display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1 1 auto;min-height:0}
+.bz3-act-r{flex:1 0 auto;align-items:center}
+@media (max-width:1500px){.b4-row3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.b4-leadcard{grid-column:1/-1}}
+@media (max-width:1100px){.b4-row3{grid-template-columns:minmax(0,1fr)}}
+.b4-row3>*{min-height:0;overflow:hidden}.b4-colA{overflow:hidden}
