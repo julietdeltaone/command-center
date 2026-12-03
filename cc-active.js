@@ -51,7 +51,8 @@
   var COMP_SHEET = "1qoVocRUbWy10aXwubXrS6YI6NZaQk_QaDA_QKv523nk", COMP_ROSTER_GID = "664165850", COMP_MOVES_GID = "1641812027";
   var SOCW_SHEET = "1feWx7EtthSFXvQhYej6-vOvowNAvbf58rjCl1nlwZ4g", SOCW_CHANNELS_GID = "0", SOCW_WEBSITE_GID = "787349516"; /* Luna's rebuilt sheet, Nov 30 */
   function sheetLink(id, gid) { return "https://docs.google.com/spreadsheets/d/" + id + "/edit#gid=" + gid; }
-  var C_MOVES = {}, C_ROSTER = {}, S_CH = {}, S_WEB = {};
+  var MKT_SHEET = "1IGZJ67jDmd9nA3isiAdZwfWl1cD0X_D-LoO4nBPPWlw", MKT_ACTIONS_GID = "3000001"; /* Marketing sheet, Action Tracker tab (JD edits it, or asks Claude to) */
+  var C_MOVES = {}, C_ROSTER = {}, S_CH = {}, S_WEB = {}, A_ACT = {};
   function load(api, id, gid, cache, cb, cap) {
     if (cache.rows || cache.err) { cb(); return; }
     if (!CC.fetchSheetPaginated || !sheetsUrl(api)) { cache.err = "Sheet reader not configured"; cb && cb(); return; }
@@ -372,6 +373,49 @@
     return {node: card("Social & Website Watch", right, body, "bz3-c-socw"), model: m};
   }
 
+  /* ---------- Action plan (growth plan tracker, Marketing sheet, tab Action Tracker) ---------- */
+  function etTime(t) { try { return new Intl.DateTimeFormat("en-US", {timeZone: "America/New_York", hour: "numeric", minute: "2-digit", hour12: true}).format(new Date(t)); } catch (e) { return ""; } }
+  function actionModel(api) {
+    var rows = asObjects(A_ACT); if (!rows) return null;
+    var now = nowOf(api);
+    rows = rows.filter(function (r) { return r.action; }).map(function (r) {
+      var st = String(r.status || "Not started").trim(), t = ms(r.due);
+      return {n: r["#"], text: String(r.action), area: r.area || "", st: st, due: t, d: t == null ? null : dayDelta(t, now)};
+    });
+    var scored = rows.filter(function (r) { return r.st !== "Ongoing" && r.st !== "Dropped"; });
+    var done = scored.filter(function (r) { return r.st === "Done"; }).length;
+    var open = scored.filter(function (r) { return r.st !== "Done"; });
+    var overdue = open.filter(function (r) { return r.d != null && r.d < 0; });
+    var by = {}; rows.forEach(function (r) { by[r.st] = (by[r.st] || 0) + 1; });
+    open.sort(function (a, b) { return (a.due == null ? 9e15 : a.due) - (b.due == null ? 9e15 : b.due); });
+    return {total: scored.length, done: done, overdue: overdue.length, next: open.slice(0, 3), by: by};
+  }
+  function actionCard(api) {
+    var m = actionModel(api), V_ = V();
+    var right = h("span", null, A_ACT.readAt ? "Read " + etTime(A_ACT.readAt) + " ET · " : "",
+      h("a", {href: sheetLink(MKT_SHEET, MKT_ACTIONS_GID), target: "_blank", rel: "noopener", class: "bz3-link"}, "Open sheet ↗"));
+    var body;
+    if (!m || !m.total) body = h("div", {class: "hc-empty"}, A_ACT.err ? "Not available yet" : m ? "Not available yet" : "Reading tracker…");
+    else {
+      var pct = Math.round(m.done / m.total * 100), k = m.overdue ? "bad" : "good";
+      var col = {"Not started": "muted", "In progress": "accent", "Done": "green", "Blocked": "red", "Dropped": "muted", "Ongoing": "amber"};
+      body = h("div", {class: "bz3-act"},
+        h("div", {class: "bz3-act-top"},
+          V_.ring(pct, k, {size: 64, label: m.done + "/" + m.total, sub: "done"}),
+          h("div", {class: "bz3-act-chips"},
+            m.overdue ? h("span", {class: "lw-chip", style: "--c:var(--red)"}, h("i"), h("b", null, m.overdue), " overdue") : null,
+            Object.keys(m.by).map(function (s) { return h("span", {class: "lw-chip", style: "--c:var(--" + (col[s] || "muted") + ")"}, h("i"), h("b", null, m.by[s]), " " + s.toLowerCase()); }))),
+        h("div", {class: "bz3-eb"}, "Next up"),
+        m.next.length ? m.next.map(function (r) {
+          var late = r.d != null && r.d < 0;
+          return h("div", {class: "bz3-act-r" + (late ? " late" : "")},
+            h("span", {class: "bz3-act-t"}, r.text),
+            h("span", {class: "bz3-act-d"}, r.d == null ? "no date" : late ? Math.abs(r.d) + "d late" : r.d === 0 ? "today" : r.d + "d"));
+        }) : h("div", {class: "hc-empty"}, "Everything is done."));
+    }
+    return card("Growth action plan", right, body, "bz3-c-act");
+  }
+
   function card(title, right, body, cls) {
     return h("section", {class: "hc " + (cls || "")}, h("div", {class: "hc-h"}, h("h3", null, title), right ? h("div", {class: "hc-r"}, right) : null), h("div", {class: "hc-b"}, body));
   }
@@ -390,7 +434,8 @@
       var sw = socwCard(api);
       body.innerHTML = "";
       body.appendChild(h("div", {class: "b4-main"}, ls.node,
-        h("div", {class: "b4-row"}, igCard(api), sw.node)));
+        h("div", {class: "b4-row"}, igCard(api), sw.node),
+        actionCard(api)));
       body.appendChild(feedCard(api));
       /* Wall v3: last competitor post, waiting on you, channel ages, next shoot */
       if (CC.setCatAnswers) (function () {
@@ -424,6 +469,7 @@
     load(api, COMP_SHEET, COMP_ROSTER_GID, C_ROSTER, paint, 500);
     load(api, SOCW_SHEET, SOCW_CHANNELS_GID, S_CH, paint, 200);
     load(api, SOCW_SHEET, SOCW_WEBSITE_GID, S_WEB, paint, 200);
+    load(api, MKT_SHEET, MKT_ACTIONS_GID, A_ACT, function () { if (A_ACT.rows && !A_ACT.readAt) A_ACT.readAt = Date.now(); paint(); }, 300);
     return page;
   };
   CC.biz = {COMP_SHEET: COMP_SHEET, SOCW_SHEET: SOCW_SHEET, maskMoney: maskMoney};
