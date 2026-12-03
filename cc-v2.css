@@ -1451,3 +1451,35 @@ button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .fd-mleg{display:flex;flex-direction:column;gap:3px;font-size:11.5px}.fd-mleg div{display:grid;grid-template-columns:8px 1fr auto;gap:7px;align-items:center}.fd-mleg i{width:8px;height:8px;border-radius:2px}.fd-mleg span{color:var(--muted)}
 @media (max-width:1100px){.fd-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:300px}.fd-grid>.hc:nth-child(n){grid-column:span 3}.fd-grid>.fd-hourly,.fd-grid>.fd-food{grid-column:1/-1}.fd-grid>.fd-hourly{grid-row:span 1;min-height:360px}}
 @media (max-width:760px){.fd-grid>.hc:nth-child(n){grid-column:1/-1}.fd-grid{grid-auto-rows:auto}.fd-grid>.fd-hourly{height:340px}.fd-grid>.fd-bytime{min-height:400px}.fd-grid>.fd-daily,.fd-grid>.fd-macro,.fd-grid>.fd-win{min-height:290px}.fd-grid>.fd-food{min-height:420px}.fd-msplit{flex-basis:140px}}
+/* Dec 3 (JD, switchboard #4): three-agent meter on the Admin landing. One column per agent: usage on top,
+   routines below with the usage report pinned first, health meter at the foot. Header edge turns amber
+   after 1 h without a usage report and red after 2 h. */
+.adm-agents{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.adm-ag{border:1px solid var(--line);border-top:3px solid var(--line);border-radius:14px;background:var(--card,rgba(255,255,255,.02));padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.adm-ag.warn{border-top-color:var(--amber)}.adm-ag.bad{border-top-color:var(--red)}
+.adm-ag-head{display:flex;align-items:baseline;gap:8px;min-width:0}
+.adm-ag-head h3{margin:0;font-size:16px;font-weight:800;color:var(--text)}
+.adm-ag-head small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.adm-ag-age{margin-left:auto;font-size:11px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+.adm-ag.warn .adm-ag-age{color:var(--amber)}.adm-ag.bad .adm-ag-age{color:var(--red)}
+.adm-ag-meter{display:flex;flex-direction:column;gap:5px}
+.adm-ag-bar{position:relative;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.adm-ag-bar u{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:var(--green)}
+.adm-ag-bar u.warn{background:var(--amber)}.adm-ag-bar u.bad{background:var(--red)}
+.adm-ag-bar.empty{background:repeating-linear-gradient(135deg,var(--line) 0 6px,transparent 6px 12px)}
+.adm-ag-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.adm-ag-steps i{height:10px;border-radius:5px;background:var(--line)}
+.adm-ag-steps i.on.l1{background:var(--green)}.adm-ag-steps i.on.l2{background:var(--amber)}.adm-ag-steps i.on.l3{background:var(--red)}
+.adm-ag-cap{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-ag-list{display:flex;flex-direction:column;gap:4px;min-width:0}
+.adm-ag-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.adm-ag-row:hover{border-color:var(--accent)}
+.adm-ag-row.pin{border-color:var(--accent);background:rgba(127,127,255,.06)}
+.adm-ag-row b{font-size:12.5px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-ag-row span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.adm-ag-ring{width:9px;height:9px;border-radius:50%;border:2px solid var(--green);box-sizing:border-box}
+.adm-ag-row.warn .adm-ag-ring{border-color:var(--amber)}.adm-ag-row.bad .adm-ag-ring{border-color:var(--red);background:var(--red)}
+.adm-ag-more{align-self:flex-start;background:none;border:0;padding:2px 0;font-size:11.5px;color:var(--accent);cursor:pointer}
+.adm-ag-foot{margin-top:auto;display:flex;flex-direction:column;gap:5px}
+.adm-ag-foot span{font-size:11px;color:var(--muted)}
+@media (max-width:1100px){.adm-agents{grid-template-columns:1fr}}
