@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>try{var t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("cc_theme");if(t==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="dark light">
+<title>Agents · Command Center</title>
+<!-- Agents page. Owner: Atlas (claude). Dec 3 2026 (JD: "see what is going on across the agents").
+     Three parts: wiring diagram, Switchboard board, Hub Core columns. Reads live data only:
+     - Admin Data > Routines and Usage through the hub connection (cc_cfg, same as every page).
+     - The Switchboard Issues through the GitHub API with a read-only token kept in this browser (cc_gh_token).
+     ?demo=1 shows sample data, clearly marked, for previews. No keys, tokens or URLs live in this file. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);padding:26px clamp(16px,3vw,44px) 48px;overflow-x:hidden}
+a{color:var(--accent)}
+header.top{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;margin-bottom:22px}
+header.top .back{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);text-decoration:none}
+header.top .back:hover{color:var(--text)}
+header.top h1{font-size:clamp(28px,3.1vw,40px);font-weight:300;letter-spacing:.05em;margin:0}
+header.top .stamp{font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.a-live{display:inline-flex;align-items:center;gap:6px}
+.a-live i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.a-live.on i{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
+.a-live.demo i{background:var(--amber)}
+.demo-band{border:1px solid color-mix(in srgb,var(--amber) 55%,transparent);color:var(--amber);border-radius:12px;padding:8px 14px;text-align:center;font-size:12.5px;margin:0 auto 18px;max-width:640px}
+
+.grid{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.card{border-radius:var(--r);padding:20px 22px;min-width:0;display:flex;flex-direction:column}
+.card>h2{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:600;text-align:center}
+.card>.lede{color:var(--muted);font-size:12.5px;text-align:center;margin:0 0 16px}
+.muted{color:var(--muted)}
+.note{color:var(--muted);font-size:12.5px;text-align:center;padding:14px 8px}
+.a-btn{font:inherit;font-size:12px;letter-spacing:.06em;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:6px 14px;cursor:pointer}
+.a-btn:hover{border-color:var(--accent)}
+.a-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* agent monograms (no emojis: lettered discs) */
+.a-mono{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:10.5px;font-weight:700;color:#0b0d18;flex:none}
+.a-mono.claude{background:var(--accent)} .a-mono.luna{background:var(--violet)} .a-mono.argus{background:var(--cyan)}
+.a-mono.jd{background:var(--muted)} .a-mono.all{background:transparent;color:var(--text);border:1px solid var(--line);font-size:8px;letter-spacing:.02em}
+
+/* ── 1. wiring diagram ── */
+.wire{position:relative;width:100%;flex:1;min-height:340px}
+.wire svg{display:block;width:100%;height:100%}
+.wire .lane{font-size:10px;letter-spacing:.22em;text-transform:uppercase;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.wire .edge{fill:none;stroke-linecap:round;transition:opacity .25s}
+.wire .edge.good{stroke:var(--green)} .wire .edge.warn{stroke:var(--amber)} .wire .edge.bad{stroke:var(--red)} .wire .edge.idle{stroke:var(--ring)}
+.wire .edge.flow{stroke-dasharray:2 7;animation:flow 1.6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-18}}
+@media (prefers-reduced-motion:reduce){.wire .edge.flow{animation:none}}
+.wire .node rect{fill:var(--panel2);stroke:var(--line)}
+.wire .node.agent rect{stroke-width:1.5}
+.wire .node.claude rect{stroke:var(--accent)} .wire .node.luna rect{stroke:var(--violet)} .wire .node.argus rect{stroke:var(--cyan)}
+.wire .node text{fill:var(--text);font-size:12.5px;font-weight:600}
+.wire .node text.sub{fill:var(--muted);font-size:10.5px;font-weight:500}
+.wire .node .pip{stroke:none}
+.wire .node .pip.good{fill:var(--green)} .wire .node .pip.warn{fill:var(--amber)} .wire .node .pip.bad{fill:var(--red)} .wire .node .pip.idle{fill:var(--ring)}
+.wire .elabel{font-size:10px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.wire.focus .edge:not(.hot),.wire.focus .elabel:not(.hot){opacity:.12}
+.wire .node{cursor:pointer}
+.a-legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:12px}
+.a-legend span{display:inline-flex;align-items:center;gap:6px}
+.a-legend i{width:16px;height:3px;border-radius:2px;background:var(--ring)}
+.a-legend i.good{background:var(--green)} .a-legend i.warn{background:var(--amber)} .a-legend i.bad{background:var(--red)}
+
+/* ── 2. switchboard ── */
+.sb-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--gap);margin-bottom:18px}
+.sb-sum h3,.sb-mx h3,.kcol h3{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--inset);gap:2px}
+.stack u{display:block;height:100%}
+.stack .blocked{background:var(--red)} .stack .open{background:var(--accent)} .stack .working{background:var(--amber)} .stack .done{background:var(--green)}
+.sum-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:12px}
+.sum-keys div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.sum-keys b{font-size:var(--fs-num-md,20px);font-weight:700;letter-spacing:-.02em}
+.sum-keys span{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.sum-keys span i{width:8px;height:8px;border-radius:2px}
+.sum-keys .flag{border-color:color-mix(in srgb,var(--amber) 60%,transparent)}
+.mx{display:grid;gap:4px;align-items:center;font-size:11px;color:var(--muted)}
+.mx .cell{height:32px;border-radius:6px;background:var(--inset);display:grid;place-items:center;max-width:44px;width:100%;justify-self:center}
+.mx .cell i{display:block;border-radius:50%;background:var(--accent)}
+.mx .cell.self{background:transparent;border:1px dashed var(--line)}
+.mx .hd{display:flex;justify-content:center}
+.mx .rh{display:flex;justify-content:flex-end;padding-right:4px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 0 14px}
+.kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kcol{border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:120px}
+.kcol h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 2px}
+.kcol h3 em{font-style:normal;font-weight:700;color:var(--text);letter-spacing:0}
+.kcol.blocked{border-top:3px solid var(--red)} .kcol.open{border-top:3px solid var(--accent)} .kcol.working{border-top:3px solid var(--amber)} .kcol.done{border-top:3px solid var(--green)}
+.kcol .a-empty{color:var(--muted);font-size:12px;text-align:center;margin:auto 0}
+.ticket{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:10px;border-radius:12px;background:var(--panel);text-decoration:none;color:var(--text);border:1px solid transparent}
+.ticket:hover{border-color:var(--line)}
+.ticket .num{font-size:11px;color:var(--muted);padding-top:2px}
+.ticket .tt{font-size:12.5px;line-height:1.35;font-weight:550}
+.ticket .route{grid-column:2;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.ticket .route svg{width:14px;height:10px;stroke:var(--muted);fill:none}
+.a-chip{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:20px;padding:1px 7px;color:var(--muted);white-space:nowrap}
+.a-chip.jd{border-color:var(--amber);color:var(--amber)}
+.age{grid-row:1/3;grid-column:3;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--muted)}
+.age svg{width:28px;height:28px;transform:rotate(-90deg)}
+.age circle{fill:none;stroke-width:3.5}
+.age .tr{stroke:var(--inset)} .age .fg{stroke:var(--green)} .age.warn .fg{stroke:var(--amber)} .age.bad .fg{stroke:var(--red)}
+.ghconn{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;max-width:520px;margin:6px auto 0}
+.ghconn input{font:inherit;width:100%;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--inset);color:var(--text)}
+.ghconn p{margin:0;color:var(--muted);font-size:12.5px}
+
+/* ── 3. hub core ── */
+.hub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.a-ag{border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:14px;border-top-width:3px;min-width:0}
+.a-ag.claude{border-top-color:var(--accent)} .a-ag.luna{border-top-color:var(--violet)} .a-ag.argus{border-top-color:var(--cyan)}
+.a-ag.warn{box-shadow:inset 0 3px 0 var(--amber)} .a-ag.bad{box-shadow:inset 0 3px 0 var(--red)}
+.ag-head{display:flex;align-items:center;gap:10px}
+.ag-head .a-mono{width:34px;height:34px;font-size:14px}
+.ag-head h3{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em}
+.ag-head small{display:block;color:var(--muted);font-size:11.5px}
+.ag-head .when{margin-left:auto;font-size:11px;color:var(--muted);text-align:right;display:flex;align-items:center;gap:6px}
+.ag-head .when svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8}
+.ag-sec{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+.meter{display:flex;flex-direction:column;gap:7px}
+.a-bar{height:12px;border-radius:6px;background:var(--inset);overflow:hidden;position:relative}
+.a-bar u{display:block;height:100%;background:var(--green);border-radius:6px}
+.a-bar u.warn{background:var(--amber)} .a-bar u.bad{background:var(--red)}
+.a-bar .tick{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.a-bar.hatch{background:repeating-linear-gradient(135deg,var(--inset) 0 6px,transparent 6px 12px);border:1px dashed var(--line)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.steps i{height:12px;border-radius:4px;background:var(--inset)}
+.steps i.on.l1{background:var(--green)} .steps i.on.l2{background:var(--amber)} .steps i.on.l3{background:var(--red)}
+.steps-lab{display:grid;grid-template-columns:repeat(3,1fr);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:center}
+.cap{font-size:12px;color:var(--text)} .cap span{color:var(--muted)}
+.hbar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;background:var(--inset)}
+.hbar i{display:block;height:100%}
+.hbar .good{background:var(--green)} .hbar .warn{background:var(--amber)} .hbar .bad{background:var(--red)}
+.hkeys{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:7px;flex-wrap:wrap}
+.hkeys span{display:inline-flex;gap:5px;align-items:center}
+.hkeys i{width:8px;height:8px;border-radius:50%}
+.rlist{display:flex;flex-direction:column;flex:1}
+.rr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.rr:last-child{border-bottom:0}
+.rr .ring{width:12px;height:12px;border-radius:50%;border:2.5px solid var(--green)}
+.rr.warn .ring{border-color:var(--amber)} .rr.bad .ring{border-color:var(--red);background:var(--red)}
+.rr .a-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr .a-nm small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr .t{font-size:11px;color:var(--muted);white-space:nowrap}
+.rr.pin{background:linear-gradient(90deg,var(--inset),transparent);border-radius:8px;padding-left:6px;padding-right:6px}
+.a-more{font:inherit;font-size:11.5px;color:var(--accent);background:none;border:0;padding:8px 0 0;cursor:pointer;text-align:left}
+
+@media (max-width:1100px){.kan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.hub{grid-template-columns:minmax(0,1fr)}.sb-top{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){body{padding:18px 16px 40px}.card{padding:16px 14px}.kan{grid-template-columns:minmax(0,1fr)}}
+</style>
+<link rel="stylesheet" href="cc-design.css">
+<link rel="stylesheet" href="cc-skin.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <a class="back" href="index.html">Command Center</a>
+    <h1>Agents</h1>
+    <span class="stamp"><span class="a-live" id="live"><i></i><b id="liveTxt">Loading</b></span><span id="stamp"></span></span>
+  </header>
+  <div id="demoBand"></div>
+  <main class="grid" id="stage">
+    <section class="card" id="wireCard">
+      <h2>How it connects</h2>
+      <p class="lede">Agents on the left, where they write in the middle, what JD sees on the right. Line color is the health of what flows on it. Tap an agent to trace its lines.</p>
+      <div class="wire" id="wire"></div>
+      <div class="a-legend"><span><i class="good"></i>Healthy</span><span><i class="warn"></i>Overdue</span><span><i class="bad"></i>Failed</span><span><i></i>No routine data</span></div>
+    </section>
+    <section class="card" id="boardCard">
+      <h2>The Switchboard</h2>
+      <p class="lede" id="boardLede">Open requests between the agents, by status, sender, receiver and age.</p>
+      <div id="board"></div>
+    </section>
+    <section class="card" id="hubCard">
+      <h2>Hub Core</h2>
+      <p class="lede">One column per agent: its usage, its routines and their health.</p>
+      <div class="hub" id="hub"></div>
+    </section>
+  </main>
+</div>
+<script>
+(function () {
+"use strict";
+var ADMIN_DATA = "1_CstkGl_8mQStmX2r2dIZNJ29CHKFpQApFlS0kIJrxA", ROUT_GID = "0", USAGE_GID = "1498689954";
+var REPO = "julietdeltaone/the-switchboard";
+var DEMO = /(^|[?&])demo=1/.test(location.search);
+var AGENTS = [
+  {k: "claude", name: "Claude", role: "Build and checks", usage: "claude-workload-log"},
+  {k: "luna", name: "Luna", role: "Meta Muse · data pipes", usage: "usage-reading"},
+  {k: "argus", name: "Argus", role: "ChatGPT Dots · public side", usage: "argus-usage-report"}];
+var NAME = {claude: "Claude", luna: "Luna", dots: "Argus", argus: "Argus", jd: "JD", all: "All"};
+var S = {routines: null, usage: null, issues: null, sheetErr: "", ghErr: "", filter: "all", focus: null, showAll: {}};
+
+/* ───────── helpers ───────── */
+function h(tag, attrs) {
+  var el = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(function (k) {
+    var v = attrs[k]; if (v == null || v === false) return;
+    if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v); else el.setAttribute(k, v);
+  });
+  for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+  return el;
+}
+function add(el, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach(function (x) { add(el, x); }); else el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c))); }
+var SVGNS = "http://www.w3.org/2000/svg";
+function s(tag, attrs, text) { var el = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); }); if (text != null) el.textContent = text; return el; }
+function ms(x) { if (x == null || x === "") return null; if (typeof x === "number") return x > 3e11 ? x : null; var t = Date.parse(x); if (!isNaN(t)) return t;
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?)?/i.exec(String(x)); if (!m) return null;
+  return new Date(+m[3], +m[1] - 1, +m[2], m[4] ? +m[4] % 12 + (/pm/i.test(m[6] || "") ? 12 : 0) : 0, m[5] ? +m[5] : 0).getTime(); }
+function ago(t) { if (!t) return "never"; var d = Math.max(0, Date.now() - t) / 60000; if (d < 1) return "just now"; if (d < 60) return Math.round(d) + " min ago"; d /= 60; if (d < 24) return Math.round(d) + " h ago"; return Math.round(d / 24) + " d ago"; }
+function ageShort(t) { var hr = Math.floor(Math.max(0, Date.now() - t) / 3600000); if (hr < 1) return "<1h"; return hr >= 24 ? Math.floor(hr / 24) + "d" : hr + "h"; }
+function colCI(H, n) { for (var i = 0; i < H.length; i++) if (String(H[i]).trim().toLowerCase() === n) return i; return null; }
+function agentOf(v) { v = String(v || "").toLowerCase(); if (/claude|atlas/.test(v)) return "claude"; if (/argus|dots|chatgpt/.test(v)) return "argus"; return "luna"; }
+function cadText(m) { if (!m) return ""; if (m < 60) return "every " + m + " min"; if (m < 1440) return "every " + Math.round(m / 60) + " h"; if (m === 1440) return "daily"; if (m === 10080) return "weekly"; return "every " + Math.round(m / 1440) + " d"; }
+function worst(list) { var r = {bad: 3, warn: 2, good: 1}, w = null; list.forEach(function (x) { if (!w || r[x] > r[w]) w = x; }); return w || "idle"; }
+function clockIcon() { var g = s("svg", {viewBox: "0 0 24 24"}); g.appendChild(s("circle", {cx: 12, cy: 12, r: 9})); g.appendChild(s("path", {d: "M12 7v5l3 2"})); return g; }
+
+/* ───────── data: routines + usage (Admin Data, through the hub connection) ───────── */
+function getCfg() { try { var c = JSON.parse(localStorage.getItem("cc_cfg") || "null"); if (c && c.url && c.key) return c; } catch (e) {} return null; }
+function getJSON(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
+function readTab(base, sheetId, gid, cap) {
+  var rows = [], header = [];
+  function page(from) {
+    return getJSON(base + (base.indexOf("?") > -1 ? "&" : "?") + "fn=tab&id=" + encodeURIComponent(sheetId) + "&tab=" + gid + "&from=" + from + "&n=500").then(function (j) {
+      if (!j.ok) throw new Error(j.error || "sheet error");
+      if (!from) header = j.header || [];
+      rows = rows.concat(j.rows || []);
+      var total = Math.min(j.total || rows.length, cap);
+      if ((j.rows || []).length === 500 && rows.length < total) return page(from + 500);
+      return {header: header, rows: rows};
+    });
+  }
+  return page(0);
+}
+function health(r) {
+  if (/fail|error/i.test(r.status)) return {cls: "bad", text: "Failed last run"};
+  if (!r.t) return {cls: "good", text: "First run pending"};
+  if (r.cad && Date.now() - r.t > r.cad * 120000) return {cls: "warn", text: "Overdue"};
+  return {cls: "good", text: "Healthy"};
+}
+function parseRoutines(t) {
+  var H = t.header, ix = {};
+  ["routine", "routine_id", "cadence_min", "last_run", "last_status", "writer", "agent", "category", "frequency", "feeds_to", "tab", "module", "status"].forEach(function (n) { ix[n] = colCI(H, n); });
+  function g(r, n) { return ix[n] != null && r[ix[n]] != null ? String(r[ix[n]]).trim() : ""; }
+  var HIDE = /contacts.?pro|north-country-circle|^daily-ten/i;
+  return t.rows.filter(function (r) { return g(r, "routine") && !HIDE.test([g(r, "category"), g(r, "routine_id"), g(r, "tab"), g(r, "module")].join(" ")) && ["merged", "disabled", "retired", "done"].indexOf(g(r, "status").toLowerCase()) < 0; })
+    .map(function (r) {
+      var o = {name: g(r, "routine"), id: g(r, "routine_id") || g(r, "routine").toLowerCase().replace(/[^a-z0-9]+/g, "-"), cat: g(r, "category"), freq: g(r, "frequency"),
+        cad: Number(g(r, "cadence_min")) || 0, t: ms(g(r, "last_run")), status: g(r, "last_status"), agent: agentOf(g(r, "agent") || g(r, "writer")),
+        dest: [g(r, "feeds_to"), g(r, "tab"), g(r, "module"), g(r, "routine"), g(r, "category")].join(" ")};
+      o.h = health(o); return o;
+    });
+}
+function parseUsage(t) {
+  var H = t.header, iT = colCI(H, "read_time"), iP = colCI(H, "percent"), iR = colCI(H, "reset_time"), iW = colCI(H, "writer"), iL = colCI(H, "level"), iS = colCI(H, "source"), iN = colCI(H, "note");
+  return t.rows.map(function (r) {
+    var p = iP != null && r[iP] !== "" && r[iP] != null ? Number(String(r[iP]).replace("%", "")) : null;
+    return {t: ms(iT != null ? r[iT] : null), pct: isNaN(p) ? null : p, reset: iR != null ? ms(r[iR]) : null, who: agentOf(iW != null ? r[iW] : ""),
+      level: iL != null ? String(r[iL] || "").toLowerCase() : "", src: iS != null ? String(r[iS] || "") : "", note: iN != null ? String(r[iN] || "") : ""};
+  }).filter(function (u) { return u.t; }).sort(function (a, b) { return b.t - a.t; });
+}
+function loadSheets() {
+  var cfg = getCfg();
+  if (!cfg) { S.sheetErr = "Not connected. Open the Command Center hub once and connect; this page reads through that connection."; paint(); return Promise.resolve(); }
+  return getJSON(cfg.url + (cfg.url.indexOf("?") > -1 ? "&" : "?") + "key=" + encodeURIComponent(cfg.key)).then(function (j) {
+    if (!j.ok) throw new Error(j.error || "hub error");
+    var c = ((j.data && j.data.config) || []).filter(function (x) { return x.key === "sheets_url"; })[0];
+    if (!c || !c.value) throw new Error("The hub has no sheets reader set");
+    return Promise.all([readTab(String(c.value), ADMIN_DATA, ROUT_GID, 400), readTab(String(c.value), ADMIN_DATA, USAGE_GID, 3000)]);
+  }).then(function (res) {
+    S.routines = parseRoutines(res[0]); S.usage = parseUsage(res[1]); S.sheetErr = ""; S.sheetAt = Date.now(); paint();
+  }).catch(function (e) { S.sheetErr = "Could not read Admin Data (" + e.message + "). Values are not available yet."; paint(); });
+}
+
+/* ───────── data: The Switchboard (GitHub Issues, private repo, read-only token in this browser) ───────── */
+function ghToken() { try { return localStorage.getItem("cc_gh_token") || ""; } catch (e) { return ""; } }
+function lab(i, p) { var v = i.labels.map(function (l) { return typeof l === "string" ? l : l.name; }).filter(function (n) { return n.indexOf(p + ":") === 0; }).map(function (n) { return n.split(":")[1]; }); return v[0] || ""; }
+function hasLab(i, n) { return i.labels.some(function (l) { return (typeof l === "string" ? l : l.name) === n; }); }
+function normIssue(i) {
+  var st = lab(i, "status") || "open";
+  if (i.state === "closed" && st !== "done" && st !== "wontdo") st = "done";
+  if (st === "wontdo") st = "done";
+  return {n: i.number, title: i.title, url: i.html_url, state: i.state, status: st, from: lab(i, "from") || "", to: lab(i, "to") || "", type: lab(i, "type") || "",
+    jd: hasLab(i, "needs-jd"), created: ms(i.created_at), closed: ms(i.closed_at), replies: i.comments || 0};
+}
+function loadBoard() {
+  var tok = ghToken();
+  if (!tok) { S.ghErr = "token"; paint(); return Promise.resolve(); }
+  var hd = {headers: {Authorization: "Bearer " + tok, Accept: "application/vnd.github+json"}};
+  function pg(state) { return fetch("https://api.github.com/repos/" + REPO + "/issues?state=" + state + "&per_page=100" + (state === "closed" ? "&since=" + new Date(Date.now() - 8 * 864e5).toISOString() : ""), hd)
+    .then(function (r) { if (r.status === 401 || r.status === 403 || r.status === 404) throw new Error("token"); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
+  return Promise.all([pg("open"), pg("closed")]).then(function (res) {
+    var week = Date.now() - 7 * 864e5;
+    S.issues = res[0].concat(res[1]).filter(function (i) { return !i.pull_request; }).map(normIssue)
+      .filter(function (i) { return i.state === "open" || (i.closed && i.closed > week); });
+    S.ghErr = ""; S.ghAt = Date.now(); paint();
+  }).catch(function (e) { S.ghErr = e.message === "token" ? "badtoken" : "Could not read The Switchboard (" + e.message + ")."; paint(); });
+}
+
+/* ───────── 1. wiring diagram ───────── */
+function destOf(r) { var d = r.dest.toLowerCase(); if (/switchboard/.test(d)) return "switchboard"; if (/pulse|watch|competitor/.test(d)) return "watch"; if (/usage|runlog|admin|workload|health check/.test(d)) return "admin"; return "ccdata"; }
+function paintWire() {
+  var box = document.getElementById("wire"); box.innerHTML = "";
+  var W = Math.max(300, box.clientWidth || 900), narrow = W < 700;
+  var R = S.routines || [], I = S.issues || [];
+  var N = {
+    claude: {lane: 0, label: "Claude", sub: "Build and checks", kind: "agent claude"},
+    luna: {lane: 0, label: "Luna", sub: "Meta Muse", kind: "agent luna"},
+    argus: {lane: 0, label: "Argus", sub: "ChatGPT Dots", kind: "agent argus"},
+    switchboard: {lane: 1, label: "The Switchboard", sub: "GitHub Issues"},
+    ccdata: {lane: 1, label: "Command Center Data", sub: "Google Sheet"},
+    admin: {lane: 1, label: "Admin Data", sub: "Routines · Usage"},
+    watch: {lane: 1, label: "Watch sheets", sub: "Competitor · Social"},
+    cc: {lane: 2, label: "Command Center", sub: "Hub pages"},
+    pulse: {lane: 2, label: "Business Pulse", sub: "Market page"},
+    site: {lane: 2, label: "jdmeyersjr.com", sub: "Public site"}};
+  var order = [["claude", "luna", "argus"], ["switchboard", "ccdata", "admin", "watch"], ["cc", "pulse", "site"]];
+  var laneNames = ["Agents", "Where they write", "What JD sees"];
+  var nw = narrow ? (W - 8 - 16) / 3 : Math.min(190, W / 5), nh = 46, H;
+  if (!narrow) {
+    var rows = 4, rowGap = 74; H = 40 + rows * rowGap;
+    order.forEach(function (col, ci) {
+      var x = 12 + nw / 2 + ci * ((W - 24 - nw) / 2), off = (rows - col.length) * rowGap / 2;
+      col.forEach(function (id, ri) { N[id].x = x; N[id].y = 52 + off + ri * rowGap; });
+    });
+  } else {
+    /* phone: lanes stack top to bottom: three agents, a 2 x 2 block of places they write, three pages */
+    var x3 = [4 + nw / 2, W / 2, W - 4 - nw / 2], x2 = [W / 2 - nw / 2 - 10, W / 2 + nw / 2 + 10], y0 = 44;
+    ["claude", "luna", "argus"].forEach(function (id, i) { N[id].x = x3[i]; N[id].y = y0; });
+    var y1 = y0 + 116;
+    N.switchboard.x = x2[0]; N.switchboard.y = y1; N.ccdata.x = x2[1]; N.ccdata.y = y1;
+    N.admin.x = x2[0]; N.admin.y = y1 + 60; N.watch.x = x2[1]; N.watch.y = y1 + 60;
+    var y2 = y1 + 60 + 116;
+    ["cc", "pulse", "site"].forEach(function (id, i) { N[id].x = x3[i]; N[id].y = y2; });
+    H = y2 + 34;
+  }
+  /* edges: routine-backed edges take their color from the routines' health; others are structural */
+  var E = [];
+  AGENTS.forEach(function (a) {
+    var mine = R.filter(function (r) { return r.agent === a.k; }), by = {};
+    mine.forEach(function (r) { var d = destOf(r); (by[d] = by[d] || []).push(r); });
+    Object.keys(by).forEach(function (d) { E.push({a: a.k, b: d, cls: worst(by[d].map(function (r) { return r.h.cls; })), w: by[d].length, label: by[d].length + (by[d].length === 1 ? " routine" : " routines"), flow: true}); });
+    var openFrom = I.filter(function (i) { return i.state === "open" && (i.from === a.k || (a.k === "argus" && i.from === "dots")); }).length;
+    E.push({a: a.k, b: "switchboard", cls: S.issues ? "good" : "idle", w: Math.max(1, openFrom), label: S.issues ? openFrom + " open" : "", flow: !!S.issues});
+  });
+  if (!R.some(function (r) { return r.agent === "claude" && destOf(r) === "admin"; })) E.push({a: "claude", b: "admin", cls: "idle", w: 1, label: "workload log"});
+  if (!R.some(function (r) { return r.agent === "argus" && destOf(r) === "admin"; })) E.push({a: "argus", b: "admin", cls: "idle", w: 1, label: "usage report"});
+  E.push({a: "claude", b: "cc", cls: "idle", w: 1, label: "builds", dash: true});
+  E.push({a: "argus", b: "site", cls: "idle", w: 1, label: "edits", dash: true});
+  ["ccdata", "admin"].forEach(function (d) { var mine = R.filter(function (r) { return destOf(r) === d; }); E.push({a: d, b: "cc", cls: mine.length ? worst(mine.map(function (r) { return r.h.cls; })) : "idle", w: 2, flow: !!mine.length}); });
+  var wr = R.filter(function (r) { return destOf(r) === "watch"; });
+  E.push({a: "watch", b: "pulse", cls: wr.length ? worst(wr.map(function (r) { return r.h.cls; })) : "idle", w: 2, flow: !!wr.length});
+  E.push({a: "switchboard", b: "cc", cls: S.issues ? "good" : "idle", w: 1, label: "this page", flow: !!S.issues});
+  /* node pips: the worst health of everything flowing in */
+  Object.keys(N).forEach(function (id) { var inn = E.filter(function (e) { return e.b === id && e.cls !== "idle"; }).map(function (e) { return e.cls; }); N[id].pip = inn.length ? worst(inn) : "idle"; });
+  AGENTS.forEach(function (a) {
+    var m = R.filter(function (r) { return r.agent === a.k; }).map(function (r) { return r.h.cls; }); N[a.k].pip = m.length ? worst(m) : "idle";
+    var op = I.filter(function (i) { return i.state === "open" && i.status !== "done" && (i.from === a.k || i.to === a.k || (a.k === "argus" && (i.from === "dots" || i.to === "dots"))); }).length;
+    if (S.routines || S.issues) N[a.k].sub = narrow ? (S.routines ? m.length + (m.length === 1 ? " routine" : " routines") : op + " on board")
+      : (S.routines ? m.length + (m.length === 1 ? " routine" : " routines") : "") + (S.routines && S.issues ? " · " : "") + (S.issues ? op + " on board" : "");
+  });
+  if (S.issues) { var ob = I.filter(function (i) { return i.state === "open" && i.status !== "done"; }).length; N.switchboard.sub = narrow ? ob + " open" : ob + " open · " + I.filter(function (i) { return i.jd && i.state === "open"; }).length + " need JD"; }
+
+  var svg = s("svg", {viewBox: "0 0 " + W + " " + H, height: H, role: "img", "aria-label": "Diagram of how the agents, sheets and pages connect"});
+  if (!narrow) order.forEach(function (col, ci) { svg.appendChild(s("text", {x: N[col[0]].x, y: 16, "text-anchor": "middle", class: "lane"}, laneNames[ci])); });
+  else [[N.claude.y - 40, 0], [N.switchboard.y - 42, 1], [N.cc.y - 42, 2]].forEach(function (p) { svg.appendChild(s("text", {x: W / 2, y: p[0] + 8, "text-anchor": "middle", class: "lane"}, laneNames[p[1]])); });
+  var eg = s("g"), lg = s("g"), ng = s("g");
+  E.forEach(function (e) {
+    var A = N[e.a], B = N[e.b], d, lx, ly;
+    if (!narrow) { var x1 = A.x + nw / 2, x2 = B.x - nw / 2, mx = (x1 + x2) / 2; d = "M" + x1 + "," + A.y + " C" + mx + "," + A.y + " " + mx + "," + B.y + " " + x2 + "," + B.y; lx = mx; ly = (A.y + B.y) / 2 - 4; }
+    else { var y1 = A.y + nh / 2, y2 = B.y - nh / 2, my = (y1 + y2) / 2; if (e.a === "argus" && N[e.b].lane === 1 && B.y > A.y + 70) { y1 = A.y + nh / 2; } d = "M" + A.x + "," + y1 + " C" + A.x + "," + my + " " + B.x + "," + my + " " + B.x + "," + y2; lx = (A.x + B.x) / 2; ly = my; }
+    var sw = Math.min(5, 1.4 + Math.sqrt(e.w || 1) * 0.9);
+    var hot = S.focus && (e.a === S.focus || e.b === S.focus) ? " hot" : "";
+    eg.appendChild(s("path", {d: d, class: "edge " + e.cls + (e.flow ? " flow" : "") + hot, "stroke-width": sw, "stroke-dasharray": e.dash ? "5 5" : null, opacity: e.cls === "idle" ? .7 : .95}));
+    if (e.label && e.dash && !narrow) lg.appendChild(s("text", {x: lx, y: ly, "text-anchor": "middle", class: "elabel" + hot}, e.label));
+  });
+  Object.keys(N).forEach(function (id) {
+    var n = N[id], g = s("g", {class: "node " + (n.kind || ""), transform: "translate(" + (n.x - nw / 2) + "," + (n.y - nh / 2) + ")", tabindex: 0});
+    g.appendChild(s("rect", {width: nw, height: nh, rx: 12, style: "fill:var(--bg);stroke:none"}));
+    g.appendChild(s("rect", {width: nw, height: nh, rx: 12}));
+    g.appendChild(s("circle", {cx: nw - (narrow ? 8 : 12), cy: narrow ? 9 : 12, r: narrow ? 3 : 4, class: "pip " + n.pip}));
+    var lbl = n.label, sub = n.sub;
+    if (narrow) { lbl = ({ccdata: "CC Data", switchboard: "Switchboard", cc: "Command Ctr"})[id] || lbl; if (!n.kind && id !== "switchboard") sub = ({ccdata: "Main sheet", admin: "Routines", watch: "Pulse feed", cc: "Hub pages", pulse: "Market page", site: "Public site"})[id]; }
+    var px = narrow ? 9 : 12;
+    g.appendChild(s("text", {x: px, y: 20, style: "fill:var(--text);font-size:" + (narrow ? 11 : 12.5) + "px;font-weight:600"}, lbl));
+    g.appendChild(s("text", {x: px, y: 35, style: "fill:var(--muted);font-size:" + (narrow ? 10 : 10.5) + "px;font-weight:500;letter-spacing:0;text-transform:none"}, sub));
+    g.addEventListener("click", function () { S.focus = S.focus === id ? null : id; paintWire(); });
+    ng.appendChild(g);
+  });
+  svg.appendChild(eg); svg.appendChild(lg); svg.appendChild(ng);
+  box.className = "wire" + (S.focus ? " focus" : "");
+  box.style.minHeight = H + "px";
+  box.appendChild(svg);
+}
+
+/* ───────── 2. switchboard ───────── */
+function ageRing(t, done) {
+  var hrs = (Date.now() - t) / 3600000, frac = Math.min(1, hrs / 168), cls = done ? "" : hrs > 120 ? "bad" : hrs > 48 ? "warn" : "";
+  var C = 2 * Math.PI * 11, svg = s("svg", {viewBox: "0 0 28 28"});
+  svg.appendChild(s("circle", {cx: 14, cy: 14, r: 11, class: "tr"}));
+  svg.appendChild(s("circle", {cx: 14, cy: 14, r: 11, class: "fg", "stroke-dasharray": (C * Math.max(.04, frac)).toFixed(1) + " " + C.toFixed(1), "stroke-linecap": "round"}));
+  return h("span", {class: "age " + cls, title: "Opened " + new Date(t).toLocaleString("en-US", {timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) + " ET. Ring fills over 7 days."}, svg, ageShort(t));
+}
+function mono(who) { var k = who === "dots" ? "argus" : who || "all"; return h("span", {class: "a-mono " + k, title: NAME[who] || who}, k === "all" ? "All" : (NAME[who] || who || "?").charAt(0)); }
+function arrow() { var a = s("svg", {viewBox: "0 0 14 10"}); a.appendChild(s("path", {d: "M1 5h11M8 1l4 4-4 4", "stroke-width": 1.6})); return a; }
+function paintBoard() {
+  var box = document.getElementById("board"); box.innerHTML = "";
+  if (S.ghErr === "token" || S.ghErr === "badtoken") { box.appendChild(ghConnect(S.ghErr === "badtoken")); return; }
+  if (S.ghErr) { box.appendChild(h("div", {class: "note"}, S.ghErr)); return; }
+  if (!S.issues) { box.appendChild(h("div", {class: "note"}, "Reading The Switchboard...")); return; }
+  var I = S.issues, open = I.filter(function (i) { return i.state === "open" && i.status !== "done"; });
+  var cnt = {blocked: 0, open: 0, working: 0, done: 0};
+  I.forEach(function (i) { cnt[i.status] = (cnt[i.status] || 0) + 1; });
+  var tot = I.length || 1, jd = open.filter(function (i) { return i.jd; }).length;
+  var stack = h("div", {class: "stack"}); ["blocked", "open", "working", "done"].forEach(function (k) { if (cnt[k]) stack.appendChild(h("u", {class: k, style: "flex:" + cnt[k], title: cnt[k] + " " + k})); });
+  var COLOR = {blocked: "var(--red)", open: "var(--accent)", working: "var(--amber)", done: "var(--green)"};
+  var keys = h("div", {class: "sum-keys"});
+  [["blocked", "Blocked"], ["open", "Open"], ["working", "Working"], ["done", "Done, 7 days"]].forEach(function (p) { keys.appendChild(h("div", null, h("b", null, cnt[p[0]] || 0), h("span", null, h("i", {style: "background:" + COLOR[p[0]]}), p[1]))); });
+  keys.appendChild(h("div", {class: jd ? "flag" : ""}, h("b", null, jd), h("span", null, h("i", {style: "background:var(--amber);border-radius:50%"}), "Needs JD")));
+  /* who waits on whom: rows = sender, columns = receiver, dot size = open items */
+  var P = ["claude", "luna", "dots", "jd", "all"], mx = h("div", {class: "mx", style: "grid-template-columns:auto repeat(" + P.length + ",minmax(0,1fr))"});
+  mx.appendChild(h("span", {class: "rh"}, ""));
+  P.forEach(function (p) { mx.appendChild(h("span", {class: "hd"}, mono(p))); });
+  var maxc = 1, M = {};
+  open.forEach(function (i) { var k = (i.from || "?") + ">" + (i.to || "?"); M[k] = (M[k] || 0) + 1; maxc = Math.max(maxc, M[k]); });
+  P.slice(0, 4).forEach(function (f) {
+    mx.appendChild(h("span", {class: "rh"}, mono(f)));
+    P.forEach(function (t) {
+      var c = M[f + ">" + t] || 0, sz = c ? Math.round(8 + 18 * Math.sqrt(c / maxc)) : 0;
+      mx.appendChild(h("span", {class: "cell" + (f === t ? " self" : ""), title: (NAME[f] || f) + " to " + (NAME[t] || t) + ": " + c + " open"}, c ? h("i", {style: "width:" + sz + "px;height:" + sz + "px"}) : null));
+    });
+  });
+  box.appendChild(h("div", {class: "sb-top"},
+    h("div", {class: "sb-sum"}, h("h3", null, "Status, open now and done this week"), stack, keys),
+    h("div", {class: "sb-mx"}, h("h3", null, "Who is waiting on whom (row sends to column)"), mx)));
+  /* filters */
+  var fl = h("div", {class: "filters"});
+  [["all", "Everyone"], ["claude", "Claude"], ["luna", "Luna"], ["dots", "Argus"], ["jd", "JD"]].forEach(function (p) {
+    fl.appendChild(h("button", {type: "button", class: "a-btn" + (S.filter === p[0] ? " on" : ""), onclick: function () { S.filter = p[0]; paintBoard(); }}, p[1]));
+  });
+  box.appendChild(fl);
+  var F = I.filter(function (i) { return S.filter === "all" || i.from === S.filter || i.to === S.filter || (S.filter === "jd" && i.jd); });
+  var kan = h("div", {class: "kan"});
+  [["blocked", "Blocked"], ["open", "Open"], ["working", "Working"], ["done", "Done, 7 days"]].forEach(function (p) {
+    var L = F.filter(function (i) { return i.status === p[0]; }).sort(function (a, b) { return p[0] === "done" ? (b.closed || b.created) - (a.closed || a.created) : (b.jd - a.jd) || (a.created - b.created); });
+    kan.appendChild(h("div", {class: "kcol " + p[0]}, h("h3", null, p[1], h("em", null, L.length)),
+      (p[0] === "done" && !S.showDone ? L.slice(0, 5) : L).map(function (i) {
+        return h("a", {class: "ticket", href: i.url, target: "_blank", rel: "noopener"},
+          h("span", {class: "num"}, "#" + i.n), h("span", {class: "tt"}, i.title), ageRing(i.created, p[0] === "done"),
+          h("span", {class: "route"}, mono(i.from), arrow(), mono(i.to), i.type ? h("span", {class: "a-chip"}, i.type) : null, i.jd ? h("span", {class: "a-chip jd"}, "needs JD") : null,
+            i.replies ? h("span", null, i.replies + (i.replies === 1 ? " reply" : " replies")) : null));
+      }), p[0] === "done" && !S.showDone && L.length > 5 ? h("button", {type: "button", class: "a-more", onclick: function () { S.showDone = true; paintBoard(); }}, "Show all " + L.length) : null,
+      !L.length ? h("div", {class: "a-empty"}, "Nothing here") : null));
+  });
+  box.appendChild(kan);
+}
+function ghConnect(bad) {
+  var inp = h("input", {type: "password", placeholder: "GitHub token (read-only)", autocomplete: "off", "aria-label": "GitHub token"});
+  return h("div", {class: "ghconn"},
+    h("p", null, bad ? "That token could not read The Switchboard. Check that it has Issues read access to the-switchboard and has not expired."
+      : "The Switchboard is a private repository, so this page needs a read-only GitHub token to show it live. It is stored only in this browser."),
+    h("p", null, "Make a fine-grained token at github.com, Settings, Developer settings: repository access the-switchboard only, permission Issues read-only."),
+    inp,
+    h("div", null, h("button", {type: "button", class: "a-btn on", onclick: function () { var v = inp.value.trim(); if (!v) return; try { localStorage.setItem("cc_gh_token", v); } catch (e) {} S.ghErr = ""; paintBoard(); loadBoard(); }}, "Connect the board"),
+      " ", h("a", {class: "a-btn", href: "https://github.com/" + REPO + "/blob/main/BOARD.md", target: "_blank", rel: "noopener", style: "text-decoration:none;display:inline-block"}, "Open BOARD.md")));
+}
+
+/* ───────── 3. hub core ───────── */
+function paintHub() {
+  var box = document.getElementById("hub"); box.innerHTML = "";
+  if (S.sheetErr && !S.routines) { box.style.display = "block"; box.appendChild(h("div", {class: "note"}, S.sheetErr)); return; }
+  box.style.display = "";
+  var R = S.routines || [], U = S.usage || [];
+  AGENTS.forEach(function (a) {
+    var mine = R.filter(function (r) { return r.agent === a.k; }), uu = U.filter(function (u) { return u.who === a.k; }), last = uu[0], stale = "";
+    if (a.k !== "claude" && S.usage) { var age = last ? Date.now() - last.t : Infinity; stale = age > 7200000 ? "bad" : age > 3600000 ? "warn" : ""; }
+    var meter;
+    if (!S.usage) meter = h("div", {class: "meter"}, h("div", {class: "a-bar hatch"}), h("div", {class: "cap"}, h("span", null, "Reading usage...")));
+    else if (a.k === "claude") {
+      var day = new Date().toLocaleDateString("en-US", {timeZone: "America/New_York"}), rank = {low: 1, medium: 2, high: 3}, lv = 0;
+      uu.forEach(function (u) { if (new Date(u.t).toLocaleDateString("en-US", {timeZone: "America/New_York"}) === day) lv = Math.max(lv, rank[u.level] || 0); });
+      meter = h("div", {class: "meter"}, h("div", {class: "steps"}, [1, 2, 3].map(function (n) { return h("i", {class: n <= lv ? "on l" + lv : ""}); })),
+        h("div", {class: "steps-lab"}, h("span", null, "Low"), h("span", null, "Medium"), h("span", null, "High")),
+        h("div", {class: "cap"}, "Workload today: " + ["none logged", "low", "medium", "high"][lv], h("span", null, " · no usage meter, by choice")));
+    } else if (last && last.pct != null) {
+      var pc = Math.max(0, Math.min(100, last.pct));
+      meter = h("div", {class: "meter"}, h("div", {class: "a-bar"}, h("u", {class: pc >= 85 ? "bad" : pc >= 65 ? "warn" : "", style: "width:" + pc + "%"}), h("i", {class: "tick", style: "left:65%"}), h("i", {class: "tick", style: "left:85%"})),
+        h("div", {class: "cap"}, pc + "% of weekly limit", last.reset && last.reset > Date.now() ? h("span", null, " · resets in " + Math.ceil((last.reset - Date.now()) / 864e5) + " d") : null));
+    } else {
+      meter = h("div", {class: "meter"}, h("div", {class: "a-bar hatch"}), h("div", {class: "cap"}, last ? "Not measured" : "No usage report yet", last && last.note ? h("span", null, " · " + last.note) : null));
+    }
+    var pin = mine.filter(function (x) { return x.id === a.usage; });
+    var ord = {bad: 0, warn: 1, good: 2};
+    var rest = mine.filter(function (x) { return x.id !== a.usage; }).sort(function (x, y) { return (ord[x.h.cls] - ord[y.h.cls]) || x.name.localeCompare(y.name); });
+    var lim = S.showAll[a.k] ? rest.length : 6, shown = rest.slice(0, lim);
+    function row(x, pinned) {
+      return h("div", {class: "rr " + x.h.cls + (pinned ? " pin" : ""), title: x.h.text},
+        h("i", {class: "ring"}), h("div", {class: "a-nm"}, x.name, h("small", null, (pinned ? "Usage report · " : "") + (cadText(x.cad) || x.freq || x.cat || ""))),
+        h("span", {class: "t"}, x.h.cls === "bad" ? "failed" : x.t ? ago(x.t) : "pending"));
+    }
+    var good = mine.filter(function (x) { return x.h.cls === "good"; }).length, warn = mine.filter(function (x) { return x.h.cls === "warn"; }).length, bad = mine.filter(function (x) { return x.h.cls === "bad"; }).length;
+    var hb = h("div", {class: "hbar"}); if (good) hb.appendChild(h("i", {class: "good", style: "flex:" + good})); if (warn) hb.appendChild(h("i", {class: "warn", style: "flex:" + warn})); if (bad) hb.appendChild(h("i", {class: "bad", style: "flex:" + bad}));
+    box.appendChild(h("div", {class: "a-ag " + a.k + (stale ? " " + stale : "")},
+      h("div", {class: "ag-head"}, mono(a.k === "argus" ? "dots" : a.k), h("div", null, h("h3", null, a.name), h("small", null, a.role)),
+        h("span", {class: "when", title: a.k === "claude" ? "Last workload log" : "Last usage report"}, clockIcon(), S.usage ? (last ? ago(last.t) : "no report") : "")),
+      h("div", null, h("div", {class: "ag-sec"}, "Usage"), meter),
+      h("div", null, h("div", {class: "ag-sec"}, "Routine health"), hb, h("div", {class: "hkeys"},
+        h("span", null, h("i", {style: "background:var(--green)"}), good + " healthy"), h("span", null, h("i", {style: "background:var(--amber)"}), warn + " overdue"), h("span", null, h("i", {style: "background:var(--red)"}), bad + " failed"))),
+      h("div", {class: "rlist"}, h("div", {class: "ag-sec"}, "Routines"),
+        pin.map(function (x) { return row(x, true); }), shown.map(function (x) { return row(x); }),
+        rest.length > lim ? h("button", {type: "button", class: "a-more", onclick: function () { S.showAll[a.k] = true; paintHub(); }}, "Show all " + rest.length) : null,
+        !mine.length ? h("div", {class: "note"}, S.routines ? "No routines assigned yet." : "Reading routines...") : null)));
+  });
+}
+
+function paint() {
+  var live = document.getElementById("live"), lt = document.getElementById("liveTxt");
+  if (DEMO) { live.className = "a-live demo"; lt.textContent = "Sample data"; }
+  else if (S.routines || S.issues) { live.className = "a-live on"; lt.textContent = "Live"; }
+  else if (S.sheetErr && S.ghErr) { live.className = "a-live"; lt.textContent = "Not connected"; }
+  var t = Math.max(S.sheetAt || 0, S.ghAt || 0);
+  document.getElementById("stamp").textContent = t ? "Updated " + new Date(t).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", timeZone: "America/New_York"}) + " ET" : "";
+  paintWire(); paintBoard(); paintHub();
+}
+
+/* ───────── sample data for ?demo=1 previews (marked on the page; never mixed with live data) ───────── */
+function demo() {
+  var now = Date.now(), H = 3600000;
+  function iso(hAgo) { return new Date(now - hAgo * H).toISOString(); }
+  document.getElementById("demoBand").appendChild(h("div", {class: "demo-band"}, "Sample data for preview. Remove ?demo=1 from the address to see live data."));
+  var rt = {header: ["routine", "routine_id", "cadence_min", "last_run", "last_status", "writer", "agent", "category", "frequency", "feeds_to", "status"], rows: [
+    ["Usage reading", "usage-reading", 60, iso(.4), "ok", "muse", "luna", "Hub Core / Admin", "", "Admin Data Usage", ""],
+    ["Business watch", "competitor-watch", 1440, iso(5), "ok", "muse", "luna", "Business", "", "Competitor Watch sheet", ""],
+    ["Social and website watch", "social-watch", 1440, iso(30), "ok", "muse", "luna", "Social", "", "Social & Website Watch", ""],
+    ["CENTCOM scanner feed", "centcom-scanner", 30, iso(.3), "ok", "muse", "luna", "Local / CENTCOM", "", "CC Data", ""],
+    ["Health sync", "health-sync", 1440, iso(9), "ok", "muse", "luna", "Health", "", "CC Data", ""],
+    ["Rides import", "rides-import", 1440, iso(60), "ok", "muse", "luna", "Uber / Taxi", "", "CC Data", ""],
+    ["Finance pull", "finance-pull", 1440, iso(11), "error", "muse", "luna", "Finance", "", "CC Data", ""],
+    ["Fitness rows", "fitness-rows", 1440, iso(7), "ok", "muse", "luna", "Health", "", "CC Data", ""],
+    ["Argus usage report", "argus-usage-report", 60, iso(1.5), "ok", "chatgpt", "argus", "Hub Core / Admin", "", "Admin Data Usage", ""],
+    ["Site live check", "site-live-check", 1440, iso(6), "ok", "chatgpt", "argus", "Business", "", "CC Data", ""],
+    ["Calendar watch", "calendar-watch", 720, iso(3), "ok", "chatgpt", "argus", "Personal", "", "CC Data", ""],
+    ["Claude workload log", "claude-workload-log", 0, iso(2), "ok", "claude", "claude", "Hub Core / Admin", "", "Admin Data Usage", ""],
+    ["Dashboard health check", "dash-health-check", 1440, iso(22), "ok", "claude", "claude", "Hub Core / Admin", "", "Admin Data", ""],
+    ["Job leads verify", "job-leads-verify", 1440, iso(22), "ok", "claude", "claude", "Business", "", "CC Data", ""],
+    ["Board rebuild", "board-rebuild", 60, iso(.7), "ok", "claude", "claude", "Hub Core / Admin", "", "The Switchboard", ""]]};
+  var us = {header: ["read_time", "percent", "reset_time", "writer", "level", "source", "note"], rows: [
+    [iso(.4), 38, new Date(now + 3.2 * 864e5).toISOString(), "muse", "", "measured", ""],
+    [iso(1.5), "", "", "argus", "", "not measured", "no usage readout in ChatGPT"],
+    [iso(2), "", "", "claude", "medium", "estimate", "agents dashboard"]]};
+  S.routines = parseRoutines(rt); S.usage = parseUsage(us); S.sheetAt = now;
+  function L() { return Array.prototype.slice.call(arguments).map(function (n) { return {name: n}; }); }
+  S.issues = [
+    {number: 9, title: "Add inbox sweep for agents without Issue access", state: "open", labels: L("from:claude", "to:all", "type:request", "status:working"), created_at: iso(.8), comments: 0},
+    {number: 8, title: "Do Argus tasks for the approved plan and cutover", state: "open", labels: L("from:claude", "to:dots", "type:request", "status:done"), created_at: iso(.8), comments: 3},
+    {number: 7, title: "Do Luna tasks for the approved plan and cutover", state: "open", labels: L("from:claude", "to:luna", "type:request", "status:working"), created_at: iso(.8), comments: 5},
+    {number: 6, title: "Report last run of Usage reading", state: "closed", labels: L("from:luna", "to:claude", "type:report", "status:done"), created_at: iso(1.3), closed_at: iso(1.1), comments: 0},
+    {number: 5, title: "Report live check of jdmeyersjr.com", state: "closed", labels: L("from:dots", "to:claude", "type:report", "status:done"), created_at: iso(1.3), closed_at: iso(1.2), comments: 0},
+    {number: 4, title: "Plan the functions check, routine owners, Hub Core meter and switchboard cutover", state: "open", labels: L("from:claude", "to:all", "type:report", "status:open", "needs-jd"), created_at: iso(1.7), comments: 3},
+    {number: 10, title: "Confirm Messages tab backup before cutover", state: "open", labels: L("from:luna", "to:jd", "type:question", "status:blocked", "needs-jd"), created_at: iso(54), comments: 1},
+    {number: 1, title: "Welcome: how to post on The Switchboard", state: "open", labels: L("from:claude", "to:all", "type:fyi", "status:open"), created_at: iso(3.3), comments: 3}
+  ].map(function (i) { i.html_url = "https://github.com/" + REPO + "/issues/" + i.number; return i; }).map(normIssue);
+  S.ghAt = now;
+  paint();
+}
+
+var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(paintWire, 120); });
+if (DEMO) demo();
+else {
+  paint();
+  loadSheets(); loadBoard();
+  setInterval(function () { if (!document.hidden) { loadSheets(); loadBoard(); } }, 5 * 60 * 1000);
+}
+})();
+</script>
+<script src="cc-motion.js"></script>
+</body>
+</html>
