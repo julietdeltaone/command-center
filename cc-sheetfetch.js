@@ -288,11 +288,23 @@
     if (_wallT) clearTimeout(_wallT);
     _wallT = setTimeout(function () { _wallT = null; try { if (CC.api && CC.api.tab === "wall" && !document.getElementById("ccsheet")) (CC.softRender || CC.api.render)(); if (CC.paintTopStats) CC.paintTopStats(); } catch (e) {} }, 500);
   }
+  /* Dec 4 2026: save each card's headline (not its drawn graphic) so the Wall can show last visit's
+     numbers at once, without waking every section. */
+  CC.catAnswers = CC.catAnswers || {};
+  var HL_KEY = "cc_headlines_v1", HL = {};
+  try { HL = JSON.parse(localStorage.getItem(HL_KEY) || "{}") || {}; } catch (e) { HL = {}; }
+  Object.keys(HL).forEach(function (n) {
+    var o = HL[n]; if (!o) return;
+    if (o.s) CC.catSummary[n] = {line: o.s.line, placeholder: !!o.s.placeholder, updatedAt: o.s.updatedAt, stats: o.s.stats, hero: null};
+    if (o.a) CC.catAnswers[n] = {answers: o.a.answers, health: o.a.health, updatedAt: o.a.updatedAt};
+  });
+  function saveHL(n, k, v) { try { (HL[n] = HL[n] || {})[k] = v; localStorage.setItem(HL_KEY, JSON.stringify(HL)); } catch (e) {} }
   CC.setCatSummary = function (name, line, placeholder, stats, hero) {
     var sg = sigOf([line, !!placeholder, stats, typeof hero === "function"]), had = CC.catSummary[name];
     CC.catSummary[name] = {line: line, placeholder: !!placeholder, updatedAt: had && _sig["s|" + name] === sg ? had.updatedAt : Date.now(), stats: Array.isArray(stats) ? stats.slice(0, 3) : null, hero: typeof hero === "function" ? hero : null};
     if (_sig["s|" + name] === sg && typeof hero !== "function") return;
     _sig["s|" + name] = sg;
+    var cs = CC.catSummary[name]; saveHL(name, "s", {line: cs.line, placeholder: cs.placeholder, updatedAt: cs.updatedAt, stats: cs.stats});
     wallRepaint();
   };
   /* 2026-11-28 (Wall v3, JD: "the 10 cards should answer questions"): each category's dashboard
@@ -307,6 +319,7 @@
     if (_sig["a|" + name] === sg && CC.catAnswers[name]) return;
     _sig["a|" + name] = sg;
     CC.catAnswers[name] = {answers: (o && o.answers) || [], health: (o && o.health) || null, updatedAt: Date.now()};
+    saveHL(name, "a", CC.catAnswers[name]);
     wallRepaint();
   };
   /* Health of a feed from the time of its newest data: on time = 100, slides to 40 by three

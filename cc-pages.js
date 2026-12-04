@@ -248,14 +248,22 @@
      once per session, so their loaders run and report back (CC.setCatSummary schedules one Wall
      repaint), instead of each tile sitting on "Tap to open" until you'd visited the page. */
   var STATE_COL = {good: "var(--green)", warn: "var(--amber)", watch: "var(--amber)", bad: "var(--red)"};
-  var warmed = false;
+  var warmed = false, warmTimers = [];
+  /* Dec 4 2026 (JD: Business waits for the whole Command Center): the warm-up no longer starts every
+     section at once. It waits a few seconds, runs one section at a time, and stops the moment you
+     leave the Wall, so opening a section never queues behind the others. Headlines saved from the
+     last visit (cc-sheetfetch.js) fill the cards in the meantime. */
   function warmAll(api) {
     if (warmed || !CC.catPages) return; warmed = true;
-    Object.keys(CC.catPages).forEach(function (name, i) {
-      var key = name.replace(/[^A-Za-z0-9]/g, "");
-      if (!CC.views[key]) return;
-      setTimeout(function () { try { CC.views[key](api); } catch (e) { console.warn("[wall] warm " + name + " failed", e); } }, 60 * i);
-    });
+    var names = Object.keys(CC.catPages).filter(function (n) { return CC.views[n.replace(/[^A-Za-z0-9]/g, "")]; });
+    var i = 0;
+    function next() {
+      var a = CC.api || api; if (i >= names.length || !a || a.tab !== "wall") return;
+      var name = names[i++], key = name.replace(/[^A-Za-z0-9]/g, "");
+      try { CC.views[key](api); } catch (e) { console.warn("[wall] warm " + name + " failed", e); }
+      warmTimers.push(setTimeout(next, 700));
+    }
+    warmTimers.push(setTimeout(next, 3000));
   }
   function buildGauge(BS, g, color) {
     var st = BS.laneStatus(g), layers = BS.layerStatus ? BS.layerStatus(g) : [];
