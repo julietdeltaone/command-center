@@ -246,12 +246,13 @@
     "Personal": "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z M4.5 21a7.5 7.5 0 0 1 15 0",
     "Hub Core / Admin": "M4 4h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M19 8h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-2-2v-1",
     "Records & Files": "M3 5h18v4H3z M4 9v10h16V9 M9.5 13h5",
+    "Watchtower": "M3 12s3.5-6.5 9-6.5S21 12 21 12s-3.5 6.5-9 6.5S3 12 3 12z M12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z",
     "Local / CENTCOM": "M12 21s7-7.6 7-12.4A7 7 0 0 0 5 8.6C5 13.4 12 21 12 21z M12 11.3a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z"
   };
   CC.catColor = {
     "Health": "#6bbf59", "Business": "#5b9bd5", "Social": "#d583c9", "Finance": "#e0b23e",
     "Clarkson": "#8d6fd1", "Uber / Taxi": "#4fbfb0", "Personal": "#d98c5f",
-    "Hub Core / Admin": "#8a93a6", "Records & Files": "#5fb0d9", "Local / CENTCOM": "#c96a6a"
+    "Hub Core / Admin": "#8a93a6", "Watchtower": "#e0b23e", "Records & Files": "#5fb0d9", "Local / CENTCOM": "#c96a6a"
   };
   CC.catIconSvg = function (name, size) {
     var d = CC.catIcon[name];

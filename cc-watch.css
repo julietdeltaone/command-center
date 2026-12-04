@@ -1,0 +1,54 @@
+/* Command Center: Watchtower (cc-watch.js). Owner: Atlas (claude). Dec 3 2026. Scoped under .wtx. */
+.wtx{display:flex;flex-direction:column;gap:var(--gap,18px);min-height:0}
+.wtx-sub{font-size:12.5px;color:var(--muted);letter-spacing:.03em;align-self:center}
+.wtx-body{display:flex;flex-direction:column;gap:14px;min-height:0;flex:1}
+.wtx-empty{color:var(--muted);text-align:center;padding:60px 10px;font-size:13px}
+.wtx-top{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,.8fr)) minmax(0,1.3fr);gap:12px}
+.wtx-hero,.wtx-kpi,.wtx-next{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:12px 16px;display:flex;align-items:center;gap:14px}
+.wtx-hero b{font-size:var(--fs-num-lg,28px);letter-spacing:-.03em;display:block;line-height:1}
+.wtx-hero span,.wtx-kpi span,.wtx-next span{font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.wtx-hero.good b{color:var(--green)} .wtx-hero.warn b{color:var(--amber)} .wtx-hero.bad b{color:var(--red,#ff6b6b)}
+.wtx-ring{flex:none}.wtx-rt{fill:none;stroke:var(--line);stroke-width:9}.wtx-rv{fill:none;stroke-width:9;stroke-linecap:round}
+.wtx-ring.good .wtx-rv{stroke:var(--green)}.wtx-ring.warn .wtx-rv{stroke:var(--amber)}.wtx-ring.bad .wtx-rv{stroke:var(--red,#ff6b6b)}
+.wtx-kpi{flex-direction:column;align-items:flex-start;justify-content:center;gap:6px}
+.wtx-kpi b{font-size:var(--fs-num-lg,28px);font-weight:700;letter-spacing:-.03em;line-height:1}
+.wtx-kpi.warn{border-color:color-mix(in srgb,var(--amber) 60%,transparent)} .wtx-kpi.warn b{color:var(--amber)}
+.wtx-kpi.bad{border-color:color-mix(in srgb,var(--red,#ff6b6b) 60%,transparent)} .wtx-kpi.bad b{color:var(--red,#ff6b6b)}
+.wtx-next{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+.wtx-next b{font-size:22px;letter-spacing:-.02em}.wtx-next small{color:var(--muted);font-size:11px}
+.wtx-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0}
+.wtx-col{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.wtx-ch{display:flex;align-items:center;gap:10px}.wtx-ch h3{margin:0;font-size:16px}.wtx-ch small{color:var(--muted);font-size:11.5px}
+.wtx-mono{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:12px;font-weight:700;color:#0b0d18;background:var(--muted);flex:none}
+.wtx-mono.claude{background:var(--accent)}.wtx-mono.luna{background:var(--violet)}.wtx-mono.argus{background:var(--cyan)}
+.wtx-keep{border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--inset);display:flex;flex-direction:column;gap:2px}
+.wtx-keep small{color:var(--muted);font-size:11.5px}
+.wtx-kt{display:flex;align-items:center;gap:8px;font-size:13px}
+.wtx-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;display:inline-block}
+.good>.wtx-kt .wtx-dot,.wtx-row.good .wtx-dot{background:var(--green)}.warn>.wtx-kt .wtx-dot,.wtx-row.warn .wtx-dot,.wtx-row.never .wtx-dot{background:var(--amber)}.bad>.wtx-kt .wtx-dot,.wtx-row.bad .wtx-dot{background:var(--red,#ff6b6b)}
+.wtx-lab{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.wtx-strip{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+.wtx-sq{height:14px;border-radius:4px;background:var(--muted);opacity:.9}
+.wtx-sq.good{background:var(--green)}.wtx-sq.warn{background:var(--amber)}.wtx-sq.bad{background:var(--red,#ff6b6b)}.wtx-sq.none,.wtx-sq.idle{background:transparent;border:1px dashed var(--line)}
+.wtx-meter{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}
+.wtx-meter u{background:var(--green);display:block}.wtx-meter em{background:var(--amber);display:block}
+.wtx-mt{font-size:12px;color:var(--muted)}
+.wtx-list{display:flex;flex-direction:column;gap:6px;min-height:0}
+.wtx-row{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12.5px;background:var(--inset)}
+.wtx-row b{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wtx-row small{color:var(--muted);font-size:11px}
+.wtx-more{font-size:11px;color:var(--muted);padding-left:4px}
+.wtx-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px}
+.wtx-panel{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.wtx-panel h4{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.wtx-al{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12.5px;color:var(--text);text-decoration:none;background:var(--inset)}
+.wtx-al .wtx-dot{background:var(--amber)} .wtx-al.jd{border-color:color-mix(in srgb,var(--amber) 60%,transparent)}
+.wtx-al b{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wtx-al small{color:var(--muted);font-size:11px}
+.wtx-ok{color:var(--green);font-size:12.5px}
+.wtx-map{display:flex;flex-direction:column;gap:8px}
+.wtx-mg{display:flex;align-items:center;gap:10px}.wtx-mg small{width:44px;color:var(--muted);font-size:11px;flex:none}
+.wtx-cells{display:flex;flex-wrap:wrap;gap:4px}
+.wtx-c{width:12px;height:12px;border-radius:3px;display:inline-block;background:var(--muted)}
+.wtx-c.good{background:var(--green)}.wtx-c.warn{background:var(--amber)}.wtx-c.bad{background:var(--red,#ff6b6b)}.wtx-c.never{background:transparent;border:2px solid var(--amber);box-sizing:border-box}.wtx-c.idle{background:transparent;border:1px dashed var(--muted);box-sizing:border-box}
+.wtx-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--muted)}.wtx-leg span{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:1100px){.wtx-top{grid-template-columns:repeat(3,minmax(0,1fr))}.wtx-hero{grid-column:1/-1}.wtx-next{grid-column:1/-1}.wtx-cols,.wtx-bottom{grid-template-columns:1fr}}
+@media (max-width:760px){.wtx-top{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wtx-kpi{padding:10px 12px}}
