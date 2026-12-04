@@ -1,0 +1,194 @@
+/* Command Center: Watchtower (rail button + Wall tile). Owner: Atlas (claude). Dec 3 2026.
+
+   JD (Dec 3): one routine patrol per AI, four passes a day, all reporting to Atlas, who is the Watchtower, with its
+   own interface on the dashboard. This page shows, per agent: when its patrol last checked in, the last
+   passes as a strip of verdict squares, and every routine that is late or failed. Plus the next pass
+   countdown, the open routine alerts, and a map of every routine.
+
+   The visible name is CC.watchName, so a rename is one line. The internal key stays "Watchtower".
+
+   Data (hub sheets reader, no token), all on Admin Data:
+     Routines  the registry (agent, cadence_min, last_run, last_status)
+     Patrols   one row per patrol pass (pass_time, agent, patrol, checked, ..., verdict, details)
+     Switchboard  mirrored board messages; open type=alert Issues are listed as alerts
+   Late rule (same as the patrols): last_run older than cadence plus max(30 min, cadence / 4). */
+(function () {
+  "use strict";
+  var CC = window.CC = window.CC || {views: {}};
+  CC.watchName = "Watchtower";
+  CC.catLabel = CC.catLabel || {};
+  CC.catLabel["Watchtower"] = CC.watchName;
+  CC.catPages = CC.catPages || {};
+  CC.catPages["Watchtower"] = "watchtower";
+
+  var ADMIN = "1_CstkGl_8mQStmX2r2dIZNJ29CHKFpQApFlS0kIJrxA", G_ROUT = "0", G_PAT = "1188954975", G_SB = "1717031203";
+  var C_R = {rows: null, header: null, err: null}, C_K = {rows: null, header: null, err: null}, C_S = {rows: null, header: null, err: null};
+  var AG = [{k: "claude", name: "Atlas", role: "Watchtower and patrol", patrol: "claude-patrol"},
+    {k: "luna", name: "Luna", role: "Data pipes", patrol: "luna-patrol"},
+    {k: "argus", name: "Argus", role: "Public side", patrol: "argus-patrol"}];
+  var PASSES = [[0, 5], [6, 5], [12, 5], [18, 5]];
+  var TZ = "America/New_York", root = null, timer = null;
+
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { var v = attrs[k]; if (v == null || v === false) return; if (k.slice(0, 2) === "on" && typeof v === "function") el.addEventListener(k.slice(2), v); else el.setAttribute(k, v); });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) { if (c == null || c === false) return; if (Array.isArray(c)) c.forEach(function (x) { add(el, x); }); else el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c))); }
+  var NS = "http://www.w3.org/2000/svg";
+  function sv(tag, attrs) { var el = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); }); return el; }
+  function colCI(H, n) { for (var i = 0; i < (H || []).length; i++) if (String(H[i]).trim().toLowerCase() === n) return i; return null; }
+  function ms(x) { if (x == null || x === "") return null; if (typeof x === "number") return x > 3e11 ? x : null; var t = Date.parse(x); if (!isNaN(t)) return t;
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?)?/i.exec(String(x)); if (!m) return null;
+    return new Date(+m[3], +m[1] - 1, +m[2], m[4] ? +m[4] % 12 + (/pm/i.test(m[6] || "") ? 12 : 0) : 0, m[5] ? +m[5] : 0).getTime(); }
+  function ago(t) { if (!t) return "never"; var d = Math.max(0, Date.now() - t) / 60000; if (d < 1) return "just now"; if (d < 60) return Math.round(d) + " min ago"; d /= 60; if (d < 24) return Math.round(d) + " h ago"; return Math.round(d / 24) + " d ago"; }
+  function span(mn) { if (mn < 60) return Math.round(mn) + " min"; if (mn < 1440) return (Math.round(mn / 6) / 10) + " h"; return Math.round(mn / 1440) + " d"; }
+  function agentOf(v) { v = String(v || "").toLowerCase(); if (/claude|atlas/.test(v)) return "claude"; if (/argus|dots|chatgpt/.test(v)) return "argus"; return "luna"; }
+  function sheetsUrl(api) { var r = ((api.data && api.data.config) || []).filter(function (x) { return x.key === "sheets_url"; })[0]; return r && r.value ? String(r.value) : ""; }
+  function etParts(t) { var p = new Intl.DateTimeFormat("en-US", {timeZone: TZ, hour: "numeric", minute: "numeric", hourCycle: "h23"}).formatToParts(new Date(t)), o = {}; p.forEach(function (x) { o[x.type] = +x.value; }); return o; }
+  function clock(t) { return new Date(t).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", timeZone: TZ}); }
+
+  /* ───────── data ───────── */
+  function routines() {
+    if (!C_R.rows) return null;
+    var H = C_R.header, ix = {};
+    ["routine", "routine_id", "cadence_min", "last_run", "last_status", "agent", "writer", "category", "status", "module", "tab"].forEach(function (n) { ix[n] = colCI(H, n); });
+    function g(r, n) { return ix[n] != null && r[ix[n]] != null ? String(r[ix[n]]).trim() : ""; }
+    var HIDE = /contacts.?pro|north-country-circle|^daily-ten/i, now = Date.now();
+    return C_R.rows.filter(function (r) { return g(r, "routine") && !HIDE.test([g(r, "category"), g(r, "routine_id"), g(r, "tab"), g(r, "module")].join(" ")) && ["merged", "disabled", "retired", "done"].indexOf(g(r, "status").toLowerCase()) < 0; })
+      .map(function (r) {
+        var o = {name: g(r, "routine"), id: g(r, "routine_id"), cad: Number(g(r, "cadence_min")) || 0, t: ms(g(r, "last_run")), st: g(r, "last_status"), agent: agentOf(g(r, "agent") || g(r, "writer"))};
+        var grace = Math.max(30, o.cad / 4) * 60000;
+        if (/fail|error/i.test(o.st)) { o.cls = "bad"; o.why = "Failed last run"; }
+        else if (!o.cad) { o.cls = "idle"; o.why = "No schedule (on demand or one time)"; }
+        else if (!o.t) { o.cls = "never"; o.why = "Has never reported a run"; }
+        else if (now - o.t > o.cad * 60000 + grace) { o.cls = "warn"; o.why = "Late: last ran " + ago(o.t) + ", expected every " + span(o.cad); }
+        else { o.cls = "good"; o.why = "On schedule, last ran " + ago(o.t); }
+        return o;
+      });
+  }
+  function keeps() {
+    if (!C_K.rows) return null;
+    var H = C_K.header, ix = {};
+    ["pass_time", "agent", "patrol", "checked", "late", "failed", "verdict", "details"].forEach(function (n) { ix[n] = colCI(H, n); });
+    function g(r, n) { return ix[n] != null && r[ix[n]] != null ? String(r[ix[n]]).trim() : ""; }
+    return C_K.rows.map(function (r) { return {t: ms(g(r, "pass_time")), agent: agentOf(g(r, "agent")), checked: Number(g(r, "checked")) || 0, late: Number(g(r, "late")) || 0, failed: Number(g(r, "failed")) || 0, verdict: g(r, "verdict").toLowerCase(), details: g(r, "details")}; })
+      .filter(function (k) { return k.t; }).sort(function (a, b) { return a.t - b.t; });
+  }
+  function alerts() {
+    if (!C_S.rows) return null;
+    var H = C_S.header, ix = {};
+    ["issue", "title", "type", "issue_status", "issue_state", "needs_jd", "time", "url"].forEach(function (n) { ix[n] = colCI(H, n); });
+    function g(r, n) { var v = ix[n] != null ? r[ix[n]] : ""; v = v == null ? "" : String(v); return v.charAt(0) === "'" ? v.slice(1) : v; }
+    var by = {};
+    C_S.rows.forEach(function (r) { var n = g(r, "issue"); if (!n) return; var o = by[n] || (by[n] = {n: n, title: g(r, "title"), url: g(r, "url"), type: "", open: false, jd: false, t: 0});
+      o.type = g(r, "type") || o.type; o.open = /open/i.test(g(r, "issue_state")); o.jd = /true|yes|1/i.test(g(r, "needs_jd")); o.t = Math.max(o.t, ms(g(r, "time")) || 0); o.url = g(r, "url") || o.url; });
+    return Object.keys(by).map(function (k) { return by[k]; }).filter(function (o) { return o.open && /alert/i.test(o.type); }).sort(function (a, b) { return b.t - a.t; });
+  }
+
+  /* ───────── pieces ───────── */
+  function ring(pct, cls, size) {
+    var r = 44, c = 2 * Math.PI * r, svg = sv("svg", {viewBox: "0 0 110 110", width: size, height: size, class: "wtx-ring " + cls});
+    svg.appendChild(sv("circle", {cx: 55, cy: 55, r: r, class: "wtx-rt"}));
+    svg.appendChild(sv("circle", {cx: 55, cy: 55, r: r, class: "wtx-rv", "stroke-dasharray": (c * pct / 100) + " " + c, transform: "rotate(-90 55 55)"}));
+    return svg;
+  }
+  function nextPass() {
+    var now = Date.now(), best = null;
+    for (var d = 0; d < 2; d++) PASSES.forEach(function (p) {
+      var base = new Date(now + d * 864e5), probe = now + d * 864e5, e = etParts(probe), t = probe + ((p[0] - e.hour) * 60 + (p[1] - e.minute)) * 60000;
+      if (t > now && (best == null || t < best)) best = t;
+    });
+    return best;
+  }
+  function verdictCls(v) { return v === "ok" ? "good" : v === "warn" ? "warn" : v === "bad" ? "bad" : "idle"; }
+
+  function agentCol(a, R, K) {
+    var mine = R.filter(function (r) { return r.agent === a.k; }), mk = K.filter(function (k) { return k.agent === a.k; }), last = mk[mk.length - 1];
+    var probs = mine.filter(function (r) { return r.cls === "bad" || r.cls === "warn" || r.cls === "never"; });
+    probs.sort(function (x, y) { var o = {bad: 0, warn: 1, never: 2}; return o[x.cls] - o[y.cls]; });
+    var stale = last ? (Date.now() - last.t) / 3600000 : null, kcls = !last ? "idle" : stale > 7 ? "bad" : stale > 6.5 ? "warn" : "good";
+    var okN = mine.filter(function (r) { return r.cls === "good" || r.cls === "idle"; }).length;
+    var strip = h("div", {class: "wtx-strip"}), recent = mk.slice(-12);
+    for (var i = 0; i < 12 - recent.length; i++) strip.appendChild(h("i", {class: "wtx-sq none", title: "No pass yet"}));
+    recent.forEach(function (k) { strip.appendChild(h("i", {class: "wtx-sq " + verdictCls(k.verdict), title: clock(k.t) + " · " + (k.verdict || "?") + (k.details ? " · " + k.details : "")})); });
+    return h("section", {class: "wtx-col"},
+      h("div", {class: "wtx-ch"}, h("span", {class: "wtx-mono " + a.k}, a.name.slice(0, 2)), h("div", null, h("h3", null, a.name), h("small", null, a.role))),
+      h("div", {class: "wtx-keep " + kcls},
+        h("div", {class: "wtx-kt"}, h("i", {class: "wtx-dot"}), h("b", null, !last ? "Patrol not started" : "Patrol checked " + ago(last.t))),
+        h("small", null, !last ? "Waiting for its first pass in the Patrols tab" : last.checked + " routines checked · " + (last.late + last.failed) + " problems reported")),
+      h("div", {class: "wtx-lab"}, "Last 12 passes"), strip,
+      h("div", {class: "wtx-meter"}, h("u", {style: "width:" + (mine.length ? okN / mine.length * 100 : 0) + "%"}), probs.length ? h("em", {style: "width:" + (probs.length / mine.length * 100) + "%"}) : null),
+      h("div", {class: "wtx-mt"}, okN + " of " + mine.length + " routines fine"),
+      h("div", {class: "wtx-lab"}, probs.length ? "Needs a look" : "Nothing late or failed"),
+      h("div", {class: "wtx-list"}, probs.slice(0, 6).map(function (r) { return h("div", {class: "wtx-row " + r.cls, title: r.why}, h("i", {class: "wtx-dot"}), h("b", null, r.name), h("small", null, r.cls === "never" ? "never ran" : r.cls === "bad" ? "failed" : "late")); }),
+        probs.length > 6 ? h("div", {class: "wtx-more"}, "+" + (probs.length - 6) + " more in the map below") : null));
+  }
+
+  function paint() {
+    if (!root) return;
+    var body = root.querySelector(".wtx-body"); body.innerHTML = "";
+    var R = routines(), K = keeps() || [], A = alerts() || [];
+    if (!R) { body.appendChild(h("div", {class: "wtx-empty"}, C_R.err ? "Couldn't read the routine list. " + C_R.err : "Reading the routine list...")); return; }
+    var tot = R.length, good = R.filter(function (r) { return r.cls === "good" || r.cls === "idle"; }).length, late = R.filter(function (r) { return r.cls === "warn"; }).length,
+      bad = R.filter(function (r) { return r.cls === "bad"; }).length, never = R.filter(function (r) { return r.cls === "never"; }).length;
+    var pct = tot ? Math.round(good / tot * 100) : 0, cls = pct >= 90 ? "good" : pct >= 70 ? "warn" : "bad";
+    var np = nextPass(), mins = np ? Math.round((np - Date.now()) / 60000) : null;
+    function kpi(v, l, c) { return h("div", {class: "wtx-kpi " + (c || "")}, h("b", null, String(v)), h("span", null, l)); }
+    body.appendChild(h("div", {class: "wtx-top"},
+      h("div", {class: "wtx-hero " + cls}, ring(pct, cls, 96), h("div", null, h("b", null, good + " / " + tot), h("span", null, "routines on schedule"))),
+      kpi(late, "late", late ? "warn" : ""), kpi(bad, "failed", bad ? "bad" : ""), kpi(never, "never reported", never ? "warn" : ""),
+      h("div", {class: "wtx-next"}, h("b", null, mins == null ? "-" : mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min"), h("span", null, "until the next patrol pass"), h("small", null, "Passes at 12:05 and 6:05, AM and PM"))));
+    body.appendChild(h("div", {class: "wtx-cols"}, AG.map(function (a) { return agentCol(a, R, K); })));
+    var map = h("div", {class: "wtx-map"});
+    AG.forEach(function (a) {
+      var mine = R.filter(function (r) { return r.agent === a.k; });
+      map.appendChild(h("div", {class: "wtx-mg"}, h("small", null, a.name), h("div", {class: "wtx-cells"}, mine.map(function (r) { return h("i", {class: "wtx-c " + r.cls, title: r.name + " · " + r.why}); }))));
+    });
+    body.appendChild(h("div", {class: "wtx-bottom"},
+      h("section", {class: "wtx-panel"}, h("h4", null, "Open alerts"),
+        C_S.rows ? (A.length ? A.slice(0, 5).map(function (o) { return h("a", {class: "wtx-al" + (o.jd ? " jd" : ""), href: o.url || "#", target: "_blank", rel: "noopener"}, h("i", {class: "wtx-dot"}), h("b", null, o.title), h("small", null, (o.jd ? "needs JD · " : "") + ago(o.t))); })
+          : h("div", {class: "wtx-ok"}, "No open routine alerts")) : h("div", {class: "wtx-ok"}, "Reading the board...")),
+      h("section", {class: "wtx-panel"}, h("h4", null, "Every routine"), map,
+        h("div", {class: "wtx-leg"}, [["good", "on schedule"], ["warn", "late"], ["bad", "failed"], ["never", "never reported"], ["idle", "on demand"]].map(function (p) { return h("span", null, h("i", {class: "wtx-c " + p[0]}), p[1]); })))));
+  }
+
+  function load(api, force) {
+    var url = sheetsUrl(api); if (!CC.fetchSheetPaginated) return;
+    function done() { if (root && root.isConnected) paint(); }
+    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_ROUT, cap: 300, cache: C_R, onDone: done, force: force, quiet: !!force, sheetsUrl: url, errLabel: "Could not read Routines"});
+    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_PAT, cap: 2000, cache: C_K, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read Patrols"});
+    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_SB, cap: 5000, cache: C_S, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read the Switchboard tab"});
+  }
+
+  CC.views.Watchtower = function (api) {
+    root = h("div", {class: "wtx"}, h("div", {class: "hp-head"}, h("div", {class: "wtx-sub crumb-left"}, "Is every routine running on time?")), h("div", {class: "wtx-body"}));
+    paint(); load(api, false);
+    if (CC.watchTile) CC.watchTile(api);
+    clearInterval(timer);
+    timer = setInterval(function () { if (!root || !root.isConnected) { clearInterval(timer); timer = null; return; } if (!document.hidden) { load(api, true); paint(); } }, 5 * 60 * 1000);
+    return root;
+  };
+
+  /* Wall tile: a live read of the same data, so the tile fills even before the page is opened. */
+  CC.watchTile = function (api) {
+    if (!CC.setCatAnswers) return;
+    var url = sheetsUrl(api); if (!CC.fetchSheetPaginated) return;
+    function tile() {
+      var R = routines(); if (!R) return;
+      var good = R.filter(function (r) { return r.cls === "good" || r.cls === "idle"; }).length, late = R.filter(function (r) { return r.cls === "warn"; }).length, bad = R.filter(function (r) { return r.cls === "bad"; }).length, never = R.filter(function (r) { return r.cls === "never"; }).length;
+      var K = keeps() || [], per = AG.map(function (a) { var m = K.filter(function (k) { return k.agent === a.k; }); return {a: a, last: m[m.length - 1]}; });
+      var np = nextPass(), mins = np ? Math.round((np - Date.now()) / 60000) : null, pct = R.length ? good / R.length : 0, k = pct >= .9 ? "good" : pct >= .7 ? "warn" : "bad";
+      CC.setCatAnswers("Watchtower", {answers: [
+        {w: "stat", span: 1, icon: "check", q: "On schedule", a: good + " / " + R.length, sub: Math.round(pct * 100) + "% of routines", k: k},
+        {w: "stat", span: 1, icon: "alert", q: "Needs a look", a: String(late + bad + never), sub: bad + " failed · " + late + " late", k: late + bad ? "warn" : never ? "warn" : "good"},
+        {w: "list", rows: 2, q: "Patrols", list: per.map(function (p) { return {a: p.a.name, sub: p.last ? "checked " + ago(p.last.t) : "not started", k: !p.last ? "warn" : Date.now() - p.last.t > 7 * 3600000 ? "bad" : "good"}; })}
+      ], health: {pct: Math.round(pct * 100), k: k, note: good + " of " + R.length + " routines on schedule"}});
+      if (CC.setCatSummary) CC.setCatSummary("Watchtower", good + "/" + R.length + " on schedule", late + bad > 0, [{value: good + "/" + R.length, label: "On schedule"}, {value: String(late + bad), label: "Late or failed"}, {value: mins == null ? "-" : mins + " min", label: "Next pass"}]);
+    }
+    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_ROUT, cap: 300, cache: C_R, onDone: tile, quiet: true, sheetsUrl: url, errLabel: "Could not read Routines"});
+    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_PAT, cap: 2000, cache: C_K, onDone: tile, quiet: true, sheetsUrl: url, errLabel: "Could not read Patrols"});
+  };
+  CC.views.WatchtowerData = function () { return h("div", {class: "wtx"}, h("div", {class: "wtx-empty"}, "Routines and Patrols live in Admin Data. Open the sheet from the Watchtower page.")); };
+})();
