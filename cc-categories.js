@@ -1962,12 +1962,13 @@
     if (min >= 40000) return "monthly";
     return "every " + Math.round(min / 1440) + " days";
   }
+  /* Dec 3 (JD): one set of health rules for everything: the Watchtower's. Late = last run older than the
+     cadence plus max(30 min, cadence / 4). A routine with a cadence that has never reported is flagged too. */
   function admHealth(r) {
     if (/fail|error/i.test(r.status)) return {cls: "bad", text: "Failed last run"};
-    /* 2026-11-28: a routine that has never run is waiting for its first scheduled run, not a problem. */
-    if (!r.t) return {cls: "good", text: "Scheduled · first run pending"};
-    if (r.cad && Date.now() - r.t > r.cad * 60000 * 2) return {cls: "warn", text: "Overdue · last ran " + eastern(r.t)};
-    return {cls: "good", text: "Healthy"};
+    if (r.cad && !r.t) return {cls: "warn", text: "Has never reported a run"};
+    if (r.cad && Date.now() - r.t > (r.cad + Math.max(30, r.cad / 4)) * 60000) return {cls: "warn", text: "Late · last ran " + eastern(r.t)};
+    return {cls: "good", text: r.t ? "On schedule" : "No schedule (on demand or one time)"};
   }
   /* Display name for a category (CENTCOM, not the internal "Local / CENTCOM" key the routines use). */
   function CL(c) { return (CC.catLabel && CC.catLabel[c]) || c; }
