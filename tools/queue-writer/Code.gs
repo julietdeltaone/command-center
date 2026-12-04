@@ -1,0 +1,151 @@
+/* CC Queue Writer. Owner: Atlas (claude). Dec 4 2026.
+
+   Lets the Command Center's Growth Queue page change the Marketing sheet's Action Tracker tab.
+   The hub's normal reader is read-only, so edits from the page come here.
+
+   Install: bind this to the Marketing sheet (Extensions > Apps Script), set the Script Property
+   QUEUE_KEY to a long random string, then Deploy > New deployment > Web app,
+   Execute as: Me, Who has access: Anyone. Paste the /exec URL and the key into the
+   Command Center Data sheet's Config tab as queue_write_url and queue_write_key.
+
+   No secrets live in this file. Every request must carry QUEUE_KEY.
+
+   Requests (POST, body is JSON sent as text/plain so the browser skips the CORS preflight):
+     {key, op: "ping"}
+     {key, op: "update", n: <value in the # column>, action: <current Action text, optional safety check>,
+      set: {status, notes, due: "YYYY-MM-DD" | "", area, action, owner}}
+     {key, op: "add", set: {action, area, due, status, notes, owner}}
+   Answers: {ok: true, row: <sheet row>, values: {header: value}} or {ok: false, error}.
+
+   Rules:
+     - Rows are found by the # column, never by position, so sorting the sheet is safe.
+     - Status must be one of STATUSES (the tab's own dropdown list).
+     - Status set to Done fills "Done on" with today if empty; any other status clears it.
+     - "Days left" is a formula column and is never written, except that a new row gets the formula.
+     - An "Owner" column is written only if the tab has one. */
+
+var TAB = "Action Tracker";
+var STATUSES = ["Not started", "In progress", "Done", "Blocked", "Dropped", "Ongoing"];
+var EDITABLE = {status: "Status", notes: "Notes", due: "Due", area: "Area", action: "Action", owner: "Owner"};
+
+function doGet(e) {
+  return out_({ok: true, app: "CC Queue Writer", tab: TAB, note: "POST only for changes"});
+}
+
+function doPost(e) {
+  var req;
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || "{}"); }
+  catch (err) { return out_({ok: false, error: "Bad JSON"}); }
+  var want = PropertiesService.getScriptProperties().getProperty("QUEUE_KEY");
+  if (!want || req.key !== want) return out_({ok: false, error: "Wrong or missing key"});
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return out_({ok: false, error: "Sheet busy, try again"});
+  try {
+    if (req.op === "ping") return out_({ok: true, tab: TAB});
+    if (req.op === "update") return out_(update_(req));
+    if (req.op === "add") return out_(add_(req));
+    return out_({ok: false, error: "Unknown op"});
+  } catch (err) {
+    return out_({ok: false, error: String(err && err.message || err)});
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function sheet_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TAB);
+  if (!sh) throw new Error("Tab not found: " + TAB);
+  return sh;
+}
+
+function header_(sh) {
+  var hd = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
+  var col = {};
+  hd.forEach(function (name, i) { if (name) col[name] = i + 1; });
+  ["#", "Action", "Status"].forEach(function (k) { if (!col[k]) throw new Error("Missing column: " + k); });
+  return {names: hd, col: col};
+}
+
+function findRow_(sh, H, n) {
+  var last = sh.getLastRow(); if (last < 2) return 0;
+  var ids = sh.getRange(2, H.col["#"], last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]).trim() === String(n).trim()) return i + 2;
+  return 0;
+}
+
+function cleanText_(v, max) {
+  /* Command Center rule: no emojis anywhere. Strip pictographs and keep it to one line-ish size. */
+  var s = String(v == null ? "" : v).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").trim();
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function dateVal_(v) {
+  if (v === "" || v == null) return "";
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));
+  if (!m) throw new Error("Due must be YYYY-MM-DD");
+  return new Date(+m[1], +m[2] - 1, +m[3]);
+}
+
+function today_() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+function apply_(sh, H, row, set) {
+  Object.keys(set || {}).forEach(function (k) {
+    var name = EDITABLE[k]; if (!name || !H.col[name]) return;
+    var v = set[k], cell = sh.getRange(row, H.col[name]);
+    if (k === "status") {
+      if (STATUSES.indexOf(v) < 0) throw new Error("Status must be one of: " + STATUSES.join(", "));
+      cell.setValue(v);
+      if (H.col["Done on"]) {
+        var done = sh.getRange(row, H.col["Done on"]);
+        if (v === "Done") { if (!done.getValue()) done.setValue(today_()).setNumberFormat("mmm d, yyyy"); }
+        else done.clearContent();
+      }
+    } else if (k === "due") {
+      var dv = dateVal_(v);
+      if (dv === "") cell.clearContent(); else cell.setValue(dv).setNumberFormat("mmm d, yyyy");
+    } else {
+      cell.setValue(cleanText_(v, k === "notes" ? 500 : 200));
+    }
+  });
+}
+
+function rowOut_(sh, H, row) {
+  var vals = sh.getRange(row, 1, 1, H.names.length).getDisplayValues()[0], o = {};
+  H.names.forEach(function (name, i) { if (name) o[name] = vals[i]; });
+  return {ok: true, row: row, values: o};
+}
+
+function update_(req) {
+  var sh = sheet_(), H = header_(sh);
+  var row = findRow_(sh, H, req.n);
+  if (!row) return {ok: false, error: "No row with # " + req.n};
+  if (req.action) {
+    var cur = String(sh.getRange(row, H.col["Action"]).getValue()).trim();
+    if (cur.slice(0, 40) !== String(req.action).trim().slice(0, 40)) return {ok: false, error: "Row " + req.n + " changed in the sheet. Reload and try again."};
+  }
+  apply_(sh, H, row, req.set);
+  SpreadsheetApp.flush();
+  return rowOut_(sh, H, row);
+}
+
+function add_(req) {
+  var set = req.set || {};
+  if (!cleanText_(set.action, 200)) return {ok: false, error: "Action is required"};
+  var sh = sheet_(), H = header_(sh);
+  var last = sh.getLastRow(), maxN = 0;
+  if (last >= 2) sh.getRange(2, H.col["#"], last - 1, 1).getValues().forEach(function (r) { var x = parseInt(r[0], 10); if (x > maxN) maxN = x; });
+  var row = last + 1;
+  /* Copy the row above so the dropdown, formats and Days left formula come along. */
+  if (last >= 2) sh.getRange(last, 1, 1, H.names.length).copyTo(sh.getRange(row, 1, 1, H.names.length));
+  H.names.forEach(function (name, i) { if (name && name !== "Days left") sh.getRange(row, i + 1).clearContent(); });
+  sh.getRange(row, H.col["#"]).setValue(maxN + 1);
+  if (!set.status) set.status = "Not started";
+  apply_(sh, H, row, set);
+  SpreadsheetApp.flush();
+  return rowOut_(sh, H, row);
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

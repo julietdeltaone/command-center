@@ -395,7 +395,8 @@
   function actionCard(api) {
     var m = actionModel(api), V_ = V();
     var right = h("span", null, A_ACT.readAt ? "Read " + etTime(A_ACT.readAt) + " ET · " : "",
-      h("a", {href: sheetLink(MKT_SHEET, MKT_ACTIONS_GID), target: "_blank", rel: "noopener", class: "bz3-link"}, "Open sheet ↗"));
+      api.go ? h("a", {href: "#/queue", class: "bz3-link", onclick: function (e) { e.preventDefault(); api.go("queue"); }}, "Open queue →") : null, " · ",
+      h("a", {href: sheetLink(MKT_SHEET, MKT_ACTIONS_GID), target: "_blank", rel: "noopener", class: "bz3-link"}, "Sheet ↗"));
     var body;
     if (!m || !m.total) body = h("div", {class: "hc-empty"}, A_ACT.err ? "Not available yet" : m ? "Not available yet" : "Reading tracker…");
     else {
