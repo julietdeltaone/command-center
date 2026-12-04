@@ -31,8 +31,7 @@
     {name: "Health", data: ["health-data"], info: ["health-info"], know: ["health-know"]},
     {name: "Social", data: ["social-data"], info: ["social-info"], know: ["social-know"]},
     {name: "Records & Files", data: ["rec-data"], info: ["rec-info"], know: ["rec-know"]},
-    {name: "Hub Core / Admin", data: ["hubc-data"], info: ["hubc-info"], know: ["hubc-know"]},
-    {name: "Watchtower", data: [], info: [], know: []}
+    {name: "Hub Core / Admin", data: ["hubc-data"], info: ["hubc-info"], know: ["hubc-know"]}
   ];
 
   var S = {byId: {}, err: null, loading: false, at: null, openLane: null, openLayer: null};

@@ -18,8 +18,9 @@
   CC.watchName = "Watchtower";
   CC.catLabel = CC.catLabel || {};
   CC.catLabel["Watchtower"] = CC.watchName;
-  CC.catPages = CC.catPages || {};
-  CC.catPages["Watchtower"] = "watchtower";
+  /* Dec 3 (JD): rail only, no Wall tile (a tile squeezes the ten cards). */
+  CC.subPages = CC.subPages || {};
+  CC.subPages.watchtower = {view: "Watchtower", cat: "Watchtower", back: "wall", label: "Watchtower"};
 
   var ADMIN = "1_CstkGl_8mQStmX2r2dIZNJ29CHKFpQApFlS0kIJrxA", G_ROUT = "0", G_PAT = "1188954975", G_SB = "1717031203";
   var C_R = {rows: null, header: null, err: null}, C_K = {rows: null, header: null, err: null}, C_S = {rows: null, header: null, err: null};
@@ -71,9 +72,9 @@
   function keeps() {
     if (!C_K.rows) return null;
     var H = C_K.header, ix = {};
-    ["pass_time", "agent", "patrol", "checked", "late", "failed", "verdict", "details"].forEach(function (n) { ix[n] = colCI(H, n); });
+    ["pass_time", "agent", "patrol", "checked", "late", "failed", "fixed", "verdict", "details"].forEach(function (n) { ix[n] = colCI(H, n); });
     function g(r, n) { return ix[n] != null && r[ix[n]] != null ? String(r[ix[n]]).trim() : ""; }
-    return C_K.rows.map(function (r) { return {t: ms(g(r, "pass_time")), agent: agentOf(g(r, "agent")), checked: Number(g(r, "checked")) || 0, late: Number(g(r, "late")) || 0, failed: Number(g(r, "failed")) || 0, verdict: g(r, "verdict").toLowerCase(), details: g(r, "details")}; })
+    return C_K.rows.map(function (r) { return {t: ms(g(r, "pass_time")), agent: agentOf(g(r, "agent")), checked: Number(g(r, "checked")) || 0, late: Number(g(r, "late")) || 0, failed: Number(g(r, "failed")) || 0, fixed: g(r, "fixed"), verdict: g(r, "verdict").toLowerCase(), details: g(r, "details")}; })
       .filter(function (k) { return k.t; }).sort(function (a, b) { return a.t - b.t; });
   }
   function alerts() {
@@ -158,6 +159,34 @@
     });
     return map;
   }
+
+  /* How worried should JD be? 0 fine, 1 minor, 2 worth a look, 3 serious. */
+  function worry(r) {
+    if (r.cls === "good" || r.cls === "idle") return {lv: 0, label: "Not worried", why: "Running as expected."};
+    if (r.cls === "never") return {lv: 1, label: "Minor", why: "It has a schedule but has never logged a run. Most likely it was never wired to report in, not that it is broken."};
+    if (r.cls === "bad") return {lv: 3, label: "Serious", why: "Its last run failed, so whatever it feeds is not updating until someone fixes it."};
+    var late = r.t && r.cad ? (Date.now() - r.t) / (r.cad * 60000) : 0;
+    if (late < 1.5) return {lv: 1, label: "Minor", why: "A little behind schedule. Often a slow run that catches up on its own."};
+    if (late < 4) return {lv: 2, label: "Worth a look", why: "Has missed more than one run. Something may be stuck."};
+    return {lv: 3, label: "Serious", why: "Has missed many runs in a row, so it has probably stopped."};
+  }
+  function meter(w) {
+    var segs = [0, 1, 2, 3].map(function (i) { return h("i", {class: i <= w.lv && w.lv > 0 ? "on l" + w.lv : (w.lv === 0 && i === 0 ? "on l0" : "")}); });
+    return h("div", {class: "wtx-worry l" + w.lv}, h("small", null, "Should we worry?"), h("div", {class: "wtx-wm"}, segs), h("b", null, w.label), h("span", null, w.why));
+  }
+  /* What has been done about it, and by whom: the newest patrol note that names this routine. */
+  function remedy(r) {
+    var K = keeps(), key = [r.id, r.name].filter(Boolean).map(function (x) { return x.toLowerCase(); });
+    if (K) for (var i = K.length - 1; i >= 0; i--) {
+      var k = K[i], txt = (k.details + " " + k.fixed).toLowerCase();
+      if (key.some(function (x) { return txt.indexOf(x) >= 0; })) {
+        var who = AG.filter(function (a) { return a.k === k.agent; })[0];
+        var line = k.details.split(/[.;\n]/).filter(function (p) { return key.some(function (x) { return p.toLowerCase().indexOf(x) >= 0; }); })[0] || k.details;
+        return {who: who ? who.name : "Patrol", t: k.t, text: line.trim().slice(0, 220)};
+      }
+    }
+    return null;
+  }
   function detail(R) {
     var r = SEL ? R.filter(function (x) { return (x.id || x.name) === SEL; })[0] : null, np = nextPass();
     if (!r) return h("div", {class: "wtx-detail idle"}, h("small", null, "Tap any dot to see that routine: when it last ran, how often it should, and who is handling it."));
@@ -167,12 +196,17 @@
       h("div", {class: "wtx-dh"}, h("i", {class: "wtx-dot"}), h("b", null, r.name), h("span", {class: "wtx-chip"}, own)),
       h("div", {class: "wtx-dg"}, h("div", null, h("small", null, "State"), h("b", null, r.why)), h("div", null, h("small", null, "Last ran"), h("b", null, r.t ? ago(r.t) + " (" + clock(r.t) + ")" : "never")),
         h("div", null, h("small", null, "Should run"), h("b", null, r.cad ? "every " + span(r.cad) : "on demand or one time")), h("div", null, h("small", null, "Next due"), h("b", null, due ? (due < Date.now() ? "overdue since " + clock(due) : clock(due)) : "-"))),
-      h("div", {class: "wtx-how"}, how));
+      meter(worry(r)),
+      (function () {
+        var m = remedy(r), good = r.cls === "good" || r.cls === "idle";
+        if (m) return h("div", {class: "wtx-act"}, h("small", null, "Action taken"), h("b", null, m.who + " · " + ago(m.t)), h("span", null, m.text));
+        return h("div", {class: "wtx-act none"}, h("small", null, "Action taken"), h("b", null, good ? "None needed" : "None yet"), h("span", null, good ? "" : how));
+      })());
   }
 
   function load(api, force) {
     var url = sheetsUrl(api); if (!CC.fetchSheetPaginated) return;
-    function done() { if (root && root.isConnected) paint(); }
+    function done() { if (root && root.isConnected) paint(); notify(); }
     CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_ROUT, cap: 300, cache: C_R, onDone: done, force: force, quiet: !!force, sheetsUrl: url, errLabel: "Could not read Routines"});
     CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_PAT, cap: 2000, cache: C_K, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read Patrols"});
     CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_SB, cap: 5000, cache: C_S, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read the Switchboard tab"});
@@ -181,30 +215,45 @@
   CC.views.Watchtower = function (api) {
     root = h("div", {class: "wtx"}, h("div", {class: "hp-head"}, h("div", {class: "wtx-sub crumb-left"}, "Is every routine running on time?")), h("div", {class: "wtx-body"}));
     paint(); load(api, false);
-    if (CC.watchTile) CC.watchTile(api);
     clearInterval(timer);
     timer = setInterval(function () { if (!root || !root.isConnected) { clearInterval(timer); timer = null; return; } if (!document.hidden) { load(api, true); paint(); } }, 5 * 60 * 1000);
     return root;
   };
 
-  /* Wall tile: a live read of the same data, so the tile fills even before the page is opened. */
-  CC.watchTile = function (api) {
-    if (!CC.setCatAnswers) return;
-    var url = sheetsUrl(api); if (!CC.fetchSheetPaginated) return;
-    function tile() {
-      var R = routines(); if (!R) return;
-      var good = R.filter(function (r) { return r.cls === "good" || r.cls === "idle"; }).length, late = R.filter(function (r) { return r.cls === "warn"; }).length, bad = R.filter(function (r) { return r.cls === "bad"; }).length, never = R.filter(function (r) { return r.cls === "never"; }).length;
-      var K = keeps() || [], per = AG.map(function (a) { var m = K.filter(function (k) { return k.agent === a.k; }); return {a: a, last: m[m.length - 1]}; });
-      var np = nextPass(), mins = np ? Math.round((np - Date.now()) / 60000) : null, pct = R.length ? good / R.length : 0, k = pct >= .9 ? "good" : pct >= .7 ? "warn" : "bad";
-      CC.setCatAnswers("Watchtower", {answers: [
-        {w: "stat", span: 1, icon: "check", q: "On schedule", a: good + " / " + R.length, sub: Math.round(pct * 100) + "% of routines", k: k},
-        {w: "stat", span: 1, icon: "alert", q: "Needs a look", a: String(late + bad + never), sub: bad + " failed · " + late + " late", k: late + bad ? "warn" : never ? "warn" : "good"},
-        {w: "list", rows: 2, q: "Patrols", list: per.map(function (p) { return {a: p.a.name, sub: p.last ? "checked " + ago(p.last.t) : "not started", k: !p.last ? "warn" : Date.now() - p.last.t > 7 * 3600000 ? "bad" : "good"}; })}
-      ], health: {pct: Math.round(pct * 100), k: k, note: good + " of " + R.length + " routines on schedule"}});
-      if (CC.setCatSummary) CC.setCatSummary("Watchtower", good + "/" + R.length + " on schedule", late + bad > 0, [{value: good + "/" + R.length, label: "On schedule"}, {value: String(late + bad), label: "Late or failed"}, {value: mins == null ? "-" : mins + " min", label: "Next pass"}]);
-    }
-    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_ROUT, cap: 300, cache: C_R, onDone: tile, quiet: true, sheetsUrl: url, errLabel: "Could not read Routines"});
-    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_PAT, cap: 2000, cache: C_K, onDone: tile, quiet: true, sheetsUrl: url, errLabel: "Could not read Patrols"});
-  };
+
+  /* ───────── shared with the rail meter and the top bar ───────── */
+  var subs = [], booted = false;
+  function notify() { updatePill(); subs.forEach(function (f) { try { f(); } catch (e) {} }); }
+  /* The one set of routine health rules (rail meter, top bar pill and this page all read it). */
+  CC.watchRoutines = function () { return routines(); };
+  CC.watchSelect = function (id) { SEL = id || null; if (CC.go) CC.go("watchtower"); };
+  CC.watchEnsure = function (cb) { if (cb && subs.indexOf(cb) < 0) subs.push(cb); bootLoad(); };
+  function bootLoad() {
+    if (booted) return;
+    (function wait(n) {
+      if (CC.api && CC.api.data) { booted = true; load(CC.api, false); setInterval(function () { if (!document.hidden) load(CC.api, true); }, 5 * 60 * 1000); return; }
+      if (n < 90) setTimeout(function () { wait(n + 1); }, 1000);
+    })(0);
+  }
+  var pill = null;
+  function mountPill() {
+    if (pill) return;
+    var host = document.querySelector(".tb-status"); if (!host) return;
+    pill = h("button", {type: "button", class: "wt-pill off", id: "wtpill", title: "Watchtower: routines on schedule", onclick: function () { if (CC.go) CC.go("watchtower"); }}, h("i", {class: "wt-dot"}), h("b", null, ""), h("span", null, "on schedule"));
+    host.insertBefore(pill, host.firstChild);
+  }
+  function updatePill() {
+    mountPill(); if (!pill) return;
+    var R = routines(); if (!R || !R.length) return;
+    var good = R.filter(function (r) { return r.cls === "good" || r.cls === "idle"; }).length, pct = Math.round(good / R.length * 100);
+    pill.className = "wt-pill " + (pct >= 90 ? "good" : pct >= 70 ? "warn" : "bad");
+    pill.querySelector("b").textContent = pct + "%";
+    pill.title = "Watchtower: " + good + " of " + R.length + " routines on schedule. Click to open.";
+  }
+  (function init() {
+    if (!document.body || document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init, {once: true}); return; }
+    setTimeout(function () { mountPill(); bootLoad(); }, 600);
+  })();
+
   CC.views.WatchtowerData = function () { return h("div", {class: "wtx"}, h("div", {class: "wtx-empty"}, "Routines and Patrols live in Admin Data. Open the sheet from the Watchtower page.")); };
 })();
