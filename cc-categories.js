@@ -1904,6 +1904,30 @@
   var GUIDE_GID = "320156294", ROUT_GID = "0", RUNLOG_GID = "783423352";
   var ROUT_CACHE = {rows: null, header: null, err: null, loading: false};
   var RUNLOG_CACHE = {rows: null, header: null, err: null, loading: false};
+  /* Dec 3 (JD, switchboard #4): three-agent meter on the Admin landing. Usage tab rows carry a writer
+     (muse = Luna, claude, argus), percent (Luna only), level (Claude: low/medium/high workload, no meter
+     by JD's choice) and source (measured / estimate / not measured). */
+  var USAGE_GID = "1498689954";
+  var USAGE_CACHE = {rows: null, header: null, err: null, loading: false};
+  var AGENTS = [
+    {k: "claude", name: "Claude", role: "Build and checks", usage: "claude-workload-log"},
+    {k: "luna", name: "Luna", role: "Data pipes", usage: "usage-reading"},
+    {k: "argus", name: "Argus", role: "Public side", usage: "argus-usage-report"}];
+  function agentOf(v) {
+    v = String(v || "").toLowerCase();
+    if (/claude|atlas/.test(v)) return "claude";
+    if (/argus|dots/.test(v)) return "argus";
+    return "luna";
+  }
+  function usageRows(agent) {
+    if (!USAGE_CACHE.rows) return [];
+    var H = USAGE_CACHE.header, iT = colCI(H, "read_time"), iP = colCI(H, "percent"), iR = colCI(H, "reset_time"), iW = colCI(H, "writer"),
+      iL = colCI(H, "level"), iS = colCI(H, "source"), iN = colCI(H, "note");
+    return USAGE_CACHE.rows.map(function (r) {
+      return {t: ms(r[iT]), pct: iP != null && r[iP] !== "" && r[iP] != null ? Number(r[iP]) : null, reset: iR != null ? ms(r[iR]) : null,
+        who: agentOf(iW != null ? r[iW] : ""), level: iL != null ? String(r[iL] || "").toLowerCase() : "", src: iS != null ? String(r[iS] || "") : "", note: iN != null ? String(r[iN] || "") : ""};
+    }).filter(function (u) { return u.t && u.who === agent; }).sort(function (a, b) { return b.t - a.t; });
+  }
   var CATS = ["Business", "Social", "Finance", "Clarkson", "Uber / Taxi", "Hub Core / Admin", "Records & Files", "Personal", "Local / CENTCOM", "Health"];
   /* ADM.section: null = the Admin landing (folder picker), "routines" or "queue" once JD taps in. */
   var ADM = {cat: null, rid: null, section: null, open: {}};
@@ -1949,7 +1973,7 @@
     if (!ROUT_CACHE.rows) return [];
     var H = ROUT_CACHE.header, ix = {};
     ["routine", "cadence_min", "last_run", "last_status", "last_output_count", "writer", "routine_id", "category", "description", "frequency",
-     "tab", "module", "feeds_hub", "feeds_to", "why_not_in_hub", "runs_on", "status", "notes"].forEach(function (n) { ix[n] = colCI(H, n); });
+     "tab", "module", "feeds_hub", "feeds_to", "why_not_in_hub", "runs_on", "status", "notes", "agent"].forEach(function (n) { ix[n] = colCI(H, n); });
     function g(row, n) { return ix[n] != null && row[ix[n]] != null ? String(row[ix[n]]).trim() : ""; }
     /* 2026-11-28: same hide rule as the main data API: merged, disabled, retired or done rows are left out. */
     /* Dec 1 (JD): Contacts Pro is not part of this dashboard, so its routines are left out everywhere. */
@@ -1959,7 +1983,7 @@
         cat: g(r, "category") || "Unsorted", desc: g(r, "description"), freq: g(r, "frequency"), cad: Number(g(r, "cadence_min")) || 0,
         t: ms(g(r, "last_run")), status: g(r, "last_status"), outputs: g(r, "last_output_count"),
         feeds: g(r, "feeds_hub").toLowerCase(), feedsTo: g(r, "feeds_to"), whyNot: g(r, "why_not_in_hub"), runsOn: g(r, "runs_on"),
-        life: g(r, "status"), notes: g(r, "notes")};
+        life: g(r, "status"), notes: g(r, "notes"), agent: agentOf(g(r, "agent") || g(r, "writer"))};
       o.h = admHealth(o);
       return o;
     });
@@ -2201,7 +2225,59 @@
           breakdown("Open tasks by area", T.map(function (o) { return o.area; }), bands.now.map(function (o) { return o.area; })))
           : h("div", {class: "hp-mod-ph"}, h("b", null, TQ_CACHE.err ? "Couldn't load the task queue" : "Loading the task queue…"), TQ_CACHE.err ? h("span", null, TQ_CACHE.err) : null));
       landing.className = "adm2";
+      landing.appendChild(agentsPanel(R));
       landing.appendChild(rPanel); landing.appendChild(tPanel);
+    }
+
+    /* Three columns, one per agent. Top: that agent's usage. Below: its routines, the usage report pinned
+       first so a missed report can't hide. Header turns amber after 1 h without a report, red after 2 h
+       (Luna and Argus; Claude logs a workload level per work session instead, so it never goes stale). */
+    function agentsPanel(R) {
+      var wrap = h("section", {class: "adm-agents"});
+      AGENTS.forEach(function (a) {
+        var mine = R.filter(function (x) { return x.agent === a.k; });
+        var U = usageRows(a.k), last = U[0], stale = "";
+        if (a.k !== "claude") {
+          var age = last ? Date.now() - last.t : Infinity;
+          stale = age > 7200000 ? "bad" : age > 3600000 ? "warn" : "";
+        }
+        var meter;
+        if (a.k === "claude") {
+          var day = new Date().toLocaleDateString("en-US", {timeZone: "America/New_York"}), rank = {low: 1, medium: 2, high: 3}, lv = 0;
+          U.forEach(function (u) { if (new Date(u.t).toLocaleDateString("en-US", {timeZone: "America/New_York"}) === day) lv = Math.max(lv, rank[u.level] || 0); });
+          meter = h("div", {class: "adm-ag-meter"},
+            h("div", {class: "adm-ag-steps"}, [1, 2, 3].map(function (n) { return h("i", {class: n <= lv ? "on l" + lv : ""}); })),
+            h("span", {class: "adm-ag-cap"}, "Workload today: " + (["none logged", "low", "medium", "high"][lv])));
+        } else if (last && last.pct != null && !isNaN(last.pct)) {
+          var pc = Math.max(0, Math.min(100, last.pct));
+          meter = h("div", {class: "adm-ag-meter"},
+            h("div", {class: "adm-ag-bar"}, h("u", {class: pc >= 85 ? "bad" : pc >= 65 ? "warn" : "", style: "width:" + pc + "%"})),
+            h("span", {class: "adm-ag-cap"}, pc + "% of weekly limit" + (last.reset && last.reset > Date.now() ? " · resets " + relDays(last.reset) : "")));
+        } else {
+          meter = h("div", {class: "adm-ag-meter"},
+            h("div", {class: "adm-ag-bar empty"}),
+            h("span", {class: "adm-ag-cap"}, last ? "Usage not measured" + (last.note ? " · " + last.note : "") : "No usage report yet"));
+        }
+        var pin = mine.filter(function (x) { return x.id === a.usage; });
+        var rest = mine.filter(function (x) { return x.id !== a.usage; }).sort(function (x, y) {
+          var o = {bad: 0, warn: 1, good: 2}; return (o[x.h.cls] - o[y.h.cls]) || x.name.localeCompare(y.name); });
+        var shown = rest.slice(0, 4), more = rest.length - shown.length;
+        function li(x, pinned) {
+          return h("div", {class: "adm-ag-row " + x.h.cls + (pinned ? " pin" : ""), title: x.h.text, onclick: function () { CC.admJump(x.id); }},
+            h("i", {class: "adm-ag-ring"}), h("b", null, x.name), h("span", null, pinned ? "pinned" : cadText(x.cad) || x.freq));
+        }
+        var good = mine.filter(function (x) { return x.h.cls === "good"; }).length, warn = mine.filter(function (x) { return x.h.cls === "warn"; }).length, bad = mine.filter(function (x) { return x.h.cls === "bad"; }).length;
+        wrap.appendChild(h("div", {class: "adm-ag" + (stale ? " " + stale : "")},
+          h("div", {class: "adm-ag-head"}, h("h3", null, a.name), h("small", null, a.role),
+            h("span", {class: "adm-ag-age"}, a.k === "claude" ? (last ? "logged " + ago(last.t) : "") : last ? "report " + ago(last.t) : "no report")),
+          meter,
+          h("div", {class: "adm-ag-list"}, pin.map(function (x) { return li(x, true); }), shown.map(function (x) { return li(x); }),
+            more > 0 ? h("button", {type: "button", class: "adm-ag-more", onclick: function () { ADM.q = ""; ADM.f = "all"; showSection("routines"); }}, "+" + more + " more") : null,
+            !mine.length ? h("div", {class: "adm2-empty"}, ROUT_CACHE.rows ? "No routines yet." : "Loading…") : null),
+          h("div", {class: "adm-ag-foot"}, h("div", {class: "adm2-bar"}, good ? h("i", {class: "adm2-seg good", style: "flex:" + good}) : null, warn ? h("i", {class: "adm2-seg warn", style: "flex:" + warn}) : null, bad ? h("i", {class: "adm2-seg bad", style: "flex:" + bad}) : null),
+            h("span", null, good + " healthy" + (warn ? " · " + warn + " overdue" : "") + (bad ? " · " + bad + " failed" : "")))));
+      });
+      return wrap;
     }
 
     function paintBar(R) {
@@ -2444,6 +2520,7 @@
     if (ADM.jump) { var jp = ADM.jump; ADM.jump = null; showSection("routines"); ADM.rid = jp; paintSheet(); }
     if (!ROUT_CACHE.rows && !ROUT_CACHE.err) loadSheet(ADMIN_DATA, ROUT_GID, api, ROUT_CACHE, onDataChange, 300, "Routines");
     if (!TQ_CACHE.rows && !TQ_CACHE.err) loadSheet(TQ_SHEET, TQ_GID, api, TQ_CACHE, onDataChange, 500, "Task Queue");
+    if (!USAGE_CACHE.rows && !USAGE_CACHE.err) loadSheet(ADMIN_DATA, USAGE_GID, api, USAGE_CACHE, onDataChange, 5000, "Usage", {quiet: true});
     function loadRuns() { if (!RUNLOG_CACHE.rows && !RUNLOG_CACHE.err) loadSheet(ADMIN_DATA, RUNLOG_GID, api, RUNLOG_CACHE, onDataChange, 1500, "RunLog"); }
     if (window.requestIdleCallback) requestIdleCallback(loadRuns, {timeout: 1500}); else setTimeout(loadRuns, 400);
     return page;
