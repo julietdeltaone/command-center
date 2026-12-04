@@ -17,7 +17,7 @@
     health: ["1f1EsQ-qwlJ4U_e7Qv77mUuQfaFov4Ye4rquoGlX6k9w", "Health Data"],
     ledger: ["1q55Fji0zxyxLejxQSXFHguvu3C3hi2Jie4HDzYZ39LM", "Projects and Ledger"],
     pulse: ["1qoVocRUbWy10aXwubXrS6YI6NZaQk_QaDA_QKv523nk", "Business Pulse"],
-    socw: ["1feWx7EtthSFXvQhYej6-vOvowNAvbf58rjCl1nlwZ4g", "Social & Website Watch"],
+    socw: ["1feWx7EtthSFXvQhYej6-vOvowNAvbf58rjCl1nlwZ4g", "Website & Listings Watch"],
     socData: ["1Azc5F5FcXWJjFyqhdz50B8j4szYrwJmv3u5t3bQZKbg", "Social Data"],
     socTracker: ["1FMaZUjc2wp4GAJQMgciyGWtBfVykMbWvFHf2Nn4pJnU", "Social Tracker"],
     fin: ["1-PXlHgh0rrJhhAJZZqaiE9cwDn6LUqxyT_j-5KzxMW0", "Finance Data"],

@@ -1,4 +1,4 @@
-/* Command Center Business page, v6: Projects & Ledger + Competitor Watch + Social & Website Watch.
+/* Command Center Business page, v6: Projects & Ledger + Competitor Watch + Website & Listings Watch.
    Owner: Atlas (claude).
    2026-11-24 (v5): JD's call — the Ledger dashboard is the one CRM from here on. This page never shows
    a per-client table, a drill-down, or anything echoing Ledger detail. Counts, a few totals and
@@ -10,8 +10,8 @@
      · Competitor Watch: its own card, reading the Competitor Watch sheet (Business Data folder,
        tabs Roster + Moves). Until that sheet is registered in Connected Sheets the card falls back to
        the Items rows (tab Business, module Competitors) the sheet was seeded from, and says so.
-     · Social & Website Watch: days since the last post per channel and since the last website
-       update, read from the Social & Website Watch sheet (tabs Channels + Website). Same fallback
+     · Website & Listings Watch: days since the last post per channel and since the last website
+       update, read from the Website & Listings Watch sheet (tabs Channels + Website). Same fallback
        idea: a seeded snapshot, labelled as such, until the sheet is registered.
      · Every tile carries a visual (CC.viz), coloured by state. Competitor dollar figures are masked
        ("[price]"): no dollar amounts from other businesses on the Command Center. */
@@ -326,7 +326,7 @@
     return {node: strip, L: L};
   }
 
-  /* ---------- social & website watch ---------- */
+  /* ---------- website & listings watch (renamed from Social & Website Watch, Dec 3 2026) ---------- */
   /* Seed snapshot (Nov 28): used only until the sheet is registered. LinkedIn date comes from Buffer's
      sent posts; the website date is the last known mention of a site update, marked as a guess. */
   var SOCW_SEED = {
@@ -372,7 +372,7 @@
       m.website.map(socwRow),
       h("div", {class: "hc-legend"}, h("span", null, h("i", {class: "sw", style: "background:var(--green)"}), "on schedule"), h("span", null, h("i", {class: "sw", style: "background:var(--amber)"}), "up to 2× late"), h("span", null, h("i", {class: "sw", style: "background:var(--red)"}), "more than 2× late"), h("span", null, h("i", {class: "sw dash"}), "no data yet")),
       worst && worst.k === "bad" ? h("div", {class: "hc-alarm bad"}, h("i"), h("span", null, worst.name + " has gone " + worst.d + " days without a" + (worst.kind === "post" ? " post" : "n update") + " (goal: every " + worst.target + ").")) : null);
-    return {node: card("Social & Website Watch", right, body, "bz3-c-socw"), model: m};
+    return {node: card("Website & Listings Watch", right, body, "bz3-c-socw"), model: m};
   }
 
   /* ---------- Action plan (growth plan tracker, Marketing sheet, tab Action Tracker) ---------- */
