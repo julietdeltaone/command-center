@@ -24,12 +24,14 @@
   var REPO_URL = "https://github.com/julietdeltaone/the-switchboard";
   var C_ROUT = {rows: null, header: null, err: null}, C_USE = {rows: null, header: null, err: null}, C_SB = {rows: null, header: null, err: null};
   var AGENTS = [
-    {k: "claude", name: "Claude", role: "Build and checks", usage: "claude-workload-log"},
+    {k: "claude", name: "Atlas", role: "Build and checks", usage: "claude-workload-log"},
     {k: "luna", name: "Luna", role: "Meta Muse · data pipes", usage: "usage-reading"},
     {k: "argus", name: "Argus", role: "ChatGPT Dots · public side", usage: "argus-usage-report"}];
-  var NAME = {claude: "Claude", luna: "Luna", dots: "Argus", argus: "Argus", jd: "JD", all: "Everyone"};
+  var NAME = {claude: "Atlas", atlas: "Atlas", luna: "Luna", dots: "Argus", argus: "Argus", jd: "JD", all: "Everyone"};
   var ST = {view: "messages", thread: "feed", filter: "all", status: "all", q: "", focus: null, showAll: {}, mobileOpen: false};
-  var root = null, timer = null, tabsEl = null;
+  var root = null, timer = null, tabsEl = null, admEl = null;
+  /* Opens Agents on one tab; CC.admJump uses it to land on "Routines & tasks" with a routine open. */
+  CC.agentsTab = function (v) { ST.view = v; if (CC.go) CC.go("agents"); };
 
   /* ───────── helpers ───────── */
   function h(tag, attrs) {
@@ -55,10 +57,10 @@
   function dayLabel(t) { var k = dayKey(t); if (k === dayKey(Date.now())) return "Today"; if (k === dayKey(Date.now() - 864e5)) return "Yesterday"; return new Date(t).toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric", timeZone: TZ}); }
   function when(t) { return dayKey(t) === dayKey(Date.now()) ? clock(t) : new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: TZ}); }
   function agentOf(v) { v = String(v || "").toLowerCase(); if (/claude|atlas/.test(v)) return "claude"; if (/argus|dots|chatgpt/.test(v)) return "argus"; return "luna"; }
-  function who(v) { v = String(v || "").toLowerCase().trim(); if (v === "dots" || v === "argus" || v === "chatgpt") return "argus"; if (v === "muse") return "luna"; return v || "jd"; }
+  function who(v) { v = String(v || "").toLowerCase().trim(); if (v === "dots" || v === "argus" || v === "chatgpt") return "argus"; if (v === "muse") return "luna"; if (v === "atlas") return "claude"; return v || "jd"; }
   function cadText(m) { if (!m) return ""; if (m < 60) return "every " + m + " min"; if (m < 1440) return "every " + Math.round(m / 60) + " h"; if (m === 1440) return "daily"; if (m === 10080) return "weekly"; return "every " + Math.round(m / 1440) + " d"; }
   function worst(list) { var r = {bad: 3, warn: 2, good: 1}, w = null; list.forEach(function (x) { if (!w || r[x] > r[w]) w = x; }); return w || "idle"; }
-  function mono(k, big) { k = who(k); return h("span", {class: "agx-mono " + k + (big ? " big" : ""), title: NAME[k] || k}, k === "all" ? "All" : (NAME[k] || k).charAt(0)); }
+  function mono(k, big) { k = who(k); return h("span", {class: "agx-mono " + k + (big ? " big" : ""), title: NAME[k] || k}, k === "all" ? "All" : (NAME[k] || k).slice(0, 2)); }
   function sheetsUrl(api) { var r = ((api.data && api.data.config) || []).filter(function (x) { return x.key === "sheets_url"; })[0]; return r && r.value ? String(r.value) : ""; }
   function icon(d, cls) { var g = s("svg", {viewBox: "0 0 24 24", class: cls || "agx-ic"}); g.appendChild(s("path", {d: d})); return g; }
   var IC = {clock: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2", ext: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
@@ -219,7 +221,7 @@
     [["open", "Open"], ["jd", "Needs JD"], ["all", "All"]].forEach(function (p) { segS.appendChild(h("button", {type: "button", class: ST.status === p[0] ? "on" : "", onclick: function () { ST.status = p[0]; paint(); }}, p[1])); });
     tools.appendChild(segS);
     var who_ = h("div", {class: "agx-who"});
-    [["all", "Everyone"], ["claude", "Claude"], ["luna", "Luna"], ["argus", "Argus"], ["jd", "JD"]].forEach(function (p) {
+    [["all", "Everyone"], ["claude", "Atlas"], ["luna", "Luna"], ["argus", "Argus"], ["jd", "JD"]].forEach(function (p) {
       who_.appendChild(h("button", {type: "button", class: ST.filter === p[0] ? "on" : "", onclick: function () { ST.filter = p[0]; paint(); }}, p[0] !== "all" ? mono(p[0]) : null, p[1]));
     });
     tools.appendChild(who_);
@@ -335,7 +337,7 @@
     box.innerHTML = "";
     var W = Math.max(300, box.clientWidth || 900), narrow = W < 700, threads = B ? B.threads : [];
     var N = {
-      claude: {label: "Claude", sub: "Build and checks", kind: "agent claude"}, luna: {label: "Luna", sub: "Meta Muse", kind: "agent luna"}, argus: {label: "Argus", sub: "ChatGPT Dots", kind: "agent argus"},
+      claude: {label: "Atlas", sub: "Build and checks", kind: "agent claude"}, luna: {label: "Luna", sub: "Meta Muse", kind: "agent luna"}, argus: {label: "Argus", sub: "ChatGPT Dots", kind: "agent argus"},
       switchboard: {label: "The Switchboard", sub: "GitHub Issues"}, ccdata: {label: "Command Center Data", sub: "Google Sheet"}, admin: {label: "Admin Data", sub: "Routines · Usage · Messages"}, watch: {label: "Watch sheets", sub: "Competitor · Social"},
       cc: {label: "Command Center", sub: "This dashboard"}, pulse: {label: "Business Pulse", sub: "Market page"}, site: {label: "jdmeyersjr.com", sub: "Public site"}};
     var order = [["claude", "luna", "argus"], ["switchboard", "ccdata", "admin", "watch"], ["cc", "pulse", "site"]], lanes = ["Agents", "Where they write", "What JD sees"];
@@ -412,16 +414,29 @@
       if (!B) body.appendChild(h("div", {class: "agx-empty big"}, C_SB.err ? "Couldn't read the Switchboard tab in Admin Data. " + C_SB.err : "Reading the conversations..."));
       else body.appendChild(vMessages(B));
     } else if (ST.view === "hub") body.appendChild(vHub(R, U));
+    else if (ST.view === "admin") body.appendChild(admEl || h("div", {class: "agx-empty big"}, "Routines and the Task Queue could not load."));
     else body.appendChild(vWire(R, B));
   }
   CC.views.Agents = function (api) {
     ST.mobileOpen = ST.mobileOpen && window.innerWidth <= 760;
     var tabs = h("div", {class: "agx-seg agx-tabs crumb-left"});
-    [["messages", "Messages"], ["hub", "Hub Core"], ["wire", "How it connects"]].forEach(function (p) {
+    [["messages", "Messages"], ["hub", "Hub Core"], ["admin", "Routines & tasks"], ["wire", "How it connects"]].forEach(function (p) {
       tabs.appendChild(h("button", {type: "button", "data-v": p[0], onclick: function () { ST.view = p[0]; paint(); }}, p[1]));
     });
     tabsEl = tabs;
-    root = h("div", {class: "agx"}, h("div", {class: "hp-head"}, tabs), h("div", {class: "agx-body"}));
+    /* Dec 4 (JD): Agents replaces Hub Core / Admin. The whole Admin view (overview, Routines registry with
+       run history, Task Queue, detail drawers) lives on the "Routines & tasks" tab, built once per visit so
+       a rail-meter jump (CC.admJump) still opens the right routine. Its "Information" page is #agents-data. */
+    admEl = null;
+    try {
+      if (CC.views.HubCoreAdmin) {
+        admEl = CC.views.HubCoreAdmin(api);
+        var ah = admEl.querySelector(":scope > .hp-head"); if (ah) ah.remove();
+        admEl.classList.add("agx-adm");
+      }
+    } catch (e) { console.warn("[agents] admin view failed", e); admEl = null; }
+    var info = h("button", {type: "button", class: "hp-next", onclick: function () { api.go("agents-data"); }}, "Information →");
+    root = h("div", {class: "agx"}, h("div", {class: "hp-head"}, tabs, info), h("div", {class: "agx-body"}));
     paint();
     load(api, false);
     clearInterval(timer);
