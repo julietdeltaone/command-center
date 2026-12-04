@@ -42,7 +42,7 @@
         b.onclick = function () {
           if (g.cls !== "good" && g.worst && CC.admJump) CC.admJump(g.worst.id);
           else if (CC.catPages && CC.catPages[g.cat]) CC.go(CC.catPages[g.cat]);
-          else if (CC.go) CC.go("admin");
+          else if (CC.go) CC.go("agents");
         };
         box.appendChild(b);
       });

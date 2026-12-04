@@ -14,6 +14,7 @@
 .agx-mono.big{width:32px;height:32px;font-size:13px}
 .agx-mono.claude{background:var(--accent)} .agx-mono.luna{background:var(--violet)} .agx-mono.argus{background:var(--cyan)} .agx-mono.jd{background:var(--amber)}
 .agx-mono.all{background:transparent;color:var(--text);border:1px solid var(--line);font-size:7.5px;letter-spacing:.02em}
+.agx-mono{letter-spacing:-.02em}
 .agx-chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:20px;padding:1px 7px;color:var(--muted);white-space:nowrap;line-height:1.5}
 .agx-chip .agx-ic{width:11px;height:11px}
 .agx-chip.st-open{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
@@ -176,5 +177,10 @@
   .agx-kpi{flex-direction:column;gap:4px;padding:10px 12px}
   .agx-kpi b{font-size:22px}
   .agx-wirecard{padding:14px 10px}
-  .agx-tabs button{padding:6px 10px}
+  .agx-tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;width:100%;box-sizing:border-box}
+  .agx-tabs button{padding:7px 8px;border-radius:10px}
 }
+
+/* Dec 4: Admin lives on the Agents "Routines & tasks" tab. The Hub Core tab already shows the three agent columns. */
+.agx-adm .adm-agents{display:none}
+.agx-adm{padding:0}

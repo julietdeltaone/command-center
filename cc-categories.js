@@ -1891,7 +1891,9 @@
   /* ═══════════════════════════════════════════════════════════════════
      7. HUB CORE / ADMIN
      ═══════════════════════════════════════════════════════════════════ */
-  CC.catPages["Hub Core / Admin"] = "admin";
+  /* Dec 4 2026 (JD): the Agents section replaces the Hub Core / Admin page and Wall tile. The lane keeps
+     its name in the sheets; it now opens #agents, whose "Routines & tasks" tab holds this whole Admin view. */
+  CC.catPages["Hub Core / Admin"] = "agents";
 
   /* Admin Data (personal Drive, COMMAND CENTER folder) is the source for routines. The Routines tab is the
      single master registry (one row per routine: A-H run state written by Muse each run, I-R the
@@ -1910,7 +1912,7 @@
   var USAGE_GID = "1498689954";
   var USAGE_CACHE = {rows: null, header: null, err: null, loading: false};
   var AGENTS = [
-    {k: "claude", name: "Claude", role: "Build and checks", usage: "claude-workload-log"},
+    {k: "claude", name: "Atlas", role: "Build and checks", usage: "claude-workload-log"},
     {k: "luna", name: "Luna", role: "Data pipes", usage: "usage-reading"},
     {k: "argus", name: "Argus", role: "Public side", usage: "argus-usage-report"}];
   function agentOf(v) {
@@ -1992,7 +1994,7 @@
      category's data. It reads the Admin Data Routines tab once, quietly, the first time it is needed. */
   CC.routinesList = function () { return admRoutines(); };
   /* Dec 1: the rail meter jumps straight to one routine's detail sheet on the Admin page. */
-  CC.admJump = function (rid) { ADM.jump = rid; CC.go("admin"); };
+  CC.admJump = function (rid) { ADM.jump = rid; if (CC.agentsTab) CC.agentsTab("admin"); else CC.go("agents"); };
   CC.routinesState = function () { return ROUT_CACHE.err ? "error" : ROUT_CACHE.rows ? "ready" : ROUT_CACHE.loading ? "loading" : "idle"; };
   CC.ensureRoutines = function (done) {
     if (ROUT_CACHE.rows || ROUT_CACHE.err || ROUT_CACHE.loading || !CC.api || !CC.api.data) return;
@@ -2122,7 +2124,7 @@
 
     function folderBack(title) {
       return h("div", {class: "adm-folder-head"},
-        h("button", {type: "button", class: "adm-back", onclick: function () { showSection(null); }}, "‹ Admin"),
+        h("button", {type: "button", class: "adm-back", onclick: function () { showSection(null); }}, "‹ Overview"),
         h("span", {class: "adm-folder-t"}, title));
     }
 

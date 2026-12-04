@@ -244,7 +244,7 @@
     "Clarkson": "M12 3 2 8l10 5 10-5z M6 10.5V16c0 1.9 2.7 3.5 6 3.5s6-1.6 6-3.5v-5.5 M22 8v6",
     "Uber / Taxi": "M5 16h14 M5 16a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 5 16z M19 16a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z M5 16l1.3-5.4A2 2 0 0 1 8.2 9h7.6a2 2 0 0 1 1.9 1.6L19 16 M4 13h16",
     "Personal": "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z M4.5 21a7.5 7.5 0 0 1 15 0",
-    "Hub Core / Admin": "M12 2l7.5 3.5v5.3c0 4.7-3.2 8.2-7.5 10.2-4.3-2-7.5-5.5-7.5-10.2V5.5z M9 12l2.2 2.2L15.5 10",
+    "Hub Core / Admin": "M4 4h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M19 8h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-2-2v-1",
     "Records & Files": "M3 5h18v4H3z M4 9v10h16V9 M9.5 13h5",
     "Local / CENTCOM": "M12 21s7-7.6 7-12.4A7 7 0 0 0 5 8.6C5 13.4 12 21 12 21z M12 11.3a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z"
   };
@@ -277,7 +277,7 @@
   /* Display names that differ from the internal category key. Nov 29 evening, JD: the name is always
      CENTCOM, all caps (it was briefly "Sentcom"; voice dictation may spell it other ways). The internal
      key stays "Local / CENTCOM" so routines, sources and sheets keep matching. */
-  CC.catLabel = {"Local / CENTCOM": "CENTCOM"};
+  CC.catLabel = {"Local / CENTCOM": "CENTCOM", "Hub Core / Admin": "Agents"};
   /* Nov 29 (the flashing fix): every card update used to rebuild the whole Wall with its entrance
      animation, even when the card said exactly the same thing again (each re-read, each repaint).
      Now an update that changes nothing is ignored, and a real change repaints quietly (CC.softRender). */
