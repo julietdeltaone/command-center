@@ -427,6 +427,7 @@
     var ldUrl = cfg(api, "ledger_dashboard_url"), lsUrl = cfg(api, "ledger_sheet_url");
     var page = h("div", {class: "hp-wrap hp-canvas bz3 b4"});
     page.appendChild(h("div", {class: "hp-head", "aria-label": "Business"},
+      CC.views.Leads ? h("button", {type: "button", class: "hp-next", onclick: function () { api.go("leads"); }}, "Leads →") : null,
       h("button", {type: "button", class: "hp-next", onclick: function () { api.go("business-data"); }}, "Flight logs →"),
       ldUrl ? h("a", {href: ldUrl, target: "_blank", rel: "noopener", class: "hp-next"}, "Open Ledger ↗") : null,
       lsUrl ? h("a", {href: lsUrl, target: "_blank", rel: "noopener", class: "hp-next"}, "Ledger sheet ↗") : null));
