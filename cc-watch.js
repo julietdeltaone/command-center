@@ -119,11 +119,7 @@
         h("div", {class: "wtx-kt"}, h("i", {class: "wtx-dot"}), h("b", null, !last ? "Patrol not started" : "Patrol checked " + ago(last.t))),
         h("small", null, !last ? "Waiting for its first pass in the Patrols tab" : last.checked + " routines checked · " + (last.late + last.failed) + " problems reported")),
       h("div", {class: "wtx-lab"}, "Last 12 passes"), strip,
-      h("div", {class: "wtx-meter"}, h("u", {style: "width:" + (mine.length ? okN / mine.length * 100 : 0) + "%"}), probs.length ? h("em", {style: "width:" + (probs.length / mine.length * 100) + "%"}) : null),
-      h("div", {class: "wtx-mt"}, okN + " of " + mine.length + " routines fine"),
-      h("div", {class: "wtx-lab"}, probs.length ? "Needs a look" : "Nothing late or failed"),
-      h("div", {class: "wtx-list"}, probs.slice(0, 6).map(function (r) { return h("div", {class: "wtx-row " + r.cls, title: r.why}, h("i", {class: "wtx-dot"}), h("b", null, r.name), h("small", null, r.cls === "never" ? "never ran" : r.cls === "bad" ? "failed" : "late")); }),
-        probs.length > 6 ? h("div", {class: "wtx-more"}, "+" + (probs.length - 6) + " more in the map below") : null));
+      h("div", {class: "wtx-mt"}, okN + " of " + mine.length + " routines fine" + (probs.length ? " · " + probs.length + " need a look" : "")));
   }
 
   function paint() {
@@ -140,18 +136,38 @@
       h("div", {class: "wtx-hero " + cls}, ring(pct, cls, 96), h("div", null, h("b", null, good + " / " + tot), h("span", null, "routines on schedule"))),
       kpi(late, "late", late ? "warn" : ""), kpi(bad, "failed", bad ? "bad" : ""), kpi(never, "never reported", never ? "warn" : ""),
       h("div", {class: "wtx-next"}, h("b", null, mins == null ? "-" : mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min"), h("span", null, "until the next patrol pass"), h("small", null, "Passes at 12:05 and 6:05, AM and PM"))));
-    body.appendChild(h("div", {class: "wtx-cols"}, AG.map(function (a) { return agentCol(a, R, K); })));
+    body.appendChild(h("div", {class: "wtx-panel wtx-dots"}, h("h4", null, "Every routine, one dot each"), dotMap(R),
+      h("div", {class: "wtx-leg"}, [["good", "on schedule"], ["warn", "late"], ["bad", "failed"], ["never", "never reported"], ["idle", "on demand"]].map(function (p) { return h("span", null, h("i", {class: "wtx-c " + p[0]}), p[1]); })),
+      detail(R)));
+    body.appendChild(h("div", {class: "wtx-cols"}, AG.map(function (a) { return agentCol(a, R, K); }).concat([h("section", {class: "wtx-panel"}, h("h4", null, "Open alerts"),
+      C_S.rows ? (A.length ? A.slice(0, 5).map(function (o) { return h("a", {class: "wtx-al" + (o.jd ? " jd" : ""), href: o.url || "#", target: "_blank", rel: "noopener"}, h("i", {class: "wtx-dot"}), h("b", null, o.title), h("small", null, (o.jd ? "needs JD · " : "") + ago(o.t))); })
+        : h("div", {class: "wtx-ok"}, "No open routine alerts")) : h("div", {class: "wtx-ok"}, "Reading the board..."))])));
+  }
+
+  /* One dot per routine, grouped by agent. Click a dot for the routine's own card. */
+  var SEL = null;
+  function dotMap(R) {
     var map = h("div", {class: "wtx-map"});
     AG.forEach(function (a) {
-      var mine = R.filter(function (r) { return r.agent === a.k; });
-      map.appendChild(h("div", {class: "wtx-mg"}, h("small", null, a.name), h("div", {class: "wtx-cells"}, mine.map(function (r) { return h("i", {class: "wtx-c " + r.cls, title: r.name + " · " + r.why}); }))));
+      var mine = R.filter(function (r) { return r.agent === a.k; }).sort(function (x, y) { var o = {bad: 0, warn: 1, never: 2, good: 3, idle: 4}; return o[x.cls] - o[y.cls] || x.name.localeCompare(y.name); });
+      map.appendChild(h("div", {class: "wtx-mg"}, h("div", {class: "wtx-mgh"}, h("span", {class: "wtx-mono sm " + a.k}, a.name.slice(0, 2)), h("b", null, a.name), h("small", null, mine.length + " routines")),
+        h("div", {class: "wtx-cells"}, mine.map(function (r) {
+          var key = r.id || r.name;
+          return h("button", {type: "button", class: "wtx-d " + r.cls + (SEL === key ? " on" : ""), title: r.name + " · " + r.why, "aria-label": r.name + ": " + r.why, "data-k": key, onclick: function () { SEL = SEL === key ? null : key; paint(); }});
+        }))));
     });
-    body.appendChild(h("div", {class: "wtx-bottom"},
-      h("section", {class: "wtx-panel"}, h("h4", null, "Open alerts"),
-        C_S.rows ? (A.length ? A.slice(0, 5).map(function (o) { return h("a", {class: "wtx-al" + (o.jd ? " jd" : ""), href: o.url || "#", target: "_blank", rel: "noopener"}, h("i", {class: "wtx-dot"}), h("b", null, o.title), h("small", null, (o.jd ? "needs JD · " : "") + ago(o.t))); })
-          : h("div", {class: "wtx-ok"}, "No open routine alerts")) : h("div", {class: "wtx-ok"}, "Reading the board...")),
-      h("section", {class: "wtx-panel"}, h("h4", null, "Every routine"), map,
-        h("div", {class: "wtx-leg"}, [["good", "on schedule"], ["warn", "late"], ["bad", "failed"], ["never", "never reported"], ["idle", "on demand"]].map(function (p) { return h("span", null, h("i", {class: "wtx-c " + p[0]}), p[1]); })))));
+    return map;
+  }
+  function detail(R) {
+    var r = SEL ? R.filter(function (x) { return (x.id || x.name) === SEL; })[0] : null, np = nextPass();
+    if (!r) return h("div", {class: "wtx-detail idle"}, h("small", null, "Tap any dot to see that routine: when it last ran, how often it should, and who is handling it."));
+    var own = AG.filter(function (a) { return a.k === r.agent; })[0].name, due = r.cad && r.t ? r.t + r.cad * 60000 : null;
+    var how = r.cls === "good" || r.cls === "idle" ? "Nothing to do." : own + " fixes it if it can, otherwise posts it on the board. The next patrol pass is at " + (np ? clock(np) : "-") + (r.cls === "bad" ? "; JD is flagged if it stays red." : ".");
+    return h("div", {class: "wtx-detail " + r.cls},
+      h("div", {class: "wtx-dh"}, h("i", {class: "wtx-dot"}), h("b", null, r.name), h("span", {class: "wtx-chip"}, own)),
+      h("div", {class: "wtx-dg"}, h("div", null, h("small", null, "State"), h("b", null, r.why)), h("div", null, h("small", null, "Last ran"), h("b", null, r.t ? ago(r.t) + " (" + clock(r.t) + ")" : "never")),
+        h("div", null, h("small", null, "Should run"), h("b", null, r.cad ? "every " + span(r.cad) : "on demand or one time")), h("div", null, h("small", null, "Next due"), h("b", null, due ? (due < Date.now() ? "overdue since " + clock(due) : clock(due)) : "-"))),
+      h("div", {class: "wtx-how"}, how));
   }
 
   function load(api, force) {
