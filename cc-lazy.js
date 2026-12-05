@@ -27,7 +27,7 @@
       views: ["Leads"], files: ["cc-leads.js"]
     },
     queue: {
-      sub: {queue: {view: "GrowthQueue", cat: "GrowthQueue", back: "wall", label: ""}}, labels: {GrowthQueue: "Growth Queue"}, props: {queueName: "Growth Queue"},
+      sub: {queue: {view: "GrowthQueue", cat: "GrowthQueue", back: "business", label: ""}}, labels: {GrowthQueue: "Growth Queue"}, props: {queueName: "Growth Queue"},
       views: ["GrowthQueue", "GrowthQueueData"], files: ["cc-queue.js"]
     },
     agents: {

@@ -23,7 +23,7 @@
   CC.catLabel = CC.catLabel || {};
   CC.catLabel["GrowthQueue"] = CC.queueName;
   CC.subPages = CC.subPages || {};
-  CC.subPages.queue = {view: "GrowthQueue", cat: "GrowthQueue", back: "wall", label: ""};
+  CC.subPages.queue = {view: "GrowthQueue", cat: "GrowthQueue", back: "business", label: ""};
 
   var SHEET = "1IGZJ67jDmd9nA3isiAdZwfWl1cD0X_D-LoO4nBPPWlw", GID = "3000001", CAP = 1000;
   var STATUSES = ["Not started", "In progress", "Blocked", "Done", "Ongoing", "Dropped"];
