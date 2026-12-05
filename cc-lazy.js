@@ -19,6 +19,20 @@
       pages: {Health: "health"},
       views: ["Health", "HealthData", "HealthHistory"],
       files: ["cc-body-fig.js", "cc-body3d.js", "cc-body.js", "cc-health.js", "cc-health-more.js", "cc-health-food.js", "cc-health-history.js"]
+    },
+    /* Sub-pages: sub = CC.subPages entries, labels = CC.catLabel entries, props = other CC values the
+       rail reads before the real file has run. Copied from the top of each file. */
+    leads: {
+      sub: {leads: {view: "Leads", cat: "Leads", back: "business", label: ""}}, labels: {Leads: "Leads"},
+      views: ["Leads"], files: ["cc-leads.js"]
+    },
+    queue: {
+      sub: {queue: {view: "GrowthQueue", cat: "GrowthQueue", back: "wall", label: ""}}, labels: {GrowthQueue: "Growth Queue"}, props: {queueName: "Growth Queue"},
+      views: ["GrowthQueue", "GrowthQueueData"], files: ["cc-queue.js"]
+    },
+    agents: {
+      sub: {agents: {view: "Agents", cat: "Agents", back: "wall", label: "Agents"}},
+      views: ["Agents"], files: ["cc-agents.js"]
     }
   };
   var state = {};
@@ -52,7 +66,10 @@
 
   Object.keys(GROUPS).forEach(function (name) {
     var g = GROUPS[name];
-    Object.keys(g.pages).forEach(function (cat) { CC.catPages[cat] = g.pages[cat]; });
+    Object.keys(g.pages || {}).forEach(function (cat) { CC.catPages[cat] = g.pages[cat]; });
+    if (g.sub) { CC.subPages = CC.subPages || {}; Object.keys(g.sub).forEach(function (k) { CC.subPages[k] = g.sub[k]; }); }
+    if (g.labels) { CC.catLabel = CC.catLabel || {}; Object.keys(g.labels).forEach(function (k) { CC.catLabel[k] = g.labels[k]; }); }
+    if (g.props) Object.keys(g.props).forEach(function (k) { CC[k] = g.props[k]; });
     g.views.forEach(function (v) {
       if (CC.views[v]) return;
       var stub = function () {
