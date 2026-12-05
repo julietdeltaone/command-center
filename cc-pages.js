@@ -255,7 +255,7 @@
      last visit (cc-sheetfetch.js) fill the cards in the meantime. */
   function warmAll(api) {
     if (warmed || !CC.catPages) return; warmed = true;
-    var names = Object.keys(CC.catPages).filter(function (n) { return CC.views[n.replace(/[^A-Za-z0-9]/g, "")]; });
+    var names = Object.keys(CC.catPages).filter(function (n) { var v = CC.views[n.replace(/[^A-Za-z0-9]/g, "")]; return v && !v.lazy; });
     var i = 0;
     function next() {
       var a = CC.api || api; if (i >= names.length || !a || a.tab !== "wall") return;
