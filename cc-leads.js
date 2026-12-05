@@ -113,6 +113,27 @@
       sv("circle", {cx: 32, cy: 32, r: r, class: "ld-rt"}),
       sv("circle", {cx: 32, cy: 32, r: r, class: "ld-rv", "stroke-dasharray": (c * Math.max(0, Math.min(100, pct)) / 100) + " " + c, transform: "rotate(-90 32 32)"})]);
   }
+  /* Staleness rings: days since JD's last touch. Touch = Last contact, else First reply, else Received
+     (no reply yet means the clock runs from when it came in). "Since" is not used: when a client is
+     the one who last wrote, Since marks their move, not JD's. Green at 0 days, amber near 3, red from 7. */
+  var STALE_DAYS = 7;
+  function touch(l) { return l.last || l.firstReply || l.received || null; }
+  function ringColor(d) { var f = Math.max(0, Math.min(1, d / STALE_DAYS)); return "hsl(" + Math.round(145 - 145 * f) + ",62%,52%)"; }
+  function rings(ls) {
+    var t = now(), rows = ls.map(function (l) { var tt = touch(l); return {l: l, tt: tt, d: tt ? Math.max(0, Math.floor((t - tt) / DAY)) : null}; })
+      .sort(function (a, b) { return (a.d == null) - (b.d == null) || (b.d || 0) - (a.d || 0); }).slice(0, 14);
+    return h("div", {class: "ld-rings"}, h("div", {class: "ld-rh"}, h("span", {class: "ld-lab"}, "Days since your last touch"),
+      h("span", {class: "ld-key", "aria-hidden": "true"}, h("small", null, "fresh"), h("i"), h("small", null, "stale"))),
+      h("div", {class: "ld-rr"}, rows.map(function (r) {
+        var d = r.d, c = d == null ? "var(--muted)" : ringColor(d), pct = d == null ? 0 : Math.max(6, Math.min(100, d / STALE_DAYS * 100)), R = 24, C = 2 * Math.PI * R;
+        var svg = sv("svg", {viewBox: "0 0 60 60", width: "60", height: "60", class: "ld-ring", role: "img", "aria-label": r.l.name + ": " + (d == null ? "no touch date" : d + " days since last touch")}, [
+          sv("circle", {cx: 30, cy: 30, r: R, class: "ld-rt"}),
+          sv("circle", {cx: 30, cy: 30, r: R, class: "ld-rv", style: "stroke:" + c, "stroke-dasharray": (C * pct / 100) + " " + C, transform: "rotate(-90 30 30)"})]);
+        return h("div", {class: "ld-rg", title: r.l.name + (r.tt ? " · last touch " + etDay(r.tt) : " · no touch date")},
+          h("div", {class: "ld-rw"}, svg, h("b", {style: "color:" + c}, d == null ? "n/a" : String(d))),
+          h("span", null, r.l.name));
+      })));
+  }
   function pips(n, cls) { var a = []; for (var i = 0; i < Math.min(n, 14); i++) a.push(h("i", {class: cls})); return h("div", {class: "ld-pips"}, a); }
   function track(l) {
     return h("div", {class: "ld-track", role: "img", "aria-label": "Stage: " + STAGES[l.stageIx]}, STAGES.map(function (s, i) {
@@ -173,7 +194,7 @@
     var body = root.querySelector(".ld-body"); body.textContent = "";
     var ls = leads(API), S = stats(ls);
     if (!ls.length) { body.appendChild(h("div", {class: "ld-empty big"}, "No open leads. Luna's hourly lead check fills this page from Nurturing and Inquiry rows.")); return; }
-    add(body, [top(S), board(ls, S)]);
+    add(body, [rings(ls), top(S), board(ls, S)]);
     var st = root.querySelector(".ld-stamp"); if (st) st.textContent = "Updated " + etTime(now()) + " ET";
   }
 
