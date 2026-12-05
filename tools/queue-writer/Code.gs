@@ -9,6 +9,9 @@
    Command Center Data sheet's Config tab as queue_write_url and queue_write_key.
 
    No secrets live in this file. Every request must carry QUEUE_KEY.
+   Easiest install: deploy as a web app, then run setup() once from the editor. It makes a random
+   QUEUE_KEY (if none exists) and writes queue_write_url and queue_write_key into the Command Center
+   Data sheet's Config tab, so nobody has to copy the key by hand.
 
    Requests (POST, body is JSON sent as text/plain so the browser skips the CORS preflight):
      {key, op: "ping"}
@@ -144,6 +147,26 @@ function add_(req) {
   apply_(sh, H, row, set);
   SpreadsheetApp.flush();
   return rowOut_(sh, H, row);
+}
+
+/* Run once after deploying. Makes the key if missing and fills the two Config rows (adds or updates). */
+var CC_DATA = "1w9xuc3IyVLkLRSyNTEVdaWlZQ54NCOVKyjW-E-xYGvY";
+var EXEC_URL = "https://script.google.com/macros/s/AKfycbxzyc85BSHhnHpQVGu151B0kbb27vp7uET62CNSagoaqD5AlA5t4I9VNpwdpLVx2GVq/exec";
+function setup() {
+  var props = PropertiesService.getScriptProperties();
+  var key = props.getProperty("QUEUE_KEY");
+  if (!key) { key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ""); props.setProperty("QUEUE_KEY", key); }
+  /* Run from the editor, getUrl() gives the /dev address, which only editors can open. Put the /exec
+     address from Deploy > Manage deployments in EXEC_URL (it is not a secret). */
+  var url = EXEC_URL || ScriptApp.getService().getUrl();
+  if (!url) throw new Error("Deploy as a web app first, then run setup again.");
+  var cfg = SpreadsheetApp.openById(CC_DATA).getSheetByName("Config");
+  var vals = cfg.getRange(1, 1, Math.max(cfg.getLastRow(), 1), 2).getValues();
+  [["queue_write_url", url], ["queue_write_key", key]].forEach(function (kv) {
+    for (var i = 0; i < vals.length; i++) if (String(vals[i][0]).trim() === kv[0]) { cfg.getRange(i + 1, 2).setValue(kv[1]); return; }
+    cfg.appendRow(kv);
+  });
+  Logger.log("Config updated. Web app: " + url);
 }
 
 function out_(o) {
