@@ -30,6 +30,10 @@
       sub: {queue: {view: "GrowthQueue", cat: "GrowthQueue", back: "business", label: ""}}, labels: {GrowthQueue: "Growth Queue"}, props: {queueName: "Growth Queue"},
       views: ["GrowthQueue", "GrowthQueueData"], files: ["cc-queue.js"]
     },
+    macro: {
+      sub: {macrofactor: {view: "MacroLegacy", cat: "Health", back: "health", label: "MacroFactor 2023-24"}},
+      views: ["MacroLegacy"], files: ["cc-macro-legacy.js"]
+    },
     agents: {
       sub: {agents: {view: "Agents", cat: "Agents", back: "wall", label: "Agents"}},
       views: ["Agents"], files: ["cc-agents.js"]
