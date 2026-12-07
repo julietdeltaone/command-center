@@ -106,95 +106,133 @@
     return {by: by, total: ls.length, oldest: oldest, med: med, nRep: reps.length};
   }
 
-  /* ───────── visuals ───────── */
-  function ring(pct, cls, label) {
-    var r = 26, c = 2 * Math.PI * r;
-    return sv("svg", {viewBox: "0 0 64 64", width: "64", height: "64", class: "ld-ring " + cls, role: "img", "aria-label": label}, [
-      sv("circle", {cx: 32, cy: 32, r: r, class: "ld-rt"}),
-      sv("circle", {cx: 32, cy: 32, r: r, class: "ld-rv", "stroke-dasharray": (c * Math.max(0, Math.min(100, pct)) / 100) + " " + c, transform: "rotate(-90 32 32)"})]);
+  /* ───────── event dates ───────── */
+  var MON = {jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11};
+  var MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function utc(y, m, d) { return Date.UTC(y, m, d, 12); }
+  /* Finds the first date in free text ("Wedding videography, Oct 16 2027", "10/16/2027", "2027-10-16",
+     "Oct 16-17"). No year means the next time that day comes round. Month and year only ("Oct 2027") is
+     kept as approximate (mid-month). Returns {t, end, approx, rest} or null; rest = text without the date. */
+  function eventDate(text) {
+    var s = String(text || ""), t0 = now(), m, y, mo, d, end = null, approx = false, hit;
+    function yr(v) { v = +v; return v < 100 ? 2000 + v : v; }
+    if ((m = /(\d{4})-(\d{2})-(\d{2})/.exec(s))) { y = +m[1]; mo = +m[2] - 1; d = +m[3]; hit = m[0]; }
+    else if ((m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?!\d)(?:st|nd|rd|th)?(?:\s*[-–]\s*(\d{1,2})(?!\d)(?:st|nd|rd|th)?)?(?:,?\s*(\d{4}))?/i.exec(s))) {
+      mo = MON[m[1].toLowerCase()]; d = +m[2]; if (m[3]) end = +m[3]; y = m[4] ? +m[4] : null; hit = m[0];
+    } else if ((m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(s))) { mo = +m[1] - 1; d = +m[2]; y = m[3] ? yr(m[3]) : null; hit = m[0]; }
+    else if ((m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(\d{4})\b/i.exec(s))) { mo = MON[m[1].toLowerCase()]; y = +m[2]; d = 15; approx = true; hit = m[0]; }
+    else return null;
+    if (mo < 0 || mo > 11 || d < 1 || d > 31) return null;
+    if (y == null) { var ny = new Date(t0).getUTCFullYear(); y = ny; if (utc(y, mo, d) < t0 - 30 * DAY) y++; }
+    var t = utc(y, mo, d), e = end && end >= d ? utc(y, mo, end) : t;
+    return {t: t, end: e, approx: approx, rest: noEmoji(s.replace(hit, "").replace(/\s{2,}/g, " ").replace(/^[\s,;:\-–]+|[\s,;:\-–]+$/g, ""))};
   }
-  /* Staleness rings: days since JD's last touch. Touch = Last contact, else First reply, else Received
-     (no reply yet means the clock runs from when it came in). An explicit "Last touch: ISO" (newest valid across the Inquiry and Nurturing rows, either direction) wins over all of these. "Since" is not used: when a client is
-     the one who last wrote, Since marks their move, not JD's. Green at 0 days, amber near 3, red from 7. */
-  var STALE_DAYS = 7;
-  function touch(l) { return l.lastTouch || l.last || l.firstReply || l.received || null; }
-  function ringColor(d) { var f = Math.max(0, Math.min(1, d / STALE_DAYS)); return "hsl(" + Math.round(145 - 145 * f) + ",62%,52%)"; }
-  function rings(ls) {
-    var t = now(), rows = ls.map(function (l) { var tt = touch(l); return {l: l, tt: tt, d: tt ? Math.max(0, Math.floor((t - tt) / DAY)) : null}; })
-      .sort(function (a, b) { return (a.d == null) - (b.d == null) || (b.d || 0) - (a.d || 0); }).slice(0, 14);
-    return h("div", {class: "ld-rings"}, h("div", {class: "ld-rh"}, h("span", {class: "ld-lab"}, "Days since last contact"),
-      h("span", {class: "ld-key", "aria-hidden": "true"}, h("small", null, "fresh"), h("i"), h("small", null, "stale"))),
-      h("div", {class: "ld-rr"}, rows.map(function (r) {
-        var d = r.d, c = d == null ? "var(--muted)" : ringColor(d), pct = d == null ? 0 : Math.max(6, Math.min(100, d / STALE_DAYS * 100)), R = 24, C = 2 * Math.PI * R;
-        var svg = sv("svg", {viewBox: "0 0 60 60", width: "60", height: "60", class: "ld-ring", role: "img", "aria-label": r.l.name + ": " + (d == null ? "no touch date" : d + " days since last contact")}, [
-          sv("circle", {cx: 30, cy: 30, r: R, class: "ld-rt"}),
-          sv("circle", {cx: 30, cy: 30, r: R, class: "ld-rv", style: "stroke:" + c, "stroke-dasharray": (C * pct / 100) + " " + C, transform: "rotate(-90 30 30)"})]);
-        return h("div", {class: "ld-rg", title: r.l.name + (r.tt ? " · last contact " + etDay(r.tt) : " · no touch date")},
-          h("div", {class: "ld-rw"}, svg, h("b", {style: "color:" + c}, d == null ? "n/a" : String(d))),
-          h("span", null, r.l.name));
-      })));
+  function dated(ls) {
+    var out = [], none = [];
+    ls.forEach(function (l) {
+      var d = eventDate(l.event_date) || eventDate(l.event);
+      if (!d) { none.push(l); return; }
+      l.ev = d; l.kind = noEmoji(l.event_date ? l.event : d.rest) || "Event"; out.push(l);
+    });
+    out.sort(function (a, b) { return a.ev.t - b.ev.t || a.name.localeCompare(b.name); });
+    /* two events clash when their day spans touch or fall within a day of each other */
+    var pairs = [];
+    for (var i = 0; i < out.length; i++) for (var j = i + 1; j < out.length; j++) {
+      if (out[j].ev.t - out[i].ev.end > 1 * DAY) break;
+      out[i].clash = out[j].clash = true; pairs.push([out[i], out[j]]);
+    }
+    return {rows: out, none: none, pairs: pairs};
+  }
+
+  /* ───────── visuals ───────── */
+  var STAGE_COL = ["var(--muted)", "var(--accent)", "var(--violet)", "var(--amber)", "var(--green)"];
+  var offset = 0; /* months from the current month; the page shows a 12 month window */
+  function winStart() { var d = new Date(now()); return utc(d.getUTCFullYear(), d.getUTCMonth() + offset, 1); }
+  function winEnd(s) { var d = new Date(s); return utc(d.getUTCFullYear(), d.getUTCMonth() + 12, 1); }
+  function pct(t, s, e) { return (t - s) / (e - s) * 100; }
+  function dayLabel(t) { var d = new Date(t); return MN[d.getUTCMonth()] + " " + d.getUTCDate(); }
+  function calIcon(t, cls) {
+    var d = new Date(t);
+    return h("div", {class: "ld-cal " + (cls || ""), "aria-hidden": "true"}, h("small", null, MN[d.getUTCMonth()]), h("b", null, String(d.getUTCDate())));
+  }
+  function until(t) {
+    var n = Math.round((t - now()) / DAY);
+    return n < 0 ? "Past" : n === 0 ? "Today" : n === 1 ? "Tomorrow" : n < 60 ? n + " days away" : Math.round(n / 30.4) + " months away";
+  }
+  function waitTag(l) { return l.who === "first" ? ["Reply due", "first"] : l.who === "you" ? ["Your move", "you"] : l.who === "client" ? ["Their move", "client"] : null; }
+
+  function summary(D) {
+    var t = now(), up = D.rows.filter(function (l) { return l.ev.end >= t - DAY; })[0];
+    var clashes = D.pairs.length;
+    var legend = h("div", {class: "ld-tile ld-legend"}, h("span", {class: "ld-lab"}, "Stage"),
+      h("div", null, STAGES.map(function (s, i) { return h("span", {class: "ld-lg"}, h("i", {style: "background:" + STAGE_COL[i]}), s); })));
+    var nx = up ? h("div", {class: "ld-tile ld-next-up"}, calIcon(up.ev.t, "big"),
+      h("div", null, h("span", {class: "ld-lab"}, "Next event"), h("b", null, up.name), h("small", null, until(up.ev.t))),
+      h("div", {class: "ld-count", title: until(up.ev.t)}, h("u", {style: "width:" + Math.max(4, 100 - Math.min(100, Math.max(0, (up.ev.t - t) / DAY) / 365 * 100)) + "%"})))
+      : h("div", {class: "ld-tile ld-next-up"}, h("div", null, h("span", {class: "ld-lab"}, "Next event"), h("em", null, "No dated events")));
+    var cl = clashes ? h("div", {class: "ld-tile bad ld-clash-tile"}, h("span", {class: "ld-lab"}, "Overlapping dates"),
+      D.pairs.slice(0, 3).map(function (p) { return h("div", {class: "ld-cp"}, calIcon(p[0].ev.t, "sm"), h("span", null, p[0].name, h("i", null, " and "), p[1].name)); }),
+      D.pairs.length > 3 ? pips(D.pairs.length - 3, "bad") : null)
+      : h("div", {class: "ld-tile ld-ok"}, h("span", {class: "ld-lab"}, "Overlapping dates"), h("em", null, "No two events fall together"));
+    var un = h("div", {class: "ld-tile" + (D.none.length ? " warn" : "")}, h("span", {class: "ld-lab"}, "No date yet"),
+      D.none.length ? [pips(D.none.length, "warn"), h("small", null, D.none.map(function (l) { return l.name; }).join(", "))] : h("em", null, "Every lead has a date"));
+    return h("div", {class: "ld-top"}, nx, cl, un, legend);
   }
   function pips(n, cls) { var a = []; for (var i = 0; i < Math.min(n, 14); i++) a.push(h("i", {class: cls})); return h("div", {class: "ld-pips"}, a); }
-  function track(l) {
-    return h("div", {class: "ld-track", role: "img", "aria-label": "Stage: " + STAGES[l.stageIx]}, STAGES.map(function (s, i) {
-      return h("div", {class: i < l.stageIx ? "past" : i === l.stageIx ? "now" : ""}, h("i"), h("span", null, s));
-    }));
-  }
-  function meter(l) {
-    var goal = l.who === "first" ? FIRST_GOAL_MIN * 60000 : STALE_H * HOUR;
-    var pct = l.age == null ? 0 : Math.min(100, l.age / goal * 100);
-    return h("div", {class: "ld-meter" + (pct >= 100 ? " over" : pct >= 60 ? " warn" : ""), title: l.who === "first" ? "Goal: first reply within " + FIRST_GOAL_MIN / 60 + " hours" : "Marker: " + STALE_H + " hours without a move"},
-      h("u", {style: "width:" + pct + "%"}));
-  }
 
-  function card(l) {
-    var wait = l.age == null ? "Not available yet" : span(l.age);
-    var verb = l.who === "first" ? "Waiting for your first reply" : l.who === "you" ? "You owe the next move" : l.who === "client" ? "Waiting on them" : "Owner not set";
-    return h("div", {class: "ld-card " + l.who + (l.late ? " late" : "")},
-      h("div", {class: "ld-ct"}, h("b", null, l.name), l.source ? h("span", {class: "ld-src"}, noEmoji(l.source)) : null),
-      l.event ? h("div", {class: "ld-ev"}, noEmoji(l.event)) : null,
-      h("div", {class: "ld-wait"}, h("span", null, verb), h("b", null, wait)),
-      meter(l),
-      h("div", {class: "ld-times"},
-        l.received ? h("span", null, "Came in ", etDay(l.received) + " " + etTime(l.received)) : null,
-        l.firstReply ? h("span", null, "Replied ", etTime(l.firstReply), l.replyMin != null ? " (" + span(l.replyMin * 60000) + ")" : "") : null,
-        !l.received && l.last ? h("span", null, "Last contact ", etDay(l.last)) : null),
-      track(l),
-      l.next.length ? h("div", {class: "ld-next"}, h("small", null, "Next"), l.next.map(function (t) { return h("span", null, noEmoji(t)); })) : null);
-  }
-
-  function top(S) {
-    var med = S.med, medPct = med == null ? 0 : Math.min(100, med / FIRST_GOAL_MIN * 100);
-    var o = S.oldest;
-    return h("div", {class: "ld-top"},
-      h("div", {class: "ld-tile"}, h("span", {class: "ld-lab"}, "Open leads"), pips(S.total, "n"), h("small", null, S.total ? S.total + (S.total === 1 ? " lead in play" : " leads in play") : "None open")),
-      h("div", {class: "ld-tile" + (S.by.first.length ? " bad" : "")}, h("span", {class: "ld-lab"}, "Needs a first reply"),
-        S.by.first.length ? pips(S.by.first.length, "bad") : h("em", null, "Everyone has an answer"), S.by.first.length ? h("small", null, S.by.first.length + (S.by.first.length === 1 ? " inquiry unanswered" : " inquiries unanswered")) : null),
-      h("div", {class: "ld-tile" + (S.by.you.length ? " warn" : "")}, h("span", {class: "ld-lab"}, "Waiting on you"),
-        S.by.you.length ? pips(S.by.you.length, "warn") : h("em", null, "Nothing owed"), S.by.you.length ? h("small", null, S.by.you.length + " to move") : null),
-      h("div", {class: "ld-tile"}, h("span", {class: "ld-lab"}, "Waiting on client"), S.by.client.length ? pips(S.by.client.length, "n") : h("em", null, "None"), S.by.client.length ? h("small", null, S.by.client.length + " with them") : null),
-      h("div", {class: "ld-tile ld-hero"}, ring(med == null ? 0 : 100 - medPct, med == null ? "n" : med <= FIRST_GOAL_MIN ? "good" : "bad", "Median first reply"),
-        h("div", null, h("b", null, med == null ? "Not available yet" : span(med * 60000)), h("span", null, med == null ? "No replies timed yet" : "median first reply, goal under " + FIRST_GOAL_MIN / 60 + " h"))),
-      o ? h("div", {class: "ld-tile ld-old"}, h("span", {class: "ld-lab"}, "Longest wait"), h("b", null, o.name), h("small", null, span(o.age) + " since " + ({first: "it came in", you: "your last move", client: "your last reply", other: "the last contact"})[o.who]))
-        : h("div", {class: "ld-tile ld-old"}, h("span", {class: "ld-lab"}, "Longest wait"), h("em", null, "Nothing waiting")));
-  }
-
-  function board(ls, S) {
-    return h("div", {class: "ld-board"}, LANES.map(function (L) {
-      var rows = S.by[L.k].slice().sort(function (a, b) { return (b.age || 0) - (a.age || 0); });
-      if (L.k === "other" && !rows.length) return null;
-      return h("section", {class: "ld-lane " + L.k},
-        h("div", {class: "ld-lh"}, h("i", {class: "ld-ld"}), h("div", null, h("h3", null, L.title), h("small", null, L.sub)), h("span", {class: "ld-lc"}, String(rows.length))),
-        h("div", {class: "ld-lb"}, rows.length ? rows.map(card) : h("div", {class: "ld-empty"}, L.k === "first" ? "Every inquiry has a reply" : L.k === "you" ? "Nothing waiting on you" : "Nothing waiting on a client")));
-    }));
+  function timeline(D) {
+    var s = winStart(), e = winEnd(s), t = now();
+    var head = h("div", {class: "ld-ml"}), grid = h("div", {class: "ld-grid"}), s0 = new Date(s);
+    for (var i = 0; i < 12; i++) {
+      var a = utc(s0.getUTCFullYear(), s0.getUTCMonth() + i, 1), b = utc(s0.getUTCFullYear(), s0.getUTCMonth() + i + 1, 1), dt = new Date(a);
+      var st = "left:" + pct(a, s, e) + "%;width:" + pct(b, s, e) + "%";
+      st = "left:" + pct(a, s, e) + "%;width:" + (pct(b, s, e) - pct(a, s, e)) + "%";
+      head.appendChild(h("div", {class: "ld-m" + (dt.getUTCMonth() === 0 ? " yr" : ""), style: st}, h("b", null, MN[dt.getUTCMonth()]), dt.getUTCMonth() === 0 || i === 0 ? h("small", null, String(dt.getUTCFullYear())) : null));
+      grid.appendChild(h("i", {class: "ld-gl" + (dt.getUTCMonth() === 0 ? " yr" : ""), style: "left:" + pct(a, s, e) + "%"}));
+    }
+    var inWin = D.rows.filter(function (l) { return l.ev.end >= s && l.ev.t < e; });
+    D.pairs.forEach(function (p) {
+      var a = Math.min(p[0].ev.t, p[1].ev.t) - DAY, b = Math.max(p[0].ev.end, p[1].ev.end) + 2 * DAY;
+      if (b < s || a > e) return;
+      grid.appendChild(h("i", {class: "ld-band", style: "left:" + pct(a, s, e) + "%;width:" + Math.max(0.8, pct(b, s, e) - pct(a, s, e)) + "%"}));
+    });
+    if (t >= s && t < e) grid.appendChild(h("i", {class: "ld-today", style: "left:" + pct(t, s, e) + "%", title: "Today"}, h("small", null, "Today")));
+    var rows = inWin.map(function (l) {
+      var c = STAGE_COL[l.stageIx], x0 = Math.max(0, pct(Math.max(t, s), s, e)), x1 = pct(l.ev.t, s, e), w1 = Math.max(0.9, pct(l.ev.end + DAY, s, e) - x1);
+      x0 = Math.min(x0, x1);
+      var tg = waitTag(l);
+      var lab = h("div", {class: "ld-rl"}, calIcon(l.ev.t, l.clash ? "clash" : ""),
+        h("div", null, h("b", null, l.name), h("span", null, l.kind + (l.ev.approx ? " (month only)" : "") + " · " + dayLabel(l.ev.t) + (l.ev.end > l.ev.t ? " to " + dayLabel(l.ev.end) : ""))),
+        tg ? h("em", {class: "ld-wt " + tg[1], title: "Waiting on: " + tg[0]}, tg[0]) : null);
+      var lane = h("div", {class: "ld-rt2"},
+        h("i", {class: "ld-lead", style: "left:" + x0 + "%;width:" + Math.max(0, x1 - x0) + "%;background:" + c}),
+        h("i", {class: "ld-ev2" + (l.ev.approx ? " approx" : "") + (l.clash ? " clash" : ""), style: "left:" + x1 + "%;width:" + w1 + "%;background:" + c,
+          title: l.name + " · " + l.kind + " · " + dayLabel(l.ev.t) + " · " + l.stage_label})
+      );
+      return h("div", {class: "ld-row" + (l.clash ? " clash" : "")}, lab, lane);
+    });
+    var out = D.rows.length - inWin.length;
+    var bar = h("div", {class: "ld-nav"},
+      h("button", {type: "button", class: "hp-next", onclick: function () { offset -= 12; paint(); }, "aria-label": "Show the 12 months before"}, "Earlier"),
+      h("b", null, MN[s0.getUTCMonth()] + " " + s0.getUTCFullYear() + " to " + MN[new Date(e - DAY).getUTCMonth()] + " " + new Date(e - DAY).getUTCFullYear()),
+      offset !== 0 ? h("button", {type: "button", class: "hp-next", onclick: function () { offset = 0; paint(); }}, "Today") : null,
+      h("button", {type: "button", class: "hp-next", onclick: function () { offset += 12; paint(); }, "aria-label": "Show the next 12 months"}, "Later"),
+      out ? h("span", {class: "ld-out"}, out + (out === 1 ? " more event sits outside this year" : " more events sit outside this year")) : null);
+    return h("div", {class: "ld-tl"}, bar,
+      h("div", {class: "ld-frame"},
+        h("div", {class: "ld-hd"}, h("div", {class: "ld-hl"}, "Lead and event"), head),
+        h("div", {class: "ld-rows"}, h("div", {class: "ld-gridwrap"}, h("div", {class: "ld-gl-sp"}), grid),
+          rows.length ? rows : h("div", {class: "ld-empty big"}, "No event dates fall in this year. Use Earlier or Later."))));
   }
 
   function paint() {
     if (!root) return;
     var body = root.querySelector(".ld-body"); body.textContent = "";
-    var ls = leads(API), S = stats(ls);
+    var ls = leads(API);
+    ls.forEach(function (l) { l.stage_label = STAGES[l.stageIx]; });
+    var D = dated(ls);
     if (!ls.length) { body.appendChild(h("div", {class: "ld-empty big"}, "No open leads. Luna's hourly lead check fills this page from Nurturing and Inquiry rows.")); return; }
-    add(body, [rings(ls), top(S), board(ls, S)]);
+    add(body, [summary(D), timeline(D)]);
     var st = root.querySelector(".ld-stamp"); if (st) st.textContent = "Updated " + etTime(now()) + " ET";
   }
 
@@ -202,7 +240,7 @@
     API = api;
     root = h("div", {class: "ld"},
       h("div", {class: "hp-head"},
-        h("div", {class: "ld-sub crumb-left"}, "Business · fed by Luna's inquiry ingest and lead check"),
+        h("div", {class: "ld-sub crumb-left"}, "Business · Leads by event date"),
         h("span", {class: "ld-stamp"}),
         CC.crm && api.go ? h("button", {type: "button", class: "hp-next", onclick: function () { api.go("business"); }}, "Back to Business") : null),
       h("div", {class: "ld-body"}));
