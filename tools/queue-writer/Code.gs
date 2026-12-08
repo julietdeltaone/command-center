@@ -45,7 +45,9 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return out_({ok: false, error: "Sheet busy, try again"});
   try {
-    if (req.op === "ping") return out_({ok: true, tab: TAB});
+    if (req.op === "ping") return out_({ok: true, tab: TAB, tabs: [TAB, PARTNERS_TAB]});
+    if (req.op === "partner_update") return out_(partnerUpdate_(req));
+    if (req.op === "partner_add") return out_(partnerAdd_(req));
     if (req.op === "update") return out_(update_(req));
     if (req.op === "add") return out_(add_(req));
     return out_({ok: false, error: "Unknown op"});
@@ -147,6 +149,73 @@ function add_(req) {
   apply_(sh, H, row, set);
   SpreadsheetApp.flush();
   return rowOut_(sh, H, row);
+}
+
+/* ---- Film Partners tab (Dec 8 2026) ----
+   Requests: {key, tab: "Film Partners", op: "partner_update", row: <sheet row>, partner: <current Partner text, safety check>,
+              set: {partner, business, contact, phone, status, contacted, sent, start, notes}}
+             {key, op: "partner_add", set: {...}}   (inserts the new row at the top, row 2: newest first)
+   Dates are "YYYY-MM-DD" or "". Ends and Days left are formulas and are never written. Expiring and Expired are
+   automatic from the dates, but the dropdown still accepts all eight values. Notes replace the old note. */
+var PARTNERS_TAB = "Film Partners";
+var PARTNER_STATUSES = ["Contacted", "Interested", "Sent", "Signed", "Expiring", "Expired", "Declined", "Ended"];
+var PARTNER_TEXT = {partner: ["Partner", 80], business: ["Business", 80], contact: ["Contact", 120], phone: ["Phone", 40], notes: ["Notes", 300]};
+var PARTNER_DATES = {contacted: "Contacted", sent: "Agreement sent", start: "Start"};
+
+function pSheet_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PARTNERS_TAB);
+  if (!sh) throw new Error("Tab not found: " + PARTNERS_TAB);
+  var hd = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); }), col = {};
+  hd.forEach(function (n, i) { if (n) col[n] = i + 1; });
+  ["Partner", "Status"].forEach(function (k) { if (!col[k]) throw new Error("Missing column: " + k); });
+  return {sh: sh, names: hd, col: col};
+}
+
+function pApply_(P, row, set) {
+  Object.keys(set || {}).forEach(function (k) {
+    if (PARTNER_TEXT[k]) {
+      var c = P.col[PARTNER_TEXT[k][0]]; if (c) P.sh.getRange(row, c).setValue(cleanText_(set[k], PARTNER_TEXT[k][1]));
+    } else if (PARTNER_DATES[k]) {
+      var dc = P.col[PARTNER_DATES[k]]; if (!dc) return;
+      var dv = dateVal_(set[k]), cell = P.sh.getRange(row, dc);
+      if (dv === "") cell.clearContent(); else cell.setValue(dv).setNumberFormat("mmm d, yyyy");
+    } else if (k === "status") {
+      if (PARTNER_STATUSES.indexOf(set[k]) < 0) throw new Error("Status must be one of: " + PARTNER_STATUSES.join(", "));
+      P.sh.getRange(row, P.col["Status"]).setValue(set[k]);
+    }
+  });
+}
+
+function pOut_(P, row) {
+  var vals = P.sh.getRange(row, 1, 1, P.names.length).getDisplayValues()[0], o = {};
+  P.names.forEach(function (n, i) { if (n) o[n] = vals[i]; });
+  return {ok: true, row: row, values: o};
+}
+
+function partnerUpdate_(req) {
+  var P = pSheet_(), row = parseInt(req.row, 10);
+  if (!row || row < 2 || row > P.sh.getLastRow()) return {ok: false, error: "Row not found"};
+  var cur = String(P.sh.getRange(row, P.col["Partner"]).getValue()).trim();
+  if (String(req.partner || "").trim() !== cur) return {ok: false, error: "That row changed in the sheet. Reload and try again."};
+  pApply_(P, row, req.set);
+  SpreadsheetApp.flush();
+  return pOut_(P, row);
+}
+
+function partnerAdd_(req) {
+  var set = req.set || {};
+  if (!cleanText_(set.partner, 80)) return {ok: false, error: "Partner name is required"};
+  var P = pSheet_();
+  P.sh.insertRowBefore(2);
+  /* After the insert the old row 2 is row 3: copy it over the new row so the dropdown, formats and the Ends / Days left formulas come along. */
+  P.sh.getRange(3, 1, 1, P.names.length).copyTo(P.sh.getRange(2, 1, 1, P.names.length));
+  P.names.forEach(function (n, i) {
+    if (n && n !== "Ends" && n !== "Days left") P.sh.getRange(2, i + 1).clearContent();
+  });
+  if (!set.status) set.status = "Contacted";
+  pApply_(P, 2, set);
+  SpreadsheetApp.flush();
+  return pOut_(P, 2);
 }
 
 /* Run once after deploying. Makes the key if missing and fills the two Config rows (adds or updates). */

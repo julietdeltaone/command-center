@@ -12,3 +12,6 @@ Installed Dec 4 2026 as a container-bound Apps Script on the Marketing sheet (ac
 3. Put the new /exec address in EXEC_URL, save, and run setup() once. It makes the key and fills queue_write_url and queue_write_key in Config.
 
 To turn editing off: delete the two Config rows, or archive the deployment.
+
+## Dec 8 2026: Film Partners edits
+Code.gs now also handles ops partner_update and partner_add for the Film Partners tab. To turn on editing from the Business card, paste the new Code.gs and publish a New version of the existing deployment (steps above). Until then the card reads the sheet and the detail panel is view only.
