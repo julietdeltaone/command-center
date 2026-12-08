@@ -68,17 +68,17 @@
     return out;
   }
   /* Nudge rule (JD, Dec 8): how long since the last message either way, against a nudge point.
-     Waiting on the client: nudge after 72 hours of silence (48 once a contract or deposit is out).
+     Waiting on the client: nudge after 5 days of silence (7 days once a quote, contract or deposit is out).
      Waiting on you: no nudge, the reply is yours (red after 24 hours). Nobody replied yet: first reply goal 2 hours. */
-  var NUDGE_H = 72, NUDGE_H_LATE = 48;
+  var NUDGE_H = 120, NUDGE_H_LATE = 168;
   function nudgeOf(l) {
     var t = now(), lm = l.lastMsg, sil = lm ? Math.max(0, t - lm) : null;
-    var late = /contract|deposit/i.test(String(l.stage || "")), pointH = late ? NUDGE_H_LATE : NUDGE_H;
+    var late = /contract|deposit/i.test(String(l.stage || "")) || /\b(quote|proposal|contract (sent|out))\b/i.test([l.lastText, l.why, l.package].join(" ")), pointH = late ? NUDGE_H_LATE : NUDGE_H;
     var n = {sil: sil, lastMsg: lm, pointH: pointH, point: pointH * HOUR, k: "none", label: "No message date", pct: 0, rule: ""};
     if (sil == null) return n;
     if (l.who === "first") { n.point = FIRST_GOAL_MIN * 60000; n.pct = Math.min(100, sil / n.point * 100); n.k = sil > n.point ? "due" : "mine"; n.label = sil > n.point ? "First reply overdue" : "First reply due"; n.rule = "First reply goal is " + (FIRST_GOAL_MIN / 60) + " hours."; return n; }
     if (l.who === "you") { n.point = STALE_H * HOUR; n.pct = Math.min(100, sil / n.point * 100); n.k = sil > n.point ? "due" : "mine"; n.label = sil > n.point ? "You owe a reply" : "Your move"; n.rule = "Their message is waiting on you. Reply within 24 hours."; return n; }
-    n.pct = Math.min(100, sil / n.point * 100); n.rule = "Nudge after " + pointH / 24 + " days of silence" + (late ? " (contract or deposit is out)." : ".");
+    n.pct = Math.min(100, sil / n.point * 100); n.rule = "Nudge after " + pointH / 24 + " days of silence" + (late ? " (a quote, contract or deposit is out)." : ".");
     if (l.who !== "client") { n.k = "none"; n.label = "Set who owes the move"; return n; }
     var left = n.point - sil;
     if (left <= 0) { n.k = "due"; n.label = "Nudge now"; n.over = -left; }
@@ -254,7 +254,7 @@
           title: l.name + " · " + l.kind + " · " + dayLabel(l.ev.t) + " · " + l.stage_label})
       );
       var edge = x1 + w1 > 86, dl = dayLabel(l.ev.t) + (l.ev.end > l.ev.t ? " to " + dayLabel(l.ev.end) : "");
-      lane.appendChild(h("span", {class: "ld-evd" + (edge ? " left" : ""), style: edge ? "right:" + (100 - x1 + 0.7) + "%" : "left:" + (x1 + w1 + 0.7) + "%"}, dl + (l.ev.approx ? " (month)" : "")));
+      lane.appendChild(h("span", {class: "ld-evd" + (edge ? " left" : ""), style: edge ? "right:calc(" + (100 - x1) + "% + 9px)" : "left:calc(" + (x1 + w1) + "% + 9px)"}, dl + (l.ev.approx ? " (month)" : "")));
       var sel = selected === key(l.name);
       return h("div", {class: "ld-row" + (l.clash ? " clash" : "") + (sel ? " sel" : ""), tabindex: "0", role: "button", "aria-pressed": sel ? "true" : "false", "aria-label": l.name + ", open details",
         onclick: function () { select(l); }, onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(l); } }}, lab, nudgeCell(l), lane);
@@ -314,7 +314,7 @@
           h("div", {class: "ld-nd-m big"}, h("u", {style: "width:" + Math.max(n.sil == null ? 0 : 4, n.pct) + "%"})),
           h("small", null, n.lastMsg ? "Last message " + etDay(n.lastMsg) + ", " + etTime(n.lastMsg) + " ET" : "No last-message date on file", n.rule ? " · " + n.rule : ""),
           l.lastText ? h("p", {class: "ld-lastmsg"}, noEmoji(l.lastText)) : null),
-        h("div", {class: "ld-pn"}, tg ? h("em", {class: "ld-wt " + tg[1]}, tg[0]) : null, l.ev ? h("span", null, calIcon(l.ev.t, l.clash ? "clash" : "sm"), h("b", null, dayLabel(l.ev.t)), " · " + until(l.ev.t)) : null),
+        h("div", {class: "ld-pn"}, tg ? h("em", {class: "ld-wt " + tg[1]}, tg[0]) : null, l.ev ? h("span", null, calIcon(l.ev.t, l.clash ? "clash" : "sm"), h("b", null, dayLabel(l.ev.t)), " · " + until(l.ev.t, l.ev.end)) : null),
         track,
         l.next.length ? h("div", {class: "ld-fl"}, h("span", {class: "ld-lab"}, "Next step"), h("ul", null, l.next.map(function (x) { return h("li", null, noEmoji(x)); }))) : null,
         l.need ? h("div", {class: "ld-fl"}, h("span", {class: "ld-lab"}, "Still needed"), h("p", null, noEmoji(l.need))) : null,
