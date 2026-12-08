@@ -67,6 +67,25 @@
     rows.slice().sort(function (a, b) { return (ms(b.time) || 0) - (ms(a.time) || 0); }).forEach(function (r) { var k = r.id || r.text; if (seen[k]) return; seen[k] = 1; out.push(r); });
     return out;
   }
+  /* Nudge rule (JD, Dec 8): how long since the last message either way, against a nudge point.
+     Waiting on the client: nudge after 72 hours of silence (48 once a contract or deposit is out).
+     Waiting on you: no nudge, the reply is yours (red after 24 hours). Nobody replied yet: first reply goal 2 hours. */
+  var NUDGE_H = 72, NUDGE_H_LATE = 48;
+  function nudgeOf(l) {
+    var t = now(), lm = l.lastMsg, sil = lm ? Math.max(0, t - lm) : null;
+    var late = /contract|deposit/i.test(String(l.stage || "")), pointH = late ? NUDGE_H_LATE : NUDGE_H;
+    var n = {sil: sil, lastMsg: lm, pointH: pointH, point: pointH * HOUR, k: "none", label: "No message date", pct: 0, rule: ""};
+    if (sil == null) return n;
+    if (l.who === "first") { n.point = FIRST_GOAL_MIN * 60000; n.pct = Math.min(100, sil / n.point * 100); n.k = sil > n.point ? "due" : "mine"; n.label = sil > n.point ? "First reply overdue" : "First reply due"; n.rule = "First reply goal is " + (FIRST_GOAL_MIN / 60) + " hours."; return n; }
+    if (l.who === "you") { n.point = STALE_H * HOUR; n.pct = Math.min(100, sil / n.point * 100); n.k = sil > n.point ? "due" : "mine"; n.label = sil > n.point ? "You owe a reply" : "Your move"; n.rule = "Their message is waiting on you. Reply within 24 hours."; return n; }
+    n.pct = Math.min(100, sil / n.point * 100); n.rule = "Nudge after " + pointH / 24 + " days of silence" + (late ? " (contract or deposit is out)." : ".");
+    if (l.who !== "client") { n.k = "none"; n.label = "Set who owes the move"; return n; }
+    var left = n.point - sil;
+    if (left <= 0) { n.k = "due"; n.label = "Nudge now"; n.over = -left; }
+    else if (n.pct >= 66) { n.k = "soon"; n.label = "Nudge in " + span(left); n.left = left; }
+    else { n.k = "ok"; n.label = "Nudge in " + span(left); n.left = left; }
+    return n;
+  }
   function leads(api) {
     var all = (api.data && api.data.items || []).filter(function (i) { return i.tab === "Business"; });
     var by = {};
@@ -75,7 +94,7 @@
         var f = fields(r.text), k = key(f.name); if (!k) return;
         var o = by[k] || (by[k] = {name: f.name, srcs: {}});
         Object.keys(f).forEach(function (x) { if (f[x] !== "" && (tag === "inq" || o[x] == null)) o[x] = f[x]; });
-        o.srcs[tag] = 1; var lt = ms(f.last_touch); if (lt != null) o.lastTouch = Math.max(o.lastTouch || 0, lt); o.rowTime = Math.max(o.rowTime || 0, ms(r.time) || 0);
+        o.srcs[tag] = 1; if (r.source && (tag === "inq" || !o.srcName)) o.srcName = String(r.source); if (r.link && !o.srcLink) o.srcLink = String(r.link); var lt = ms(f.last_touch); if (lt != null) o.lastTouch = Math.max(o.lastTouch || 0, lt); o.rowTime = Math.max(o.rowTime || 0, ms(r.time) || 0);
       });
     }
     take(all.filter(function (i) { return (i.module || i.mod) === "Nurturing"; }), "nur");
@@ -85,13 +104,15 @@
       var o = by[k];
       if (/^(closed|lost|booked and done)/i.test(o.stage || "")) return;
       o.stageIx = Math.max(0, STAGES.map(function (s) { return s.toLowerCase(); }).indexOf(String(o.stage || "Inquiry").toLowerCase().split(" ")[0]));
-      o.received = ms(o.received); o.firstReply = ms(o.first_reply); o.last = ms(o.last_contact);
+      o.lastText = String(o.last || ""); o.received = ms(o.received); o.firstReply = ms(o.first_reply); o.last = ms(o.last_contact);
+      o.lastMsg = ms(o.last_at) || o.lastTouch || o.last || o.firstReply || o.received || null;
       var w = String(o.waiting || "").toLowerCase();
       o.who = /^(you|jd|me)/.test(w) ? "you" : /^(client|them|lead)/.test(w) ? "client" : !o.firstReply && o.received ? "first" : "other";
       o.since = ms(o.since) || (o.who === "first" ? o.received : o.firstReply || o.last || o.received) || o.rowTime || null;
       o.age = o.since ? Math.max(0, t - o.since) : null;
       o.replyMin = o.received && o.firstReply ? Math.max(0, Math.round((o.firstReply - o.received) / 60000)) : null;
       o.next = String(o.next || "").split(/;\s*/).filter(Boolean);
+      o.nudge = nudgeOf(o);
       o.late = o.age != null && o.age > STALE_H * HOUR && o.who !== "client" || o.who === "first" && o.age != null && o.age > FIRST_GOAL_MIN * 60000;
       out.push(o);
     });
@@ -141,7 +162,7 @@
       if (out[j].ev.t - out[i].ev.end > 1 * DAY) break;
       out[i].clash = out[j].clash = true; pairs.push([out[i], out[j]]);
     }
-    return {rows: out, none: none, pairs: pairs};
+    return {rows: out, none: none, pairs: pairs, all: out.concat(none)};
   }
 
   /* ───────── visuals ───────── */
@@ -155,11 +176,24 @@
     var d = new Date(t);
     return h("div", {class: "ld-cal " + (cls || ""), "aria-hidden": "true"}, h("small", null, MN[d.getUTCMonth()]), h("b", null, String(d.getUTCDate())));
   }
-  function until(t) {
+  function until(t, end) {
+    if (end != null && t < now() - DAY / 2 && end >= now() - DAY / 2) return "Happening now";
     var n = Math.round((t - now()) / DAY);
     return n < 0 ? "Past" : n === 0 ? "Today" : n === 1 ? "Tomorrow" : n < 60 ? n + " days away" : Math.round(n / 30.4) + " months away";
   }
   function waitTag(l) { return l.who === "first" ? ["Reply due", "first"] : l.who === "you" ? ["Your move", "you"] : l.who === "client" ? ["Their move", "client"] : null; }
+
+  var selected = null;
+  var NDL = {due: "Send a nudge now", soon: "Nudge soon", ok: "On track", mine: "Your reply", none: "Unknown"};
+  function nudgeCell(l) {
+    var n = l.nudge;
+    var tip = (n.lastMsg ? "Last message " + etDay(n.lastMsg) + ", " + etTime(n.lastMsg) + " ET. " : "No last-message date on file. ") + n.rule;
+    return h("div", {class: "ld-nd n-" + n.k, title: tip},
+      h("div", {class: "ld-nd-t"}, h("b", null, n.sil == null ? "No date" : span(n.sil)), h("span", null, n.sil == null ? "" : "quiet")),
+      h("div", {class: "ld-nd-m"}, h("u", {style: "width:" + Math.max(n.sil == null ? 0 : 4, n.pct) + "%"})),
+      h("em", null, n.label + (n.over ? ", " + span(n.over) + " over" : "")));
+  }
+  function select(l) { selected = l && selected === key(l.name) ? null : l ? key(l.name) : null; paint(); }
 
   function summary(D) {
     var t = now(), up = D.rows.filter(function (l) { return l.ev.end >= t - DAY; })[0];
@@ -167,7 +201,7 @@
     var legend = h("div", {class: "ld-tile ld-legend"}, h("span", {class: "ld-lab"}, "Stage"),
       h("div", null, STAGES.map(function (s, i) { return h("span", {class: "ld-lg"}, h("i", {style: "background:" + STAGE_COL[i]}), s); })));
     var nx = up ? h("div", {class: "ld-tile ld-next-up"}, calIcon(up.ev.t, "big"),
-      h("div", null, h("span", {class: "ld-lab"}, "Next event"), h("b", null, up.name), h("small", null, until(up.ev.t))),
+      h("div", null, h("span", {class: "ld-lab"}, "Next event"), h("b", null, up.name), h("small", null, until(up.ev.t, up.ev.end))),
       h("div", {class: "ld-count", title: until(up.ev.t)}, h("u", {style: "width:" + Math.max(4, 100 - Math.min(100, Math.max(0, (up.ev.t - t) / DAY) / 365 * 100)) + "%"})))
       : h("div", {class: "ld-tile ld-next-up"}, h("div", null, h("span", {class: "ld-lab"}, "Next event"), h("em", null, "No dated events")));
     var cl = clashes ? h("div", {class: "ld-tile bad ld-clash-tile"}, h("span", {class: "ld-lab"}, "Overlapping dates"),
@@ -176,7 +210,17 @@
       : h("div", {class: "ld-tile ld-ok"}, h("span", {class: "ld-lab"}, "Overlapping dates"), h("em", null, "No two events fall together"));
     var un = h("div", {class: "ld-tile" + (D.none.length ? " warn" : "")}, h("span", {class: "ld-lab"}, "No date yet"),
       D.none.length ? [pips(D.none.length, "warn"), h("small", null, D.none.map(function (l) { return l.name; }).join(", "))] : h("em", null, "Every lead has a date"));
-    return h("div", {class: "ld-top"}, nx, cl, un, legend);
+    var due = D.all.filter(function (l) { return l.nudge.k === "due" && l.who === "client"; }), soon = D.all.filter(function (l) { return l.nudge.k === "soon"; });
+    var mine = D.all.filter(function (l) { return l.who === "you" || l.who === "first"; });
+    var nd = h("div", {class: "ld-tile ld-nudge-tile" + (due.length ? " bad" : soon.length || mine.length ? " warn" : "")},
+      h("span", {class: "ld-lab"}, "Nudge board"),
+      h("div", {class: "ld-nb"},
+        h("div", {class: "ld-nbc bad"}, h("b", null, String(due.length)), h("small", null, "nudge now")),
+        h("div", {class: "ld-nbc warn"}, h("b", null, String(soon.length)), h("small", null, "nudge soon")),
+        h("div", {class: "ld-nbc mine"}, h("b", null, String(mine.length)), h("small", null, "your reply"))),
+      h("div", {class: "ld-nn"}, due.concat(soon).slice(0, 4).map(function (l) { return h("button", {type: "button", class: "ld-chip n-" + l.nudge.k, onclick: function () { select(l); }}, l.name + " · " + span(l.nudge.sil)); }),
+        !due.length && !soon.length ? h("em", null, mine.length ? "No client is due a nudge. Replies are on you." : "No nudges due") : null));
+    return h("div", {class: "ld-top"}, nd, nx, cl, un, legend);
   }
   function pips(n, cls) { var a = []; for (var i = 0; i < Math.min(n, 14); i++) a.push(h("i", {class: cls})); return h("div", {class: "ld-pips"}, a); }
 
@@ -196,7 +240,7 @@
       if (b < s || a > e) return;
       grid.appendChild(h("i", {class: "ld-band", style: "left:" + pct(a, s, e) + "%;width:" + Math.max(0.8, pct(b, s, e) - pct(a, s, e)) + "%"}));
     });
-    if (t >= s && t < e) grid.appendChild(h("i", {class: "ld-today", style: "left:" + pct(t, s, e) + "%", title: "Today"}, h("small", null, "Today")));
+    if (t >= s && t < e) grid.appendChild(h("i", {class: "ld-today", style: "left:" + pct(t, s, e) + "%", title: "Today"}, h("small", null, "Today " + dayLabel(t))));
     var rows = inWin.map(function (l) {
       var c = STAGE_COL[l.stageIx], x0 = Math.max(0, pct(Math.max(t, s), s, e)), x1 = pct(l.ev.t, s, e), w1 = Math.max(0.9, pct(l.ev.end + DAY, s, e) - x1);
       x0 = Math.min(x0, x1);
@@ -209,7 +253,20 @@
         h("i", {class: "ld-ev2" + (l.ev.approx ? " approx" : "") + (l.clash ? " clash" : ""), style: "left:" + x1 + "%;width:" + w1 + "%;background:" + c,
           title: l.name + " · " + l.kind + " · " + dayLabel(l.ev.t) + " · " + l.stage_label})
       );
-      return h("div", {class: "ld-row" + (l.clash ? " clash" : "")}, lab, lane);
+      var edge = x1 + w1 > 86, dl = dayLabel(l.ev.t) + (l.ev.end > l.ev.t ? " to " + dayLabel(l.ev.end) : "");
+      lane.appendChild(h("span", {class: "ld-evd" + (edge ? " left" : ""), style: edge ? "right:" + (100 - x1 + 0.7) + "%" : "left:" + (x1 + w1 + 0.7) + "%"}, dl + (l.ev.approx ? " (month)" : "")));
+      var sel = selected === key(l.name);
+      return h("div", {class: "ld-row" + (l.clash ? " clash" : "") + (sel ? " sel" : ""), tabindex: "0", role: "button", "aria-pressed": sel ? "true" : "false", "aria-label": l.name + ", open details",
+        onclick: function () { select(l); }, onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(l); } }}, lab, nudgeCell(l), lane);
+    });
+    D.none.forEach(function (l) {
+      var tg = waitTag(l), sel = selected === key(l.name);
+      var lab = h("div", {class: "ld-rl"}, h("div", {class: "ld-cal none", "aria-hidden": "true"}, h("b", null, "?")),
+        h("div", null, h("b", null, l.name), h("span", null, noEmoji(l.event) || "No event date yet")),
+        tg ? h("em", {class: "ld-wt " + tg[1]}, tg[0]) : null);
+      rows.push(h("div", {class: "ld-row undated" + (sel ? " sel" : ""), tabindex: "0", role: "button", "aria-pressed": sel ? "true" : "false", "aria-label": l.name + ", open details",
+        onclick: function () { select(l); }, onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(l); } }},
+        lab, nudgeCell(l), h("div", {class: "ld-rt2"}, h("span", {class: "ld-evd none", style: "left:3%"}, "Event date not set. Ask for it."))));
     });
     var out = D.rows.length - inWin.length;
     var bar = h("div", {class: "ld-nav"},
@@ -220,9 +277,56 @@
       out ? h("span", {class: "ld-out"}, out + (out === 1 ? " more event sits outside this year" : " more events sit outside this year")) : null);
     return h("div", {class: "ld-tl"}, bar,
       h("div", {class: "ld-frame"},
-        h("div", {class: "ld-hd"}, h("div", {class: "ld-hl"}, "Lead and event"), head),
+        h("div", {class: "ld-hd"}, h("div", {class: "ld-hl"}, "Lead and event"), h("div", {class: "ld-hl"}, "Since last message"), head),
         h("div", {class: "ld-rows"}, h("div", {class: "ld-gridwrap"}, h("div", {class: "ld-gl-sp"}), grid),
           rows.length ? rows : h("div", {class: "ld-empty big"}, "No event dates fall in this year. Use Earlier or Later."))));
+  }
+
+
+  /* ───────── side panel ───────── */
+  var SW_KEY = "cc_leads_panel_w";
+  function panelW() { var v = 0; try { v = +localStorage.getItem(SW_KEY) || 0; } catch (e) {} return v; }
+  function setPanelW(px) { var max = Math.min(760, window.innerWidth * 0.6); px = Math.max(300, Math.min(max, px)); try { localStorage.setItem(SW_KEY, String(Math.round(px))); } catch (e) {} if (root) root.style.setProperty("--sw", px + "px"); }
+  function fact(label, val, sub) { return val == null || val === "" ? null : h("div", {class: "ld-f"}, h("span", null, label), h("b", null, val), sub ? h("small", null, sub) : null); }
+  function stampChip(label, t, warnD, badD) {
+    var age = t ? (now() - t) / DAY : null, k = age == null ? "off" : age > badD ? "bad" : age > warnD ? "warn" : "good";
+    return h("span", {class: "ld-sc " + k, title: t ? new Date(t).toLocaleString("en-US", {timeZone: TZ}) + " ET" : "no date on file"}, h("i"), label, h("b", null, t ? span(now() - t) + " ago" : "no date"));
+  }
+  function panel(l) {
+    var n = l.nudge, t = now();
+    var track = h("div", {class: "ld-stg"}, STAGES.map(function (st, i) { return h("div", {class: "ld-sg" + (i < l.stageIx ? " done" : i === l.stageIx ? " now" : "")}, h("i", {style: i <= l.stageIx ? "background:" + STAGE_COL[i] : ""}), h("small", null, st)); }));
+    var tg = waitTag(l);
+    return h("aside", {class: "ld-side", "aria-label": l.name + " details"},
+      h("div", {class: "ld-grip", role: "separator", "aria-orientation": "vertical", "aria-label": "Resize panel", tabindex: "0", title: "Drag to resize",
+        onkeydown: function (e) { var w = root.querySelector(".ld-side").getBoundingClientRect().width; if (e.key === "ArrowLeft") { e.preventDefault(); setPanelW(w + 30); } if (e.key === "ArrowRight") { e.preventDefault(); setPanelW(w - 30); } },
+        onpointerdown: function (e) {
+          e.preventDefault(); var g = e.currentTarget; try { g.setPointerCapture(e.pointerId); } catch (x) {}
+          function mv(ev) { var box = root.querySelector(".ld-split").getBoundingClientRect(); setPanelW(box.right - ev.clientX); }
+          function up() { g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); }
+          g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up);
+        }}),
+      h("div", {class: "ld-sh"}, h("div", null, h("b", null, l.name), h("span", null, noEmoji(l.ev ? l.kind : l.event) || "Event date not set")),
+        h("button", {type: "button", class: "hp-next", onclick: function () { select(null); }, "aria-label": "Close details"}, "Close")),
+      h("div", {class: "ld-sb"},
+        h("div", {class: "ld-nbox n-" + n.k},
+          h("span", {class: "ld-lab"}, "Since last message"),
+          h("div", {class: "ld-nbig"}, h("b", null, n.sil == null ? "No date" : span(n.sil)), h("em", null, n.label + (n.over ? ", " + span(n.over) + " over" : ""))),
+          h("div", {class: "ld-nd-m big"}, h("u", {style: "width:" + Math.max(n.sil == null ? 0 : 4, n.pct) + "%"})),
+          h("small", null, n.lastMsg ? "Last message " + etDay(n.lastMsg) + ", " + etTime(n.lastMsg) + " ET" : "No last-message date on file", n.rule ? " · " + n.rule : ""),
+          l.lastText ? h("p", {class: "ld-lastmsg"}, noEmoji(l.lastText)) : null),
+        h("div", {class: "ld-pn"}, tg ? h("em", {class: "ld-wt " + tg[1]}, tg[0]) : null, l.ev ? h("span", null, calIcon(l.ev.t, l.clash ? "clash" : "sm"), h("b", null, dayLabel(l.ev.t)), " · " + until(l.ev.t)) : null),
+        track,
+        l.next.length ? h("div", {class: "ld-fl"}, h("span", {class: "ld-lab"}, "Next step"), h("ul", null, l.next.map(function (x) { return h("li", null, noEmoji(x)); }))) : null,
+        l.need ? h("div", {class: "ld-fl"}, h("span", {class: "ld-lab"}, "Still needed"), h("p", null, noEmoji(l.need))) : null,
+        l.why ? h("div", {class: "ld-fl"}, h("span", {class: "ld-lab"}, "Why"), h("p", null, noEmoji(l.why))) : null,
+        h("div", {class: "ld-facts"},
+          fact("Received", l.received ? etDay(l.received) + ", " + etTime(l.received) : null),
+          fact("First reply", l.firstReply ? etDay(l.firstReply) + ", " + etTime(l.firstReply) : l.received ? "Not yet" : null, l.replyMin != null ? "after " + span(l.replyMin * 60000) : null),
+          fact("Waiting since", l.since && (!l.lastMsg || l.since >= l.lastMsg) ? etDay(l.since) + ", " + etTime(l.since) : null, l.age != null ? span(l.age) : null),
+          fact("Package", noEmoji(l.package)), fact("Guests", l.guests), fact("Source", noEmoji(l.source || l.srcName))),
+        h("div", {class: "ld-fl"}, h("span", {class: "ld-lab"}, "How current is this"),
+          h("div", {class: "ld-scs"}, stampChip("Last message", l.lastMsg, 3, 7), stampChip("Row written", l.rowTime, 1.5, 4), stampChip("Page read", t, 0.02, 0.1)),
+          l.srcLink ? h("a", {href: l.srcLink, target: "_blank", rel: "noopener", class: "ld-src"}, "Open source ↗") : h("small", {class: "ld-nosrc"}, "Source: Luna's lead check (Business Nurturing and Inquiry rows in the Items sheet)"))));
   }
 
   function paint() {
@@ -232,8 +336,13 @@
     ls.forEach(function (l) { l.stage_label = STAGES[l.stageIx]; });
     var D = dated(ls);
     if (!ls.length) { body.appendChild(h("div", {class: "ld-empty big"}, "No open leads. Luna's hourly lead check fills this page from Nurturing and Inquiry rows.")); return; }
-    add(body, [summary(D), timeline(D)]);
-    var st = root.querySelector(".ld-stamp"); if (st) st.textContent = "Updated " + etTime(now()) + " ET";
+    var selL = selected && D.all.filter(function (l) { return key(l.name) === selected; })[0];
+    if (selected && !selL) selected = null;
+    var split = h("div", {class: "ld-split" + (selL ? " open" : "")}, h("div", {class: "ld-main"}, summary(D), timeline(D)), selL ? panel(selL) : null);
+    add(body, split);
+    var times = ls.map(function (l) { return l.rowTime; }).filter(Boolean), lm = ls.map(function (l) { return l.lastMsg; }).filter(Boolean);
+    var chips = root.querySelector(".ld-stamps"); if (chips) { chips.textContent = ""; add(chips, [stampChip("Newest lead row", times.length ? Math.max.apply(null, times) : null, 1, 3), stampChip("Oldest lead row", times.length ? Math.min.apply(null, times) : null, 3, 7), stampChip("Newest message", lm.length ? Math.max.apply(null, lm) : null, 1, 3)]); }
+    var st = root.querySelector(".ld-stamp"); if (st) st.textContent = "Page read " + etTime(now()) + " ET";
   }
 
   CC.views.Leads = function (api) {
@@ -241,9 +350,12 @@
     root = h("div", {class: "ld"},
       h("div", {class: "hp-head"},
         h("div", {class: "ld-sub crumb-left"}, "Business · Leads by event date"),
+        h("div", {class: "ld-stamps"}),
         h("span", {class: "ld-stamp"}),
         CC.crm && api.go ? h("button", {type: "button", class: "hp-next", onclick: function () { api.go("business"); }}, "Back to Business") : null),
       h("div", {class: "ld-body"}));
+    var pw = panelW(); if (pw) setPanelW(pw);
+    root.addEventListener("keydown", function (e) { if (e.key === "Escape" && selected) { selected = null; paint(); } });
     paint();
     clearInterval(timer);
     timer = setInterval(function () { if (!root || !root.isConnected) { clearInterval(timer); timer = null; return; } paint(); }, 60000);

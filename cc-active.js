@@ -51,12 +51,18 @@
   var COMP_SHEET = "1qoVocRUbWy10aXwubXrS6YI6NZaQk_QaDA_QKv523nk", COMP_ROSTER_GID = "664165850", COMP_MOVES_GID = "1641812027";
   var SOCW_SHEET = "1feWx7EtthSFXvQhYej6-vOvowNAvbf58rjCl1nlwZ4g", SOCW_CHANNELS_GID = "0", SOCW_WEBSITE_GID = "787349516"; /* Luna's rebuilt sheet, Nov 30 */
   function sheetLink(id, gid) { return "https://docs.google.com/spreadsheets/d/" + id + "/edit#gid=" + gid; }
-  var MKT_SHEET = "1IGZJ67jDmd9nA3isiAdZwfWl1cD0X_D-LoO4nBPPWlw", MKT_ACTIONS_GID = "3000001"; /* Marketing sheet, Action Tracker tab (JD edits it, or asks Claude to) */
-  var C_MOVES = {}, C_ROSTER = {}, S_CH = {}, S_WEB = {}, A_ACT = {};
+  var IGP_GID = "702030911"; /* Business Pulse sheet, IG Posts tab: one row per competitor post, with its permalink */
+  var C_MOVES = {}, C_ROSTER = {}, S_CH = {}, S_WEB = {}, IGP = {};
+  /* Dec 8 2026 fix: these caches used to be read once per browser session and never again, and a failed read
+     stuck for the whole session. A cache older than 10 minutes is now re-read, a failed one is retried after 5. */
+  var REREAD_MS = 600000, RETRY_MS = 300000;
   function load(api, id, gid, cache, cb, cap) {
-    if (cache.rows || cache.err) { cb(); return; }
-    if (!CC.fetchSheetPaginated || !sheetsUrl(api)) { cache.err = "Sheet reader not configured"; cb && cb(); return; }
-    CC.fetchSheetPaginated({sheetId: id, gid: gid, cap: cap || 1000, cache: cache, onDone: cb, sheetsUrl: sheetsUrl(api), errLabel: "Could not read sheet"});
+    var t = Date.now(), stale = !!(cache.rows && cache.ts && t - cache.ts > REREAD_MS);
+    if (cache.err && cache._try && t - cache._try > RETRY_MS) cache.err = null;
+    if ((cache.rows && !stale) || cache.err) { cb(); return; }
+    if (!CC.fetchSheetPaginated || !sheetsUrl(api)) { cache.err = "Sheet reader not configured"; cache._try = t; cb && cb(); return; }
+    cache._try = t;
+    CC.fetchSheetPaginated({sheetId: id, gid: gid, cap: cap || 1000, cache: cache, onDone: cb, sheetsUrl: sheetsUrl(api), errLabel: "Could not read sheet", force: stale, quiet: stale});
   }
   function asObjects(cache) {
     if (!cache.rows || !cache.header) return null;
@@ -93,19 +99,19 @@
     var open = c.open || 0, share = function (n) { return open ? n / open * 100 : 0; };
     var nd = c.nextD;
     return {c: c, tiles: [
-      {l: "On you", v: c.you, s: open ? Math.round(share(c.you)) + "% of open" : "nothing open", k: c.you ? "bad" : "good",
+      {l: "On you", v: c.you, s: open ? Math.round(share(c.you)) + "% of open" : "nothing open", k: c.you ? "bad" : "good", go: "leads", goL: "Open Leads", next: c.you ? "Reply to the oldest first" : "Nothing owed",
         viz: V_.ring(share(c.you), c.you ? "bad" : "good", {label: c.you, size: 54})},
-      {l: "Waiting on client", v: c.client, s: open ? Math.round(share(c.client)) + "% of open" : "nothing open", k: c.client ? "warn" : "good",
+      {l: "Waiting on client", v: c.client, s: open ? Math.round(share(c.client)) + "% of open" : "nothing open", k: c.client ? "warn" : "good", go: "leads", goL: "See who to nudge", next: c.client ? "Nudge anyone quiet 3+ days" : "No one to chase",
         viz: V_.ring(share(c.client), c.client ? "warn" : "good", {label: c.client, size: 54})},
-      {l: "Scheduled", v: c.sched, s: "booked, not shot", k: "n",
+      {l: "Scheduled", v: c.sched, s: "booked, not shot", k: "n", go: "ledger", goL: "Open Ledger", next: c.sched ? "Check dates and deposits" : "Nothing booked",
         viz: V_.stack([{v: c.you, c: "bad", l: "On you"}, {v: c.client, c: "warn", l: "Waiting on client"}, {v: c.sched, c: "n", l: "Scheduled"}])},
-      {l: "Shot, not delivered", v: c.owed, s: c.owed ? "owed" : "all delivered", k: c.owed ? "bad" : "good",
+      {l: "Shot, not delivered", v: c.owed, s: c.owed ? "owed" : "all delivered", k: c.owed ? "bad" : "good", go: "ledger", goL: "Open Ledger", next: c.owed ? "Deliver and mark done" : "All delivered",
         viz: V_.ring(c.owed + c.done ? c.done / (c.owed + c.done) * 100 : 100, c.owed ? "bad" : "good", {label: c.owed + c.done ? Math.round(c.done / (c.owed + c.done) * 100) + "%" : "—", sub: "done", size: 54})},
-      {l: "To collect", v: usd(c.toCollect), s: "open balances", k: c.toCollect ? "warn" : "good", viz: null, ph: "ring"},
+      {l: "To collect", v: usd(c.toCollect), s: "open balances", k: c.toCollect ? "warn" : "good", go: "ledger", goL: "Open Ledger", next: c.toCollect ? "Send balance reminders" : "Nothing outstanding", viz: null, ph: "ring"},
       {l: "Next shoot", v: nd == null ? "none" : nd === 0 ? "today" : nd === 1 ? "1 day" : nd + " days", s: "ring = 14-day window",
-        k: nd == null ? "off" : nd <= 2 ? "warn" : "n",
+        k: nd == null ? "off" : nd <= 2 ? "warn" : "n", go: "ledger", goL: "Open Ledger", next: nd == null ? "Book the next date" : nd <= 2 ? "Confirm time and gear" : "Review the plan",
         viz: V_.ring(nd == null ? 0 : Math.max(0, 14 - Math.min(14, nd)) / 14 * 100, nd == null ? "off" : nd <= 2 ? "warn" : "n", {label: nd == null ? "—" : nd, sub: "days", size: 54})},
-      {l: "Ledger read", v: since == null ? "—" : since === 0 ? "today" : plural(since, "day") + " ago", s: "Ledger freshness", k: since == null ? "off" : since >= 1 ? "warn" : "good",
+      {l: "Ledger read", v: since == null ? "—" : since === 0 ? "today" : plural(since, "day") + " ago", s: "Ledger freshness", k: since == null ? "off" : since >= 1 ? "warn" : "good", go: "sheet", goL: "Open sheet", next: since == null ? "Not read yet" : since >= 1 ? "Open it, data may be behind" : "Current",
         viz: V_.ring(since == null ? 0 : since === 0 ? 100 : Math.max(8, 100 - since * 30), since == null ? "off" : since >= 1 ? "warn" : "good", {size: 54})}
     ]};
   }
@@ -134,7 +140,7 @@
     var src = "sheet", moves = asObjects(C_MOVES), roster = asObjects(C_ROSTER);
     if (!moves) {
       src = C_MOVES.err ? "items" : (C_MOVES.loading ? "loading" : "items");
-      moves = items(api, "Competitors").map(function (i) { return {time: i.time, kind: classify(i.text), business: "", text: i.text, link: i.link}; });
+      moves = items(api, "Competitors").map(function (i) { return {time: i.time, kind: classify(i.text), business: "", text: i.text, link: i.link, grade: i.grade}; });
       var m = /scored (\d)/;
       moves.forEach(function (x) { var r = m.exec(x.text || ""); x.ai_score = r ? r[1] : ""; x.business = (/^([A-Z][^:;,]{2,55}?) scored/.exec(x.text || "") || [])[1] || ""; });
     } else {
@@ -146,10 +152,10 @@
         var t = ms(i.time);
         if (!i.text || !t || t <= newest || (i.id && have[i.id])) return;
         var r = /scored (\d)/.exec(i.text);
-        moves.push({time: i.time, kind: classify(i.text), business: (/^([A-Z][^:;,]{2,55}?) scored/.exec(i.text) || [])[1] || "", ai_score: r ? r[1] : "", text: i.text, link: i.link, item_id: i.id});
+        moves.push({time: i.time, kind: classify(i.text), business: (/^([A-Z][^:;,]{2,55}?) scored/.exec(i.text) || [])[1] || "", ai_score: r ? r[1] : "", text: i.text, link: i.link, item_id: i.id, grade: i.grade});
       });
     }
-    moves = moves.filter(function (x) { return x && x.text; }).map(function (x) { return {t: ms(x.time), kind: x.kind || classify(x.text), biz: x.business || "", score: x.ai_score === "" || x.ai_score == null ? null : Number(x.ai_score), text: maskMoney(x.text), link: x.link || ""}; })
+    moves = moves.filter(function (x) { return x && x.text; }).map(function (x) { return {t: ms(x.time), kind: x.kind || classify(x.text), biz: x.business || "", score: x.ai_score === "" || x.ai_score == null ? null : Number(x.ai_score), text: maskMoney(x.text), link: x.link || "", grade: String(x.grade || "")}; })
       .sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
     var now = nowOf(api), wk = moves.filter(function (x) { return x.t && now - x.t < 7 * DAY && x.kind !== "System"; });
     /* AI ladder: latest score per business */
@@ -186,13 +192,16 @@
   var JD_ID = "jd-meyers-productions", STRIP = 35;
   var PULSE = {data: null, err: null, loading: false, cbs: []};
   function loadPulse(cb) {
-    if (PULSE.data || PULSE.err) { cb(); return; }
+    var t0 = Date.now();
+    if (PULSE.data && PULSE.at && t0 - PULSE.at > 1800000) { PULSE.at = t0; PULSE.loading = false; PULSE.stale = true; } /* re-read the file every 30 minutes */
+    else if (PULSE.err && PULSE.errAt && t0 - PULSE.errAt > RETRY_MS) { PULSE.err = null; }
+    else if (PULSE.data || PULSE.err) { cb(); return; }
     PULSE.cbs.push(cb); if (PULSE.loading) return; PULSE.loading = true;
     var s = document.createElement("script");
-    s.src = PULSE_JS + "?t=" + Math.floor(Date.now() / 600000); s.async = true;
+    s.src = PULSE_JS + "?t=" + Math.floor(Date.now() / 300000); s.async = true;
     function done() { PULSE.loading = false; var c = PULSE.cbs; PULSE.cbs = []; c.forEach(function (f) { f(); }); }
-    s.onload = function () { PULSE.data = window.PULSE_DATA || null; if (!PULSE.data) PULSE.err = "Business Pulse data file was empty"; done(); };
-    s.onerror = function () { PULSE.err = "Could not load Business Pulse data"; done(); };
+    s.onload = function () { PULSE.data = window.PULSE_DATA || PULSE.data || null; PULSE.at = Date.now(); if (!PULSE.data) { PULSE.err = "Business Pulse data file was empty"; PULSE.errAt = Date.now(); } done(); };
+    s.onerror = function () { if (!PULSE.data) { PULSE.err = "Could not load Business Pulse data"; PULSE.errAt = Date.now(); } PULSE.at = Date.now(); done(); };
     document.head.appendChild(s);
   }
   function etIso(t) { try { return new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(0, 10); } }
@@ -202,11 +211,31 @@
   function dshort(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? MONS[+m[2] - 1] + " " + (+m[3]) : ""; }
   function cleanName(s) { return String(s || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim(); }
   CC.pulse = {load: function (cb) { loadPulse(cb); }, me: function (api) { var pm = pulseModel(api); return pm ? pm.list.filter(function (b) { return b.me; })[0] || null : null; }};
+  /* Dec 8 2026 root cause of the stale heat map: the Pulse Publisher never read the IG Posts tab, so
+     PULSE_DATA.igPosts stayed frozen at the Nov 28 snapshot while the sheet kept filling every morning.
+     The page now reads the IG Posts tab itself and lets it win per account over the Publisher's copy. */
+  function igPostsMap(D) {
+    var rows = asObjects(IGP), out = {}, seen = {}, any = false;
+    Object.keys((D && D.igPosts) || {}).forEach(function (k) { out[k] = D.igPosts[k]; });
+    if (!rows) return {map: out, sheet: false, newest: null, captured: null};
+    var fresh = {}, newest = null, captured = null;
+    rows.forEach(function (r) {
+      var hnd = String(r.handle || "").trim(), d = String(r.date || "").slice(0, 10), pl = String(r.permalink || "").trim();
+      if (!hnd || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      var k = pl || hnd + d + (r.likes || "") + (r.comments || ""); if (seen[k]) return; seen[k] = 1; any = true;
+      (fresh[hnd] = fresh[hnd] || []).push({date: d, permalink: pl, type: r.type, likes: Number(r.likes) || 0, comments: Number(r.comments) || 0});
+      if (!newest || d > newest) newest = d;
+      var c = ms(r.captured_at); if (c && (!captured || c > captured)) captured = c;
+    });
+    if (!any) return {map: out, sheet: false, newest: null, captured: null};
+    Object.keys(fresh).forEach(function (k) { fresh[k].sort(function (a, b) { return a.date < b.date ? 1 : -1; }); out[k] = fresh[k]; });
+    return {map: out, sheet: true, newest: newest, captured: captured};
+  }
   function pulseModel(api) {
     var D = PULSE.data; if (!D) return null;
     var asof = dnum(etIso(nowOf(api))), age = function (s) { var n = dnum(s); return n == null ? null : asof - n; };
     var rows = {}; (D.igActivity || []).forEach(function (r) { (rows[r.handle] = rows[r.handle] || []).push(r); });
-    var posts = D.igPosts || {}, list = [];
+    var ipm = igPostsMap(D), posts = ipm.map, list = [];
     (D.competitors || []).forEach(function (c) {
       var hnd = c.ig_handle, rs = hnd && rows[hnd]; if (!rs) return;
       rs.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -227,7 +256,10 @@
       var me = null; r.forEach(function (b, i) { if (b.me) me = {place: i + 1, of: r.length, v: b[key]}; });
       return {top: r.slice(0, 3), me: me, n: r.length};
     }
-    return {asof: asof, list: list, perma: Object.keys(posts).length > 0,
+    var actNewest = null; (D.igActivity || []).forEach(function (r) { if (r.date && (!actNewest || r.date > actNewest)) actNewest = r.date; });
+    var fbNewest = null; (D.fbActivity || []).forEach(function (r) { if (r.date && (!fbNewest || r.date > fbNewest)) fbNewest = r.date; });
+    return {asof: asof, list: list, perma: Object.keys(posts).length > 0, posts: posts, names: (D.competitors || []).reduce(function (a, c) { if (c.ig_handle) a[c.ig_handle] = {name: cleanName(c.name), me: c.id === JD_ID}; return a; }, {}),
+      stamps: {postsThrough: ipm.newest, postsPulled: ipm.captured, postsFromSheet: ipm.sheet, followersThrough: actNewest, fbThrough: fbNewest, built: ms(D.meta && D.meta.generated_at)},
       boards: [{k: "posts30", t: "Most posts", s: "last 30 days", f: function (v) { return v + (v === 1 ? " post" : " posts"); }},
         {k: "followers", t: "Largest following", s: "Instagram followers", f: function (v) { return v.toLocaleString("en-US"); }},
         {k: "g30", t: "Fastest growing", s: "followers gained, 30 days", f: function (v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-US"); }}]
@@ -235,6 +267,29 @@
   }
   /* ---------- v8 layout pieces (Nov 28, JD: "all-new design", activity as a true sidebar, stats not
      descriptions, nothing truncated, no rings cutting text) ---------- */
+  /* Freshness stamps (Dec 8 2026, JD: "more stamps for how current each piece is"). Each says what the
+     data is, when it is as of, and goes amber after warnD days and red after badD. */
+  function agoText(t, now) {
+    var d = Math.max(0, now - t), m = Math.round(d / 60000);
+    if (m < 2) return "just now"; if (m < 60) return m + " min ago";
+    var hr = Math.floor(m / 60); if (hr < 36) return hr + " h ago";
+    return Math.round(hr / 24) + " d ago";
+  }
+  function stamp(label, t, now, warnD, badD, text, href) {
+    var age = t == null ? null : (now - t) / DAY, k = age == null ? "off" : age > badD ? "bad" : age > warnD ? "warn" : "good";
+    var inner = [h("i"), h("span", null, label), h("b", null, t == null ? "no date" : (text || agoText(t, now)))];
+    return href ? h("a", {class: "b4-stamp " + k, href: href, target: "_blank", rel: "noopener", title: label + (t == null ? ": no date on file" : ": " + new Date(t).toLocaleString("en-US", {timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) + " ET") + " · opens the source"}, inner)
+      : h("span", {class: "b4-stamp " + k, title: label + (t == null ? ": no date on file" : ": " + new Date(t).toLocaleString("en-US", {timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) + " ET")}, inner);
+  }
+  function dayMs(d) { return d ? ms(d) : null; }
+  function stampRow(m, now) {
+    var S = m.stamps, src = "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=";
+    return h("div", {class: "b4-stamps"},
+      stamp("Newest post", dayMs(S.postsThrough), now, 1.5, 3, S.postsThrough ? dshort(S.postsThrough) : null, src + IGP_GID),
+      stamp("Post list pulled", S.postsPulled, now, 1.5, 3, null, src + IGP_GID),
+      stamp("Followers as of", dayMs(S.followersThrough), now, 1.5, 3, S.followersThrough ? dshort(S.followersThrough) : null, src + "570304817"),
+      stamp("Publisher ran", S.built, now, 1.5, 3, null, PULSE_SITE));
+  }
   function heatMap(m) {
     var start = m.asof - STRIP + 1;
     /* Dec 1 (JD): only accounts that actually posted in the last 30 days, plus you. Checked against the
@@ -297,31 +352,75 @@
       h("div", {class: "b4-ig-top"}, igStats(m), link),
       h("div", {class: "b4-heat-w"}, heatMap(m),
         h("div", {class: "b4-leg"}, h("i", {class: "b4-c t0"}), "none", h("i", {class: "b4-c t1"}), "1", h("i", {class: "b4-c t2"}), "2", h("i", {class: "b4-c t3"}), "3+",
-          h("em", null, m.perma ? "click a square for the post" : "click a square for the account"))));
+          h("em", null, m.perma ? "click a square for the post" : "click a square for the account")),
+        stampRow(m, nowOf(api))));
   }
   function leadCard(api) {
     var m = pulseModel(api);
     return m ? h("section", {class: "hc b4-leadcard"}, leaderList(m)) : null;
   }
+  /* Accuracy bar (Dec 8 2026, JD: "only really useful, verified things, always a link to the source").
+     An item is shown only when it has a source link AND its grade is Exact, Confirmed or Corroborated.
+     Items built here from Business Pulse's own pulls (a Facebook page's newest post date, an Instagram
+     post from the IG Posts tab) are Exact and carry the page or post link. Everything else is hidden and
+     counted, never silently dropped. */
+  var VERIFIED = /^(exact|confirmed|corroborated)/i;
+  function socialEvents(api, m) {
+    var out = [], now = nowOf(api), cut = now - 10 * DAY, D = PULSE.data;
+    if (!D || !m) return out;
+    var seenFb = {};
+    (D.fbActivity || []).forEach(function (r) {
+      var t = ms(r.last_post_date); if (!t || t < cut || !r.fb_url || r.kind === "own" || r.id === JD_ID) return;
+      var k = r.id + r.last_post_date; if (seenFb[k]) return; seenFb[k] = 1;
+      out.push({t: t, kind: "Facebook", biz: cleanName(r.name), text: cleanName(r.name) + " posted on Facebook.", link: r.fb_url, grade: "Exact", src: "Facebook page pull"});
+    });
+    Object.keys(m.posts || {}).forEach(function (hnd) {
+      var who = m.names[hnd]; if (!who || who.me) return;
+      (m.posts[hnd] || []).forEach(function (p) {
+        var t = ms(p.date); if (!t || t < cut || !p.permalink) return;
+        out.push({t: t, kind: "Instagram", biz: who.name, text: who.name + " posted " + (/VIDEO/i.test(p.type || "") ? "a reel" : /CAROUSEL/i.test(p.type || "") ? "a carousel" : "a photo") + " on Instagram.", link: p.permalink, grade: "Exact", src: "IG Posts tab"});
+      });
+    });
+    return out;
+  }
+  function feedModel(api) {
+    var now = nowOf(api), cm = compModel(api), m = pulseModel(api);
+    var all = cm.moves.filter(function (x) { return x.kind !== "System" && x.kind !== "AI search" && !/instagram|\big\b/i.test(x.text); });
+    var ok = [], hidden = {nolink: 0, grade: 0};
+    all.forEach(function (x) { if (!x.link) hidden.nolink++; else if (!VERIFIED.test(x.grade || "")) hidden.grade++; else { x.src = "Competitor Watch"; ok.push(x); } });
+    var soc = socialEvents(api, m).sort(function (a, b) { return b.t - a.t; });
+    var rows = ok.concat(soc).sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+    var newestMove = cm.moves.length ? cm.moves[0].t : null;
+    return {rows: rows, hidden: hidden, nHidden: hidden.nolink + hidden.grade, cm: cm, newest: rows.length ? rows[0].t : null, newestMove: newestMove, nSoc: soc.length};
+  }
   function feedCard(api) {
-    var now = nowOf(api), cm = compModel(api);
-    var rows = cm.moves.filter(function (x) { return x.kind !== "System" && x.kind !== "AI search" && !/instagram|\big\b/i.test(x.text); });
+    var now = nowOf(api), fm = feedModel(api), cm = fm.cm, rows = fm.rows;
     var counts = {}; rows.forEach(function (x) { if (x.t && now - x.t < 7 * DAY) counts[x.kind] = (counts[x.kind] || 0) + 1; });
-    var list = h("div", {class: "b4-feed"}, rows.slice(0, 40).map(function (x) {
+    var KC = {Facebook: "#60a5fa", Instagram: "#f472b6"};
+    var list = h("div", {class: "b4-feed"}, rows.slice(0, 30).map(function (x) {
       return h("div", {class: "b4-fi"},
-        h("div", {class: "b4-fh"}, h("i", {style: "background:" + kindCol(x.kind)}), h("b", null, x.kind), h("span", null, agoShort(x.t, now))),
-        h("div", {class: "b4-ft"}, x.link ? h("a", {href: x.link, target: "_blank", rel: "noopener"}, x.text) : x.text));
+        h("div", {class: "b4-fh"}, h("i", {style: "background:" + (KC[x.kind] || kindCol(x.kind))}), h("b", null, x.kind), h("span", {title: x.t ? new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : ""}, x.t ? dshort(etIso(x.t)) + " · " + agoShort(x.t, now) : "")),
+        h("div", {class: "b4-ft"}, h("a", {href: x.link, target: "_blank", rel: "noopener", title: "Source: " + (x.src || "link") + " · " + (x.grade || "")}, x.text), h("small", {class: "b4-src"}, x.src || "", x.grade ? " · " + x.grade : "")));
     }));
-    if (!rows.length) list.appendChild(h("div", {class: "hc-empty"}, cm.src === "loading" ? "Reading activity…" : "Nothing on file."));
+    if (!rows.length) list.appendChild(h("div", {class: "hc-empty"}, cm.src === "loading" ? "Reading activity…" : "No verified activity yet."));
+    var foot = h("div", {class: "b4-feedfoot"},
+      stamp("Newest item", fm.newest, now, 1.5, 3),
+      stamp("Moves tab written", fm.newestMove, now, 3, 7, null, "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=" + COMP_MOVES_GID),
+      fm.nHidden ? h("span", {class: "b4-hid", title: "Hidden: " + fm.hidden.nolink + " with no source link, " + fm.hidden.grade + " not Exact, Confirmed or Corroborated"}, fm.nHidden + " hidden: not verified") : null);
     return h("section", {class: "hc b4-side", "data-src": "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=" + COMP_MOVES_GID},
       h("div", {class: "hc-h"}, h("h3", null, "Activity"), h("span", {class: "hc-r"}, Object.keys(counts).length ? Object.keys(counts).map(function (k) { return counts[k] + " " + k.toLowerCase(); }).join(" · ") + " this week" : "")),
-      list);
+      list, foot);
   }
   function ledgerStrip(api) {
-    var L = ledgerTiles(api);
+    var L = ledgerTiles(api), ldUrl = cfg(api, "ledger_dashboard_url"), lsUrl = cfg(api, "ledger_sheet_url");
     var strip = h("div", {class: "b4-led"}, L.tiles.map(function (t) {
-      return h("div", {class: "b4-ls " + (t.k || "n"), title: t.s || ""},
-        h("span", null, t.l), h("b", null, t.v == null ? "—" : String(t.v)), h("small", null, t.s || ""));
+      var inner = [h("span", null, t.l), h("b", null, t.v == null ? "—" : String(t.v)), h("small", null, t.s || ""),
+        h("em", {class: "b4-nx"}, t.next || ""), h("u", {class: "b4-go"}, (t.goL || "") + " →")];
+      var cls = "b4-ls b4-lsl " + (t.k || "n"), tip = (t.s || "") + " · " + (t.next || "") + " · " + (t.goL || "");
+      var href = t.go === "ledger" ? ldUrl : t.go === "sheet" ? lsUrl : "";
+      if (t.go === "leads" && api.go && CC.views.Leads) return h("button", {type: "button", class: cls, title: tip, onclick: function () { api.go("leads"); }}, inner);
+      if (href) return h("a", {class: cls, href: href, target: "_blank", rel: "noopener", title: tip}, inner);
+      return h("div", {class: "b4-ls " + (t.k || "n"), title: t.s || ""}, inner.slice(0, 3), h("em", {class: "b4-nx"}, t.next || ""));
     }));
     return {node: strip, L: L};
   }
@@ -331,7 +430,7 @@
      sent posts; the website date is the last known mention of a site update, marked as a guess. */
   var SOCW_SEED = {
     channels: [
-      {channel: "LinkedIn", last_post: "2026-11-05", target_days: 7, source: "Buffer"},
+      {channel: "LinkedIn", last_post: "2026-11-29", target_days: 7, source: "Buffer sent posts", checked: "2026-12-07"},
       {channel: "Instagram", last_post: "", target_days: 7, source: "not wired"},
       {channel: "Facebook", last_post: "", target_days: 14, source: "not wired"},
       {channel: "Google Business Profile", last_post: "", target_days: 14, source: "not wired"}],
@@ -345,18 +444,20 @@
     /* The Website tab is an append-only change log: show the newest date for each site, not every row. */
     var newestBy = {}; web.forEach(function (r) { var k = r.site, t = ms(r.last_update) || 0; if (!newestBy[k] || t > newestBy[k].t) newestBy[k] = {t: t, r: r}; });
     web = Object.keys(newestBy).map(function (k) { return newestBy[k].r; });
-    function row(name, date, target, source, kind) {
+    function row(name, date, target, source, kind, checked) {
+      var real = source;
       var t = ms(date), d = t ? Math.max(0, dayDelta(now, t)) : null, tg = Number(target) || 7;
-      return {name: name, d: d, target: tg, k: ageState(d, tg), src: source || "", kind: kind};
+      return {name: name, d: d, target: tg, k: ageState(d, tg), src: source || "", kind: kind, date: date || "", checked: checked || "", real: real || ""};
     }
     return {src: src,
-      channels: ch.map(function (r) { return row(r.channel, r.last_post, r.target_days, r.source, "post"); }),
-      website: web.map(function (r) { return row(r.site, r.last_update, r.target_days, r.source, "update"); })};
+      channels: ch.map(function (r) { return row(r.channel, r.last_post, r.target_days, r.source, "post", r.checked); }),
+      website: web.map(function (r) { return row(r.site, r.last_update, r.target_days, r.source, "update", r.checked); })};
   }
   function socwRow(r) {
     var V_ = V(), cap = r.target * 3;
     return h("div", {class: "bz3-sw " + r.k},
-      h("div", {class: "bz3-sw-n"}, h("b", null, r.name), h("small", null, r.d == null ? "No date on file" + (r.src === "not wired" ? ", not wired yet" : "") : "every " + r.target + " days is the goal" + (r.src === "guess" ? " · date is a guess" : ""))),
+      h("div", {class: "bz3-sw-n"}, h("b", null, r.name), h("small", null, r.d == null ? "No date on file" + (r.src === "not wired" ? ", not wired yet" : "") : dshort(String(r.date).slice(0, 10)) + " · goal every " + r.target + " d" + (r.src === "guess" ? " · date is a guess" : "")),
+        h("small", {class: "bz3-sw-chk", title: r.real || ""}, (r.checked ? "checked " + dshort(String(r.checked).slice(0, 10)) : "check date missing") + (r.real ? " · " + String(r.real).replace(/\s*\(.*$/, "").slice(0, 38) : ""))),
       h("div", {class: "bz3-sw-m"}, r.d == null ? V_.placeholder("meter") : V_.meter(Math.min(r.d, cap), cap, r.k, {target: r.target})),
       h("div", {class: "bz3-sw-v", style: "color:" + V_.col(r.k)}, r.d == null ? "—" : String(r.d), h("span", null, r.d == null ? "" : r.d === 1 ? " day" : " days")));
   }
@@ -373,50 +474,6 @@
       h("div", {class: "hc-legend"}, h("span", null, h("i", {class: "sw", style: "background:var(--green)"}), "on schedule"), h("span", null, h("i", {class: "sw", style: "background:var(--amber)"}), "up to 2× late"), h("span", null, h("i", {class: "sw", style: "background:var(--red)"}), "more than 2× late"), h("span", null, h("i", {class: "sw dash"}), "no data yet")),
       worst && worst.k === "bad" ? h("div", {class: "hc-alarm bad"}, h("i"), h("span", null, worst.name + " has gone " + worst.d + " days without a" + (worst.kind === "post" ? " post" : "n update") + " (goal: every " + worst.target + ").")) : null);
     return {node: card("Website & Listings Watch", right, body, "bz3-c-socw"), model: m};
-  }
-
-  /* ---------- Action plan (growth plan tracker, Marketing sheet, tab Action Tracker) ---------- */
-  function etTime(t) { try { return new Intl.DateTimeFormat("en-US", {timeZone: "America/New_York", hour: "numeric", minute: "2-digit", hour12: true}).format(new Date(t)); } catch (e) { return ""; } }
-  function actionModel(api) {
-    var rows = asObjects(A_ACT); if (!rows) return null;
-    var now = nowOf(api);
-    rows = rows.filter(function (r) { return r.action; }).map(function (r) {
-      var st = String(r.status || "Not started").trim(), t = ms(r.due);
-      return {n: r["#"], text: String(r.action), area: r.area || "", st: st, due: t, d: t == null ? null : dayDelta(t, now)};
-    });
-    var scored = rows.filter(function (r) { return r.st !== "Ongoing" && r.st !== "Dropped"; });
-    var done = scored.filter(function (r) { return r.st === "Done"; }).length;
-    var open = scored.filter(function (r) { return r.st !== "Done"; });
-    var overdue = open.filter(function (r) { return r.d != null && r.d < 0; });
-    var by = {}; rows.forEach(function (r) { by[r.st] = (by[r.st] || 0) + 1; });
-    open.sort(function (a, b) { return (a.due == null ? 9e15 : a.due) - (b.due == null ? 9e15 : b.due); });
-    return {total: scored.length, done: done, overdue: overdue.length, next: open.slice(0, 10), by: by};
-  }
-  function actionCard(api) {
-    var m = actionModel(api), V_ = V();
-    var right = h("span", null, A_ACT.readAt ? "Read " + etTime(A_ACT.readAt) + " ET · " : "",
-      api.go ? h("a", {href: "#/queue", class: "bz3-link", onclick: function (e) { e.preventDefault(); api.go("queue"); }}, "Open queue →") : null, " · ",
-      h("a", {href: sheetLink(MKT_SHEET, MKT_ACTIONS_GID), target: "_blank", rel: "noopener", class: "bz3-link"}, "Sheet ↗"));
-    var body;
-    if (!m || !m.total) body = h("div", {class: "hc-empty"}, A_ACT.err ? "Not available yet" : m ? "Not available yet" : "Reading tracker…");
-    else {
-      var pct = Math.round(m.done / m.total * 100), k = m.overdue ? "bad" : "good";
-      var col = {"Not started": "muted", "In progress": "accent", "Done": "green", "Blocked": "red", "Dropped": "muted", "Ongoing": "amber"};
-      body = h("div", {class: "bz3-act"},
-        h("div", {class: "bz3-act-top"},
-          V_.ring(pct, k, {size: 64, label: m.done + "/" + m.total, sub: "done"}),
-          h("div", {class: "bz3-act-chips"},
-            m.overdue ? h("span", {class: "lw-chip", style: "--c:var(--red)"}, h("i"), h("b", null, m.overdue), " overdue") : null,
-            Object.keys(m.by).map(function (s) { return h("span", {class: "lw-chip", style: "--c:var(--" + (col[s] || "muted") + ")"}, h("i"), h("b", null, m.by[s]), " " + s.toLowerCase()); }))),
-        h("div", {class: "bz3-eb"}, "Next up"),
-        m.next.length ? h("div", {class: "bz3-act-list"}, m.next.map(function (r) {
-          var late = r.d != null && r.d < 0;
-          return h("div", {class: "bz3-act-r" + (late ? " late" : "")},
-            h("span", {class: "bz3-act-t"}, r.text),
-            h("span", {class: "bz3-act-d"}, r.d == null ? "no date" : late ? Math.abs(r.d) + "d late" : r.d === 0 ? "today" : r.d + "d"));
-        })) : h("div", {class: "hc-empty"}, "Everything is done."));
-    }
-    return card("Growth action plan", right, body, "bz3-c-act");
   }
 
   function card(title, right, body, cls) {
@@ -440,7 +497,7 @@
       body.innerHTML = "";
       body.appendChild(h("div", {class: "b4-main"}, ls.node,
         h("div", {class: "b4-row3"},
-          h("div", {class: "b4-colA"}, igCard(api), actionCard(api)),
+          h("div", {class: "b4-colA"}, igCard(api)),
           leadCard(api),
           sw.node)));
       body.appendChild(feedCard(api));
@@ -476,7 +533,7 @@
     load(api, COMP_SHEET, COMP_ROSTER_GID, C_ROSTER, paint, 500);
     load(api, SOCW_SHEET, SOCW_CHANNELS_GID, S_CH, paint, 200);
     load(api, SOCW_SHEET, SOCW_WEBSITE_GID, S_WEB, paint, 200);
-    load(api, MKT_SHEET, MKT_ACTIONS_GID, A_ACT, function () { if (A_ACT.rows && !A_ACT.readAt) A_ACT.readAt = Date.now(); paint(); }, 300);
+    load(api, COMP_SHEET, IGP_GID, IGP, paint, 4000);
     return page;
   };
   CC.biz = {COMP_SHEET: COMP_SHEET, SOCW_SHEET: SOCW_SHEET, maskMoney: maskMoney};
