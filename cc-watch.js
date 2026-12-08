@@ -10,7 +10,9 @@
    Data (hub sheets reader, no token), all on Admin Data:
      Routines  the registry (agent, cadence_min, last_run, last_status)
      Patrols   one row per patrol pass (pass_time, agent, patrol, checked, ..., verdict, details)
-     Switchboard  mirrored board messages; open type=alert Issues are listed as alerts
+   Dec 7 (JD): the message board is the Messages tab of Command Center Data again (the Switchboard is backup only), so open
+   alert rows are read from there, not from the Switchboard. Every problem now shows who owns the routine and who can fix it.
+     Messages (Command Center Data)  open rows of type alert are listed as alerts
    Late rule (same as the patrols): last_run older than cadence plus max(30 min, cadence / 4). */
 (function () {
   "use strict";
@@ -22,13 +24,14 @@
   CC.subPages = CC.subPages || {};
   CC.subPages.watchtower = {view: "Watchtower", cat: "Watchtower", back: "wall", label: "Watchtower"};
 
-  var ADMIN = "1_CstkGl_8mQStmX2r2dIZNJ29CHKFpQApFlS0kIJrxA", G_ROUT = "0", G_PAT = "1188954975", G_SB = "1717031203";
+  var ADMIN = "1_CstkGl_8mQStmX2r2dIZNJ29CHKFpQApFlS0kIJrxA", G_ROUT = "0", G_PAT = "1188954975", MSGS = "1w9xuc3IyVLkLRSyNTEVdaWlZQ54NCOVKyjW-E-xYGvY", G_MSG = "852169438";
   var C_R = {rows: null, header: null, err: null}, C_K = {rows: null, header: null, err: null}, C_S = {rows: null, header: null, err: null};
   var AG = [{k: "claude", name: "Atlas", role: "Watchtower and patrol", patrol: "claude-patrol"},
     {k: "luna", name: "Luna", role: "Data pipes", patrol: "luna-patrol"},
     {k: "argus", name: "Argus", role: "Public side", patrol: "argus-patrol"}];
   var PASSES = [[0, 5], [6, 5], [12, 5], [18, 5]];
   var TZ = "America/New_York", root = null, timer = null;
+  var WHO = {claude: "Atlas", luna: "Luna", argus: "Argus", jd: "JD"};
 
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -54,20 +57,42 @@
   function routines() {
     if (!C_R.rows) return null;
     var H = C_R.header, ix = {};
-    ["routine", "routine_id", "cadence_min", "last_run", "last_status", "agent", "writer", "category", "status", "module", "tab"].forEach(function (n) { ix[n] = colCI(H, n); });
+    ["routine", "routine_id", "cadence_min", "last_run", "last_status", "agent", "writer", "category", "status", "module", "tab", "runs_on", "frequency"].forEach(function (n) { ix[n] = colCI(H, n); });
     function g(r, n) { return ix[n] != null && r[ix[n]] != null ? String(r[ix[n]]).trim() : ""; }
     var HIDE = /contacts.?pro|north-country-circle|^daily-ten/i, now = Date.now();
     return C_R.rows.filter(function (r) { return g(r, "routine") && !HIDE.test([g(r, "category"), g(r, "routine_id"), g(r, "tab"), g(r, "module")].join(" ")) && ["merged", "disabled", "retired", "done"].indexOf(g(r, "status").toLowerCase()) < 0; })
       .map(function (r) {
-        var o = {name: g(r, "routine"), id: g(r, "routine_id"), cad: Number(g(r, "cadence_min")) || 0, t: ms(g(r, "last_run")), st: g(r, "last_status"), agent: agentOf(g(r, "agent") || g(r, "writer"))};
-        var grace = Math.max(30, o.cad / 4) * 60000;
+        var o = {name: g(r, "routine"), id: g(r, "routine_id"), cad: Number(g(r, "cadence_min")) || 0, t: ms(g(r, "last_run")), st: g(r, "last_status"), agent: agentOf(g(r, "agent") || g(r, "writer")), runs: g(r, "runs_on"), freq: g(r, "frequency")};
+        var grace = Math.max(30, o.cad / 4) * 60000, qw = quietWin(o);
         if (/fail|error/i.test(o.st)) { o.cls = "bad"; o.why = "Failed last run"; }
         else if (!o.cad) { o.cls = "idle"; o.why = "No schedule (on demand or one time)"; }
         else if (!o.t) { o.cls = "never"; o.why = "Has never reported a run"; }
+        else if (qw && qw.out && o.t >= qw.lastEnd - o.cad * 60000 - grace) { o.cls = "good"; o.why = "Resting until " + qw.s + " AM (runs " + qw.s + " AM to " + (qw.e - 12) + " PM only), last ran " + ago(o.t); }
         else if (now - o.t > o.cad * 60000 + grace) { o.cls = "warn"; o.why = "Late: last ran " + ago(o.t) + ", expected every " + span(o.cad); }
         else { o.cls = "good"; o.why = "On schedule, last ran " + ago(o.t); }
+        o.fix = fixPlan(o, grace);
         return o;
       });
+  }
+  /* Routines that only run inside a daily window (e.g. "hourly 8 a.m.-8 p.m., no overnight runs") are not late while the window is closed. */
+  function quietWin(o) {
+    var m = /(\d{1,2})\s*a\.?m\.?\s*[\u2013-]\s*(\d{1,2})\s*p\.?m\.?/i.exec(o.freq || ""); if (!m || !/overnight|window/i.test(o.freq)) return null;
+    var s = +m[1], e = +m[2] % 12 + 12, p = etParts(Date.now()), out = p.hour >= e || p.hour < s;
+    if (!out) return {out: false};
+    var back = p.hour >= e ? (p.hour - e) * 60 + p.minute : (p.hour + 24 - e) * 60 + p.minute;
+    return {out: true, s: s, e: e, lastEnd: Date.now() - back * 60000};
+  }
+  /* Who owns a problem routine, who can actually fix it, and whether JD has to step in. Owner = whose routine it is.
+     Fixer = whoever controls where it runs: the owner agent, or JD when it lives in a script only JD can deploy. */
+  function fixPlan(o, grace) {
+    if (o.cls === "good" || o.cls === "idle") return null;
+    var byJd = /apps script/i.test(o.runs || ""), now = Date.now(), over = 0;
+    if (o.cls === "warn" && o.t) over = (now - (o.t + o.cad * 60000 + grace)) / 3600000; else if (o.cls === "bad" && o.t) over = (now - o.t) / 3600000;
+    var stuck = over >= 12, jd = byJd || stuck, a = WHO[o.agent];
+    var act = o.cls === "bad" ? a + " re-runs it once and posts why it failed." : o.cls === "never" ? a + " adds the line that writes its last run to the Routines row, so it reports in." : a + " checks the job is enabled, runs it once and reports back.";
+    if (byJd) act = "JD deploys the updated script by hand; " + a + " can only prepare it.";
+    else if (stuck) act += " Overdue " + Math.round(over) + " h, so JD should decide whether to keep or retire it.";
+    return {owner: o.agent, fixer: byJd ? "jd" : o.agent, jd: jd, action: act, over: over};
   }
   function keeps() {
     if (!C_K.rows) return null;
@@ -77,15 +102,16 @@
     return C_K.rows.map(function (r) { return {t: ms(g(r, "pass_time")), agent: agentOf(g(r, "agent")), checked: Number(g(r, "checked")) || 0, late: Number(g(r, "late")) || 0, failed: Number(g(r, "failed")) || 0, fixed: g(r, "fixed"), verdict: g(r, "verdict").toLowerCase(), details: g(r, "details")}; })
       .filter(function (k) { return k.t; }).sort(function (a, b) { return a.t - b.t; });
   }
+  /* Open alert rows on the Messages board (Command Center Data), newest first. to = who it is addressed to. */
   function alerts() {
     if (!C_S.rows) return null;
     var H = C_S.header, ix = {};
-    ["issue", "title", "type", "issue_status", "issue_state", "needs_jd", "time", "url"].forEach(function (n) { ix[n] = colCI(H, n); });
-    function g(r, n) { var v = ix[n] != null ? r[ix[n]] : ""; v = v == null ? "" : String(v); return v.charAt(0) === "'" ? v.slice(1) : v; }
-    var by = {};
-    C_S.rows.forEach(function (r) { var n = g(r, "issue"); if (!n) return; var o = by[n] || (by[n] = {n: n, title: g(r, "title"), url: g(r, "url"), type: "", open: false, jd: false, t: 0});
-      o.type = g(r, "type") || o.type; o.open = /open/i.test(g(r, "issue_state")); o.jd = /true|yes|1/i.test(g(r, "needs_jd")); o.t = Math.max(o.t, ms(g(r, "time")) || 0); o.url = g(r, "url") || o.url; });
-    return Object.keys(by).map(function (k) { return by[k]; }).filter(function (o) { return o.open && /alert/i.test(o.type); }).sort(function (a, b) { return b.t - a.t; });
+    ["id", "from", "to", "type", "text", "status", "time", "severity (good/progress/blocked)"].forEach(function (n) { ix[n] = colCI(H, n); });
+    function g(r, n) { var v = ix[n] != null ? r[ix[n]] : ""; return v == null ? "" : String(v); }
+    var cut = Date.now() - 14 * 864e5;
+    return C_S.rows.filter(function (r) { return /^alert$/i.test(g(r, "type").trim()) && !/done|closed|resolved|wontdo|fixed/i.test(g(r, "status")) && (ms(g(r, "time")) || 0) > cut; })
+      .map(function (r) { var to = g(r, "to").trim().toLowerCase(); return {id: g(r, "id"), from: g(r, "from"), to: to, owner: /jd/.test(to) ? "jd" : to === "all" ? "all" : agentOf(to), jd: /^jd$/.test(to), text: g(r, "text").replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").replace(/\s+/g, " ").replace(/^ROUTINE ALERT\s*\|\s*/i, "").trim(), t: ms(g(r, "time")) || 0}; })
+      .sort(function (a, b) { return b.t - a.t; });
   }
 
   /* ───────── pieces ───────── */
@@ -128,6 +154,7 @@
     var body = root.querySelector(".wtx-body"); body.innerHTML = "";
     var R = routines(), K = keeps() || [], A = alerts() || [];
     if (!R) { body.appendChild(h("div", {class: "wtx-empty"}, C_R.err ? "Couldn't read the routine list. " + C_R.err : "Reading the routine list...")); return; }
+    var needJd = R.filter(function (r) { return r.fix && r.fix.jd; }).length + A.filter(function (o) { return o.jd; }).length;
     var tot = R.length, good = R.filter(function (r) { return r.cls === "good" || r.cls === "idle"; }).length, late = R.filter(function (r) { return r.cls === "warn"; }).length,
       bad = R.filter(function (r) { return r.cls === "bad"; }).length, never = R.filter(function (r) { return r.cls === "never"; }).length;
     var pct = tot ? Math.round(good / tot * 100) : 0, cls = pct >= 90 ? "good" : pct >= 70 ? "warn" : "bad";
@@ -135,14 +162,33 @@
     function kpi(v, l, c) { return h("div", {class: "wtx-kpi " + (c || "")}, h("b", null, String(v)), h("span", null, l)); }
     body.appendChild(h("div", {class: "wtx-top"},
       h("div", {class: "wtx-hero " + cls}, ring(pct, cls, 96), h("div", null, h("b", null, good + " / " + tot), h("span", null, "routines on schedule"))),
-      kpi(late, "late", late ? "warn" : ""), kpi(bad, "failed", bad ? "bad" : ""), kpi(never, "never reported", never ? "warn" : ""),
+      kpi(late, "late", late ? "warn" : ""), kpi(bad, "failed", bad ? "bad" : ""), kpi(never, "never reported", never ? "warn" : ""), kpi(needJd, "need JD", needJd ? "bad" : ""),
       h("div", {class: "wtx-next"}, h("b", null, mins == null ? "-" : mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min"), h("span", null, "until the next patrol pass"), h("small", null, "Passes at 12:05 and 6:05, AM and PM"))));
     body.appendChild(h("div", {class: "wtx-panel wtx-dots"}, h("h4", null, "Every routine, one dot each"), dotMap(R),
       h("div", {class: "wtx-leg"}, [["good", "on schedule"], ["warn", "late"], ["bad", "failed"], ["never", "never reported"], ["idle", "on demand"]].map(function (p) { return h("span", null, h("i", {class: "wtx-c " + p[0]}), p[1]); })),
       detail(R)));
-    body.appendChild(h("div", {class: "wtx-cols"}, AG.map(function (a) { return agentCol(a, R, K); }).concat([h("section", {class: "wtx-panel"}, h("h4", null, "Open alerts"),
-      C_S.rows ? (A.length ? A.slice(0, 5).map(function (o) { return h("a", {class: "wtx-al" + (o.jd ? " jd" : ""), href: o.url || "#", target: "_blank", rel: "noopener"}, h("i", {class: "wtx-dot"}), h("b", null, o.title), h("small", null, (o.jd ? "needs JD · " : "") + ago(o.t))); })
-        : h("div", {class: "wtx-ok"}, "No open routine alerts")) : h("div", {class: "wtx-ok"}, "Reading the board..."))])));
+    body.appendChild(fixPanel(R));
+    body.appendChild(h("div", {class: "wtx-cols"}, AG.map(function (a) { return agentCol(a, R, K); }).concat([h("section", {class: "wtx-panel"}, h("h4", null, "Open alerts on the board"),
+      C_S.rows ? (A.length ? A.slice(0, 5).map(function (o) { return h("div", {class: "wtx-al" + (o.jd ? " jd" : "")}, h("i", {class: "wtx-dot"}), h("b", {title: o.text}, o.text), h("small", null, "to " + (WHO[o.owner] || "everyone") + " · " + ago(o.t))); })
+        : h("div", {class: "wtx-ok"}, "No open alert rows on the Messages board")) : h("div", {class: "wtx-ok"}, "Reading the board..."))])));
+  }
+
+  function chip(k, extra) { return h("span", {class: "wtx-who " + k + (extra ? " " + extra : "")}, h("i", {class: "wtx-mono sm " + k}, (WHO[k] || "?").slice(0, 2)), WHO[k] || k); }
+  /* Every routine that is not green: whose it is, who can fix it, and what to ask. JD only acts where the row says JD. */
+  function fixPanel(R) {
+    var P = R.filter(function (r) { return r.fix; }).sort(function (x, y) { var o = {bad: 0, warn: 1, never: 2}; return (y.fix.jd - x.fix.jd) || o[x.cls] - o[y.cls] || x.name.localeCompare(y.name); });
+    var A = alerts() || [];
+    return h("div", {class: "wtx-panel wtx-fixp"}, h("h4", null, "Who fixes what"),
+      P.length ? h("div", {class: "wtx-fxl"},
+        h("div", {class: "wtx-fx wtx-fxh"}, h("span"), h("span", null, "Routine"), h("span", null, "Owner"), h("span", null, "Can fix it"), h("span", null, "What happens next")),
+        P.map(function (r) {
+          var al = A.filter(function (o) { return (r.id && o.text.indexOf(r.id) >= 0); })[0];
+          return h("button", {type: "button", class: "wtx-fx " + r.cls, onclick: function () { SEL = r.id || r.name; paint(); }},
+            h("i", {class: "wtx-dot"}), h("b", null, r.name, h("small", null, r.why)), chip(r.fix.owner), chip(r.fix.fixer, r.fix.jd ? "jd" : ""),
+            h("span", {class: "wtx-act2"}, r.fix.action, al ? h("em", null, " Asked on the board " + ago(al.t) + ".") : null));
+        }))
+        : h("div", {class: "wtx-ok"}, "Nothing needs a fix. Every routine is on schedule."),
+      h("div", {class: "wtx-how"}, "Owner is whose routine it is. Can fix it is who controls the job. You only act where it says JD; otherwise the agent fixes it on its next patrol or when its alert row is picked up."));
   }
 
   /* One dot per routine, grouped by agent. Click a dot for the routine's own card. */
@@ -191,12 +237,15 @@
     var r = SEL ? R.filter(function (x) { return (x.id || x.name) === SEL; })[0] : null, np = nextPass();
     if (!r) return h("div", {class: "wtx-detail idle"}, h("small", null, "Tap any dot to see that routine: when it last ran, how often it should, and who is handling it."));
     var own = AG.filter(function (a) { return a.k === r.agent; })[0].name, due = r.cad && r.t ? r.t + r.cad * 60000 : null;
-    var how = r.cls === "good" || r.cls === "idle" ? "Nothing to do." : own + " fixes it if it can, otherwise posts it on the board. The next patrol pass is at " + (np ? clock(np) : "-") + (r.cls === "bad" ? "; JD is flagged if it stays red." : ".");
+    var how = r.cls === "good" || r.cls === "idle" ? "Nothing to do." : own + " fixes it if it can, otherwise posts an alert row on the Messages board. The next patrol pass is at " + (np ? clock(np) : "-") + (r.cls === "bad" ? "; JD is flagged if it stays red." : ".");
     return h("div", {class: "wtx-detail " + r.cls},
       h("div", {class: "wtx-dh"}, h("i", {class: "wtx-dot"}), h("b", null, r.name), h("span", {class: "wtx-chip"}, own)),
       h("div", {class: "wtx-dg"}, h("div", null, h("small", null, "State"), h("b", null, r.why)), h("div", null, h("small", null, "Last ran"), h("b", null, r.t ? ago(r.t) + " (" + clock(r.t) + ")" : "never")),
         h("div", null, h("small", null, "Should run"), h("b", null, r.cad ? "every " + span(r.cad) : "on demand or one time")), h("div", null, h("small", null, "Next due"), h("b", null, due ? (due < Date.now() ? "overdue since " + clock(due) : clock(due)) : "-"))),
       meter(worry(r)),
+      h("div", {class: "wtx-dg wtx-own"}, h("div", null, h("small", null, "Owner"), chip(r.agent)),
+        h("div", null, h("small", null, "Can fix it"), r.fix ? chip(r.fix.fixer, r.fix.jd ? "jd" : "") : h("b", null, "Nothing to fix")),
+        h("div", {class: "wtx-span2"}, h("small", null, "JD needs to act?"), h("b", null, !r.fix ? "No" : r.fix.jd ? "Yes. " + r.fix.action : "No. " + WHO[r.fix.fixer] + " handles it."))),
       (function () {
         var m = remedy(r), good = r.cls === "good" || r.cls === "idle";
         if (m) return h("div", {class: "wtx-act"}, h("small", null, "Action taken"), h("b", null, m.who + " · " + ago(m.t)), h("span", null, m.text));
@@ -209,11 +258,11 @@
     function done() { if (root && root.isConnected) paint(); notify(); }
     CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_ROUT, cap: 300, cache: C_R, onDone: done, force: force, quiet: !!force, sheetsUrl: url, errLabel: "Could not read Routines"});
     CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_PAT, cap: 2000, cache: C_K, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read Patrols"});
-    CC.fetchSheetPaginated({sheetId: ADMIN, gid: G_SB, cap: 5000, cache: C_S, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read the Switchboard tab"});
+    CC.fetchSheetPaginated({sheetId: MSGS, gid: G_MSG, cap: 5000, cache: C_S, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read the Messages tab"});
   }
 
   CC.views.Watchtower = function (api) {
-    root = h("div", {class: "wtx"}, h("div", {class: "hp-head"}, h("div", {class: "wtx-sub crumb-left"}, "Is every routine running on time?")), h("div", {class: "wtx-body"}));
+    root = h("div", {class: "wtx"}, h("div", {class: "hp-head"}, h("div", {class: "wtx-sub crumb-left"}, "Is every routine running on time, and who fixes it when not?")), h("div", {class: "wtx-body"}));
     paint(); load(api, false);
     clearInterval(timer);
     timer = setInterval(function () { if (!root || !root.isConnected) { clearInterval(timer); timer = null; return; } if (!document.hidden) { load(api, true); paint(); } }, 5 * 60 * 1000);
