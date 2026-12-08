@@ -1518,3 +1518,32 @@ a.b4-stamp:hover{background:color-mix(in srgb,var(--c) 10%,transparent)}
   .b4-lead{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 }
 @media (max-width:1100px){.b4-lead{grid-template-columns:minmax(0,1fr)}}
+/* Dec 8 (JD): most-active heat map is a rolling 30-day strip and must never be cut off or overlap, from phone to wide desktop. */
+.b4-ig,.b4-heat-w{min-width:0}
+.b4-ig .b4-heat{grid-template-columns:minmax(84px,max-content) repeat(var(--n),minmax(4px,1fr)) minmax(22px,max-content);gap:3px;width:100%;max-width:100%}
+.b4-ig .b4-c{min-width:0}
+.b4-ig .b4-name{max-width:220px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding-right:8px}
+.b4-ig .b4-wk{overflow:visible;white-space:nowrap}
+.b4-ig .b4-wk.b4-num{text-align:right}
+.b4-roll{margin-right:auto;color:var(--muted);font-size:10.5px}
+.b4-leg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+@media (max-width:700px){
+  .b4-ig .b4-heat{grid-template-columns:minmax(72px,34vw) repeat(var(--n),minmax(3px,1fr)) minmax(18px,max-content);gap:2px}
+  .b4-ig .b4-name{font-size:10.5px;max-width:34vw}
+  .b4-ig .b4-wk{font-size:9px}
+  .b4-ig-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .b4-led{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .b4-stamps{gap:4px}
+}
+/* Dec 8: phone and tablet widths. The Business canvas used to keep its desktop fixed height, so cards painted over each other. Stack them and let the page scroll. */
+@media (max-width:1100px){
+  .hp-canvas.b4{height:auto!important;min-height:0!important;overflow:visible!important;flex:none!important}
+  .b4-grid{display:flex!important;flex-direction:column;flex:none!important;min-height:0!important;height:auto!important}
+  .b4-main{flex:none!important;min-height:0!important;height:auto!important}
+  .b4-row3{flex:none!important;min-height:0!important;height:auto!important;grid-template-columns:minmax(0,1fr)!important}
+  .b4-colA{min-height:0!important;grid-column:auto!important}
+  .b4-row3>*{overflow:visible!important;min-height:0!important}
+  .b4-side{position:static!important;max-height:none!important;height:auto!important}
+  .b4-feed{overflow:visible!important}
+  .b4-leadcard{grid-column:auto!important}
+}

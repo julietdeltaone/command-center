@@ -101,7 +101,7 @@
     return {c: c, tiles: [
       {l: "On you", v: c.you, s: open ? Math.round(share(c.you)) + "% of open" : "nothing open", k: c.you ? "bad" : "good", go: "leads", goL: "Open Leads", next: c.you ? "Reply to the oldest first" : "Nothing owed",
         viz: V_.ring(share(c.you), c.you ? "bad" : "good", {label: c.you, size: 54})},
-      {l: "Waiting on client", v: c.client, s: open ? Math.round(share(c.client)) + "% of open" : "nothing open", k: c.client ? "warn" : "good", go: "leads", goL: "See who to nudge", next: c.client ? "Nudge anyone quiet 3+ days" : "No one to chase",
+      {l: "Waiting on client", v: c.client, s: open ? Math.round(share(c.client)) + "% of open" : "nothing open", k: c.client ? "warn" : "good", go: "leads", goL: "See who to nudge", next: c.client ? "Nudge anyone quiet 5+ days" : "No one to chase",
         viz: V_.ring(share(c.client), c.client ? "warn" : "good", {label: c.client, size: 54})},
       {l: "Scheduled", v: c.sched, s: "booked, not shot", k: "n", go: "ledger", goL: "Open Ledger", next: c.sched ? "Check dates and deposits" : "Nothing booked",
         viz: V_.stack([{v: c.you, c: "bad", l: "On you"}, {v: c.client, c: "warn", l: "Waiting on client"}, {v: c.sched, c: "n", l: "Scheduled"}])},
@@ -189,7 +189,7 @@
      pulls, followers from the latest live pull, growth against the pull 30 days back. */
   var PULSE_JS = "https://julietdeltaone.github.io/business-pulse/data/data.js";
   var PULSE_SITE = "https://julietdeltaone.github.io/business-pulse/";
-  var JD_ID = "jd-meyers-productions", STRIP = 35;
+  var JD_ID = "jd-meyers-productions", STRIP = 30;
   var PULSE = {data: null, err: null, loading: false, cbs: []};
   function loadPulse(cb) {
     var t0 = Date.now();
@@ -298,7 +298,7 @@
     var list = shown.sort(function (a, b) { return (b.me - a.me) || ((b.posts30 == null ? -1 : b.posts30) - (a.posts30 == null ? -1 : a.posts30)) || a.name.localeCompare(b.name); });
     var g = h("div", {class: "b4-heat", style: "--n:" + STRIP});
     g.appendChild(h("span"));
-    for (var n = start; n <= m.asof; n++) { var dd = new Date(n * DAY); g.appendChild(h("span", {class: "b4-wk"}, dd.getUTCDay() === 1 ? dshort(diso(n)) : "")); }
+    for (var n = start; n <= m.asof; n++) { var dd = new Date(n * DAY); g.appendChild(h("span", {class: "b4-wk"}, dd.getUTCDay() === 1 && n <= m.asof - 3 ? dshort(diso(n)) : "")); }
     g.appendChild(h("span", {class: "b4-wk b4-num"}, "30d"));
     list.forEach(function (b) {
       var me = b.me ? " me" : "";
@@ -351,7 +351,7 @@
     return h("section", {class: "hc b4-ig", "data-src": "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=570304817"},
       h("div", {class: "b4-ig-top"}, igStats(m), link),
       h("div", {class: "b4-heat-w"}, heatMap(m),
-        h("div", {class: "b4-leg"}, h("i", {class: "b4-c t0"}), "none", h("i", {class: "b4-c t1"}), "1", h("i", {class: "b4-c t2"}), "2", h("i", {class: "b4-c t3"}), "3+",
+        h("div", {class: "b4-leg"}, h("span", {class: "b4-roll"}, "Rolling last 30 days, today at the right"), h("i", {class: "b4-c t0"}), "none", h("i", {class: "b4-c t1"}), "1", h("i", {class: "b4-c t2"}), "2", h("i", {class: "b4-c t3"}), "3+",
           h("em", null, m.perma ? "click a square for the post" : "click a square for the account")),
         stampRow(m, nowOf(api))));
   }
