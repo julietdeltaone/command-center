@@ -497,7 +497,7 @@
       body.innerHTML = "";
       body.appendChild(h("div", {class: "b4-main"}, ls.node,
         h("div", {class: "b4-row3"},
-          h("div", {class: "b4-colA"}, igCard(api)),
+          h("div", {class: "b4-colA"}, igCard(api), CC.partners ? CC.partners.card(api) : null),
           leadCard(api),
           sw.node)));
       body.appendChild(feedCard(api));
