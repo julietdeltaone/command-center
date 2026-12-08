@@ -4,14 +4,14 @@
    plus "an enriched version of the switchboard ... a way for me to preview all the communications
    between the AIs", the way the old Messages tab did. Three views behind one segmented control:
 
-     Messages        every request and reply on The Switchboard, by conversation or as one live feed
+     Messages        every request and reply on the Messages board, by conversation or as one live feed
      Hub Core        one column per agent: usage, routine health, routines
      How it connects wiring diagram: agents -> where they write -> what JD sees
 
    Data (all through the hub's existing sheets reader, no GitHub token):
-     Admin Data > Switchboard  one row per message, mirrored from the-switchboard Issues by the hourly
-                               sync (the-switchboard tools/export_feed.py). The repo is private and this
-                               site is public, so messages travel through the key-protected sheet reader.
+     Command Center Data > Messages (gid 852169438, A:J)  the live board; one row per message, threads
+                               by the "thread" column (blank = own id). Dec 8 2026: replaced the Admin Data
+                               Switchboard mirror (backup only now). Read through the key-protected sheet reader.
      Admin Data > Routines, Usage  same tabs as Hub Core / Admin.
    Text is emoji-cleaned by index.html as it lands. */
 (function () {
@@ -20,9 +20,8 @@
   CC.subPages = CC.subPages || {};
   CC.subPages.agents = {view: "Agents", cat: "Agents", back: "wall", label: "Agents"};
 
-  var ADMIN_DATA = "1_CstkGl_8mQStmX2r2dIZNJ29CHKFpQApFlS0kIJrxA", ROUT_GID = "0", USAGE_GID = "1498689954", SB_GID = "1717031203";
-  var REPO_URL = "https://github.com/julietdeltaone/the-switchboard";
-  var C_ROUT = {rows: null, header: null, err: null}, C_USE = {rows: null, header: null, err: null}, C_SB = {rows: null, header: null, err: null};
+  var ADMIN_DATA = "1_CstkGl_8mQStmX2r2dIZNJ29CHKFpQApFlS0kIJrxA", ROUT_GID = "0", USAGE_GID = "1498689954", MSG_SHEET = "1w9xuc3IyVLkLRSyNTEVdaWlZQ54NCOVKyjW-E-xYGvY", MSG_GID = "852169438";
+    var C_ROUT = {rows: null, header: null, err: null}, C_USE = {rows: null, header: null, err: null}, C_SB = {rows: null, header: null, err: null};
   var AGENTS = [
     {k: "claude", name: "Atlas", role: "Build and checks", usage: "claude-workload-log"},
     {k: "luna", name: "Luna", role: "Meta Muse · data pipes", usage: "usage-reading"},
@@ -142,42 +141,50 @@
         level: iL != null ? String(r[iL] || "").toLowerCase() : "", note: iN != null ? String(r[iN] || "") : ""};
     }).filter(function (u) { return u.t; }).sort(function (a, b) { return b.t - a.t; });
   }
-  /* Switchboard rows -> messages and threads */
+  /* Messages tab rows -> messages and threads. Columns A:J: id, from, to, type, text, status, time,
+     severity, thread (id of first message; blank = own id), time_am_pm. One thread per root id. */
   function board() {
     if (!C_SB.rows) return null;
     var H = C_SB.header, ix = {};
-    ["msg_id", "issue", "kind", "title", "from", "to", "type", "msg_status", "issue_status", "issue_state", "needs_jd", "time", "body", "url", "synced_at"].forEach(function (n) { ix[n] = colCI(H, n); });
+    ["id", "from", "to", "type", "text", "status", "time", "thread (optional \u2014 id of first msg)"].forEach(function (n) { ix[n] = colCI(H, n); });
+    if (ix["thread (optional \u2014 id of first msg)"] == null) for (var c = 0; c < (H || []).length; c++) if (/^thread/i.test(String(H[c]).trim())) ix["thread (optional \u2014 id of first msg)"] = c;
     function g(r, n) { var v = ix[n] != null ? r[ix[n]] : ""; v = v == null ? "" : String(v); return v.charAt(0) === "'" ? v.slice(1) : v; }
-    var msgs = [], T = {}, synced = 0;
+    var DONE = /^(done|closed|resolved|wontdo|fixed)$/i, msgs = [], T = {}, latest = 0, key = "thread (optional \u2014 id of first msg)";
     C_SB.rows.forEach(function (r) {
-      var id = g(r, "msg_id"); if (!id) return;
-      var m = {id: id, n: Number(g(r, "issue")) || 0, kind: g(r, "kind"), title: g(r, "title"), from: who(g(r, "from")), to: g(r, "to"), type: g(r, "type"),
-        st: g(r, "msg_status").toLowerCase(), t: ms(g(r, "time")), body: g(r, "body"), url: g(r, "url")};
-      var sy = ms(g(r, "synced_at")); if (sy && sy > synced) synced = sy;
-      if (!m.t) return;
+      var id = g(r, "id").trim(); if (!id) return;
+      var tk = g(r, key).trim() || id, t = ms(g(r, "time"));
+      if (!t) return;
+      var body = g(r, "text").replace(/^\s*ROUTINE ALERT\s*\|\s*/i, "");
+      var m = {id: id, tk: tk, kind: tk === id ? "request" : "reply", from: who(g(r, "from")), to: g(r, "to"), type: g(r, "type").toLowerCase(), st: g(r, "status").toLowerCase().trim(), t: t, body: body, url: ""};
+      if (t > latest) latest = t;
       msgs.push(m);
-      var th = T[m.n] = T[m.n] || {n: m.n, title: m.title, msgs: [], to: "", from: "", type: m.type, status: "open", state: "open", jd: false};
-      th.title = m.title || th.title; th.status = (g(r, "issue_status") || th.status).toLowerCase(); th.state = (g(r, "issue_state") || th.state).toLowerCase(); th.jd = g(r, "needs_jd") === "yes";
-      if (m.kind === "request") { th.from = m.from; th.to = m.to; th.url = m.url; }
-      th.msgs.push(m);
+      (T[tk] = T[tk] || {n: tk, msgs: [], to: "", from: "", type: "", jd: false}).msgs.push(m);
     });
+    var cut = Date.now() - 14 * 864e5;
     var threads = Object.keys(T).map(function (k) {
       var th = T[k]; th.msgs.sort(function (a, b) { return a.t - b.t; });
       th.last = th.msgs[th.msgs.length - 1]; th.first = th.msgs[0];
-      if (!th.from) th.from = th.first.from;
-      if (!th.url) th.url = REPO_URL + "/issues/" + th.n;
+      var root = th.msgs.filter(function (m) { return m.id === k; })[0] || th.first;
+      th.from = root.from; th.to = root.to; th.type = root.type;
+      th.title = snippet(root.body).slice(0, 70) || root.id;
+      th.status = DONE.test(th.last.st) || DONE.test(root.st) ? "done" : "open";
+      th.state = th.status;
+      th.url = "";
       th.people = th.msgs.reduce(function (a, m) { if (a.indexOf(m.from) < 0) a.push(m.from); return a; }, []);
-      th.open = th.state === "open" && th.status !== "done" && th.status !== "wontdo";
+      th.open = th.status === "open" && th.last.t > cut;
+      th.jd = th.open && th.msgs.some(function (m) { return who(m.to.split(",")[0]) === "jd" && !DONE.test(m.st) && /^(question|request|alert|ask|decision)$/.test(m.type); });
       return th;
     }).sort(function (a, b) { return b.last.t - a.last.t; });
+    /* short running number per thread, oldest = 1 */
+    threads.slice().sort(function (a, b) { return a.first.t - b.first.t; }).forEach(function (th, i) { th.no = i + 1; th.msgs.forEach(function (m) { m.no = th.no; m.tk = th.n; }); });
     msgs.sort(function (a, b) { return b.t - a.t; });
-    return {msgs: msgs, threads: threads, synced: synced};
+    return {msgs: msgs, threads: threads, synced: latest};
   }
   function load(api, force) {
     var url = sheetsUrl(api);
     function done() { if (root && root.isConnected) paint(); }
     if (!CC.fetchSheetPaginated) return;
-    CC.fetchSheetPaginated({sheetId: ADMIN_DATA, gid: SB_GID, cap: 5000, cache: C_SB, onDone: done, force: force, quiet: !!force, sheetsUrl: url, errLabel: "Could not read the Switchboard tab"});
+    CC.fetchSheetPaginated({sheetId: MSG_SHEET, gid: MSG_GID, cap: 5000, cache: C_SB, onDone: done, force: force, quiet: !!force, sheetsUrl: url, errLabel: "Could not read the Messages tab"});
     CC.fetchSheetPaginated({sheetId: ADMIN_DATA, gid: ROUT_GID, cap: 300, cache: C_ROUT, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read Routines"});
     CC.fetchSheetPaginated({sheetId: ADMIN_DATA, gid: USAGE_GID, cap: 5000, cache: C_USE, onDone: done, force: force, quiet: true, sheetsUrl: url, errLabel: "Could not read Usage"});
   }
@@ -210,7 +217,7 @@
       h("div", {class: "agx-kpi"}, h("b", null, openN), h("span", null, "open conversations")),
       h("div", {class: "agx-kpi" + (jdN ? " flag" : "")}, h("b", null, jdN), h("span", null, "waiting on JD")),
       h("div", {class: "agx-kpi"}, h("b", null, todayN), h("span", null, "messages today")),
-      h("div", {class: "agx-kpi sync" + (syncAge > 3 * 3600000 ? " stale" : "")}, icon(IC.clock), h("span", null, B.synced ? "Synced " + ago(B.synced) : "Not synced yet", h("small", null, "copied from The Switchboard every hour")))));
+      h("div", {class: "agx-kpi sync" + (syncAge > 3 * 3600000 ? " stale" : "")}, icon(IC.clock), h("span", null, B.synced ? "Latest post " + ago(B.synced) : "No posts yet", h("small", null, "live from the Messages tab")))));
     /* left: conversation list */
     var list = h("div", {class: "agx-list"});
     var tools = h("div", {class: "agx-tools"});
@@ -228,7 +235,7 @@
     list.appendChild(tools);
     var items = h("div", {class: "agx-items"});
     items.appendChild(h("button", {type: "button", class: "agx-item feed" + (ST.thread === "feed" ? " sel" : ""), onclick: function () { openThread("feed"); }},
-      h("span", {class: "agx-feedic"}, icon(IC.feed)), h("div", {class: "agx-it-main"}, h("b", null, "All messages"), h("span", {class: "agx-snip"}, "Every post in time order, like the old Messages tab")),
+      h("span", {class: "agx-feedic"}, icon(IC.feed)), h("div", {class: "agx-it-main"}, h("b", null, "All messages"), h("span", {class: "agx-snip"}, "Every post in time order")),
       h("span", {class: "agx-it-when"}, B.msgs[0] ? when(B.msgs[0].t) : "")));
     var TH = B.threads.filter(threadMatches);
     TH.forEach(function (th) {
@@ -237,7 +244,7 @@
         h("div", {class: "agx-it-main"},
           h("b", null, th.title),
           h("span", {class: "agx-snip"}, NAME[th.last.from] ? NAME[th.last.from] + ": " : "", snippet(th.last.body)),
-          h("span", {class: "agx-meta"}, "#" + th.n, stChip(th.status), th.jd && th.open ? h("span", {class: "agx-chip jd"}, "needs JD") : null, h("span", null, th.msgs.length + (th.msgs.length === 1 ? " message" : " messages")))),
+          h("span", {class: "agx-meta"}, "#" + th.no, stChip(th.status), th.jd && th.open ? h("span", {class: "agx-chip jd"}, "needs JD") : null, h("span", null, th.msgs.length + (th.msgs.length === 1 ? " message" : " messages")))),
         h("span", {class: "agx-it-when"}, when(th.last.t))));
     });
     if (!TH.length) items.appendChild(h("div", {class: "agx-empty"}, ST.q ? "No conversation matches that search." : ST.status === "jd" ? "Nothing is waiting on JD." : "No open conversations. Switch to All to see closed ones."));
@@ -254,9 +261,8 @@
     } else if (sel) {
       conv.appendChild(h("div", {class: "agx-conv-head"}, backBtn,
         h("div", {class: "agx-ch-t"}, h("b", null, sel.title),
-          h("span", null, "#" + sel.n, " · ", NAME[sel.from] || sel.from, " to ", sel.to ? sel.to.split(",").map(function (x) { return NAME[who(x)] || x; }).join(", ") : "Everyone", sel.type ? " · " + sel.type : "")),
-        h("div", {class: "agx-ch-r"}, stChip(sel.status), sel.jd && sel.open ? h("span", {class: "agx-chip jd"}, "needs JD") : null,
-          h("a", {class: "agx-gh", href: sel.url, target: "_blank", rel: "noopener", title: "Open on GitHub"}, icon(IC.ext), h("span", null, "GitHub")))));
+          h("span", null, "#" + sel.no, " · ", NAME[sel.from] || sel.from, " to ", sel.to ? sel.to.split(",").map(function (x) { return NAME[who(x)] || x; }).join(", ") : "Everyone", sel.type ? " · " + sel.type : "")),
+        h("div", {class: "agx-ch-r"}, stChip(sel.status), sel.jd && sel.open ? h("span", {class: "agx-chip jd"}, "needs JD") : null)));
       conv.appendChild(stream(sel.msgs, false));
     } else conv.appendChild(h("div", {class: "agx-empty"}, "No messages yet."));
     page.appendChild(conv);
@@ -269,12 +275,10 @@
       box.appendChild(h("article", {class: "agx-post " + m.from + (m.kind === "request" ? " req" : "")},
         mono(m.from, true),
         h("div", {class: "agx-bub"},
-          h("div", {class: "agx-ph"}, h("b", null, NAME[m.from] || m.from), m.kind === "request" ? h("span", {class: "agx-chip"}, "opened #" + m.n) : feed ? h("span", {class: "agx-chip"}, icon(IC.reply), "#" + m.n) : null,
-            stChip(m.st), h("time", {title: new Date(m.t).toLocaleString("en-US", {timeZone: TZ})}, clock(m.t)),
-            h("a", {class: "agx-gh sm", href: m.url, target: "_blank", rel: "noopener", title: "Open this post on GitHub"}, icon(IC.ext))),
-          feed ? h("button", {type: "button", class: "agx-ftitle", onclick: function () { openThread(m.n); }}, m.title) : null,
-          md(m.body),
-          / \.\.\.$/.test(m.body) ? h("a", {class: "agx-more", href: m.url, target: "_blank", rel: "noopener"}, "Read the full post on GitHub") : null)));
+          h("div", {class: "agx-ph"}, h("b", null, NAME[m.from] || m.from), m.kind === "request" ? h("span", {class: "agx-chip"}, "opened #" + m.no) : feed ? h("span", {class: "agx-chip"}, icon(IC.reply), "#" + m.no) : null,
+            stChip(m.st), h("time", {title: new Date(m.t).toLocaleString("en-US", {timeZone: TZ})}, clock(m.t))),
+          feed ? h("button", {type: "button", class: "agx-ftitle", onclick: function () { openThread(m.tk); }}, m.title) : null,
+          md(m.body))));
     });
     if (!list.length) box.appendChild(h("div", {class: "agx-empty"}, "No messages."));
     return box;
@@ -411,7 +415,7 @@
     var body = root.querySelector(".agx-body"); body.innerHTML = "";
     if (tabsEl) Array.prototype.forEach.call(tabsEl.querySelectorAll("button"), function (b) { b.className = b.getAttribute("data-v") === ST.view ? "on" : ""; });
     if (ST.view === "messages") {
-      if (!B) body.appendChild(h("div", {class: "agx-empty big"}, C_SB.err ? "Couldn't read the Switchboard tab in Admin Data. " + C_SB.err : "Reading the conversations..."));
+      if (!B) body.appendChild(h("div", {class: "agx-empty big"}, C_SB.err ? "Couldn't read the Messages tab. " + C_SB.err : "Reading the conversations..."));
       else body.appendChild(vMessages(B));
     } else if (ST.view === "hub") body.appendChild(vHub(R, U));
     else if (ST.view === "admin") body.appendChild(admEl || h("div", {class: "agx-empty big"}, "Routines and the Task Queue could not load."));
