@@ -89,3 +89,22 @@
 .wt-pill .wt-dot{width:8px;height:8px;border-radius:50%;background:#777}
 .wt-pill.good .wt-dot{background:#4ec58a}.wt-pill.warn .wt-dot{background:#e0b23e}.wt-pill.bad .wt-dot{background:#e0564a}
 .wt-pill.off b,.wt-pill.off span{opacity:.4}
+
+/* Dec 7 2026 (JD): who owns each problem and who can fix it. */
+.wtx-top{grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,.75fr)) minmax(0,1.3fr)}
+@media (max-width:1100px){.wtx-top{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:760px){.wtx-top{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wtx-who{display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px 2px 3px;background:var(--inset);white-space:nowrap}
+.wtx-who.jd{border-color:color-mix(in srgb,var(--amber) 70%,transparent);color:var(--amber)}
+.wtx-mono.jd{background:var(--amber)}
+.wtx-who .wtx-mono{font-style:normal}
+.wtx-fxl{display:flex;flex-direction:column;gap:6px}
+.wtx-fx{display:grid;grid-template-columns:12px minmax(0,1.3fr) auto auto minmax(0,2fr);gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--inset);font:inherit;color:var(--text);text-align:left;width:100%}
+button.wtx-fx{cursor:pointer}button.wtx-fx:hover{border-color:var(--muted)}
+.wtx-fx b{font-weight:600;font-size:12.5px;min-width:0;display:block}.wtx-fx b small{display:block;font-weight:400;color:var(--muted);font-size:11px;white-space:normal}
+.wtx-fxh{background:transparent;border:0;padding:0 12px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.wtx-act2{font-size:12px;color:var(--muted)}.wtx-act2 em{color:var(--text);font-style:normal}
+.wtx-fx.warn .wtx-dot,.wtx-fx.never .wtx-dot{background:var(--amber)}.wtx-fx.bad .wtx-dot{background:var(--red,#ff6b6b)}
+.wtx-own{grid-template-columns:repeat(4,minmax(0,1fr))}.wtx-own small{margin-bottom:4px}.wtx-span2{grid-column:span 2}
+@media (max-width:900px){.wtx-fx{grid-template-columns:12px 1fr;row-gap:6px}.wtx-fx>:nth-child(n+3){grid-column:2}.wtx-fxh{display:none}.wtx-own{grid-template-columns:1fr 1fr}}
+.wtx-al b{white-space:normal;overflow:visible;font-size:12px;line-height:1.35}
