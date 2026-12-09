@@ -21,7 +21,7 @@ Finders (Luna, Atlas, Claude) -> Job Leads tab -> Handler (Claude Duet) verifies
 | Page | `cc-jobs.js`, `cc-jobs.css`. Route `jobs`. Lazy group `jobs` in `cc-lazy.js` | Reached from the Personal page button "Job Leads". Back returns to Personal. Read only. |
 | Reader | The hub's sheets reader (`sheets_url` in Command Center Data > Config) | Same as Growth Queue and every other page. No new web app, no keys in the repo. |
 | Morning brief | Luna's daily email to JD's personal address | Job Leads section at the top. Reads Jobs and Long Shots. Blank when nothing qualifies. |
-| Board | the-switchboard repo, Issues | Handoff and change notices. |
+| Board | Messages tab of Command Center Data (the Switchboard repo is retired) | Handoff and change notices. |
 
 ## Rules
 
