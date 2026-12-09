@@ -56,19 +56,19 @@
 
   /* ---------- incident types ---------- */
   var TYPES = [
-    {k: "mva", l: "Car accident", c: "#e0b23e", re: /\bmva\b|motor vehicle|car (?:into|vs|versus)|crash|rollover|vehicle accident|collision|pedestrian struck/i,
+    {k: "mva", l: "Car accident", c: "#ffd23f", re: /\bmva\b|motor vehicle|car (?:into|vs|versus)|crash|rollover|vehicle accident|collision|pedestrian struck/i,
       d: "M5 16.5h14 M6.5 16.5V19 M17.5 16.5V19 M4 16.5v-4l2-5.5h12l2 5.5v4 M4.5 12h15"},
-    {k: "fire", l: "Fire", c: "#e2654a", re: /on fire|structure fire|house fire|chimney|brush fire|vehicle fire|smoke (?:showing|in|from)|arcing|flames|working fire/i,
+    {k: "fire", l: "Fire", c: "#ff3b30", re: /on fire|structure fire|house fire|chimney|brush fire|vehicle fire|smoke (?:showing|in|from)|arcing|flames|working fire/i,
       d: "M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3 1.6 1.5 2 3 2 4.4C12.6 9 14 6.6 13.6 3c3.3 2.3 4.9 6.2 4.9 9.6 0 5-2.6 8.4-6.5 8.4z"},
-    {k: "alarm", l: "Fire alarm", c: "#d98c5f", re: /alarm/i,
+    {k: "alarm", l: "Fire alarm", c: "#ff8a2a", re: /alarm/i,
       d: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z M10 20.5h4"},
-    {k: "cardiac", l: "Unresponsive", c: "#d65a8f", re: /unresponsive|unconscious|\bcpr\b|cardiac|chest pain|not breathing|overdose/i,
+    {k: "cardiac", l: "Unresponsive", c: "#ff4fa3", re: /unresponsive|unconscious|\bcpr\b|cardiac|chest pain|not breathing|overdose/i,
       d: "M3 12h4l2-5 3 10 2-5h7"},
-    {k: "fall", l: "Fall", c: "#8d6fd1", re: /\bfall|fallen|\bfell\b|lift assist|lifeline/i,
+    {k: "fall", l: "Fall", c: "#9b6dff", re: /\bfall|fallen|\bfell\b|lift assist|lifeline/i,
       d: "M13 4.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z M9 21l2-7-3-3 2-4 4 3h3 M4 21h16"},
-    {k: "sick", l: "Sick call", c: "#5aa9e6", re: /sick|abdominal|altered|faint|syncop|seizure|breathing|medical|pain|injur|bleed|stroke|diabet|nause|weak/i,
+    {k: "sick", l: "Sick call", c: "#3ea8ff", re: /sick|abdominal|altered|faint|syncop|seizure|breathing|medical|pain|injur|bleed|stroke|diabet|nause|weak/i,
       d: "M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"},
-    {k: "police", l: "Police", c: "#9b7fe0", re: /\bpolice\b|trooper|sheriff|arrest/i,
+    {k: "police", l: "Police", c: "#2ee6a6", re: /\bpolice\b|trooper|sheriff|arrest/i,
       d: "M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"},
     {k: "other", l: "Other call", c: "#8a93a6", re: /./, d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"}
   ];
@@ -94,15 +94,15 @@
 
   /* ---------- event kinds (Events page) ---------- */
   var ETYPES = [
-    {k: "sport", l: "Sports", c: "#5b9bd5", re: /hockey|soccer|basketball|volleyball|golf|football|lacrosse|softball|baseball|athlet|\bvs\.?\b|tournament|\bmsoc\b|\bwsoc\b|\bwvb\b|\bmgolf\b|swim|\btrack\b|\bski|curling|wrestl|\bgame\b/i,
+    {k: "sport", l: "Sports", c: "#3ea8ff", re: /hockey|soccer|basketball|volleyball|golf|football|lacrosse|softball|baseball|athlet|\bvs\.?\b|tournament|\bmsoc\b|\bwsoc\b|\bwvb\b|\bmgolf\b|swim|\btrack\b|\bski|curling|wrestl|\bgame\b/i,
       d: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9 M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9 M3.5 9h17 M3.5 15h17"},
-    {k: "arts", l: "Music and arts", c: "#8d6fd1", re: /concert|music|\bband\b|theat|\bart\b|arts\b|gallery|film|movie|\bshow\b|crane|choir|perform|dance|recital|orchestra|open mic|comedy/i,
+    {k: "arts", l: "Music and arts", c: "#9b6dff", re: /concert|music|\bband\b|theat|\bart\b|arts\b|gallery|film|movie|\bshow\b|crane|choir|perform|dance|recital|orchestra|open mic|comedy/i,
       d: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"},
-    {k: "food", l: "Food and markets", c: "#e0b23e", re: /market|farmers|\bfood\b|dinner|breakfast|brunch|lunch|bake|tasting|brew|wine|vendor|pancake|supper|potluck|cafe/i,
+    {k: "food", l: "Food and markets", c: "#ffd23f", re: /market|farmers|\bfood\b|dinner|breakfast|brunch|lunch|bake|tasting|brew|wine|vendor|pancake|supper|potluck|cafe/i,
       d: "M4 3v7a3 3 0 0 0 6 0V3 M7 3v18 M17 21V3c-2 1.5-3 4-3 7s1 4 3 4"},
-    {k: "community", l: "Community", c: "#4fbfb0", re: /library|church|fundraiser|benefit|meeting|volunteer|parade|festival|holiday|santa|tree lighting|craft|\bfair\b|reopen|museum|history|club|drive\b|blood|workshop|story ?time/i,
+    {k: "community", l: "Community", c: "#2ee6a6", re: /library|church|fundraiser|benefit|meeting|volunteer|parade|festival|holiday|santa|tree lighting|craft|\bfair\b|reopen|museum|history|club|drive\b|blood|workshop|story ?time/i,
       d: "M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M21 21v-2a4 4 0 0 0-3-3.9 M15 3.1a4 4 0 0 1 0 7.8"},
-    {k: "campus", l: "Campus", c: "#d98c5f", re: /clarkson|suny|\bslu\b|student|campus|semester|class(?:es)?\b|career|alumni|graduat|commencement|finals/i,
+    {k: "campus", l: "Campus", c: "#ff5fa2", re: /clarkson|suny|\bslu\b|student|campus|semester|class(?:es)?\b|career|alumni|graduat|commencement|finals/i,
       d: "M2 9l10-5 10 5-10 5z M6 11v5c3 2 9 2 12 0v-5 M22 9v6"},
     {k: "other", l: "Other", c: "#8a93a6", re: /./, d: EVT.d}
   ];
@@ -268,8 +268,13 @@
      The crosshair button snaps back at once, and after two quiet minutes the map snaps back by itself. */
   var HOME_VIEW = {c: [44.6695, -74.9845], z: 13};
   var IDLE_SNAP_MS = 120000;
+  var COUNTY = [[44.12, -75.5], [45.02, -74.45]];
+  var COUNTY_ICON = "M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z M9 4v13 M15 7v13";
+  var EXPAND = "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5";
+  var COMPRESS = "M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5";
+  var HOUSE = "M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10";
   var CROSS = "M12 3v4 M12 17v4 M3 12h4 M17 12h4 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
-  function makeMap(name) { return {name: name, el: null, map: null, layer: null, lastSig: "", moved: false, idleT: null}; }
+  function makeMap(name) { return {name: name, hidden: {}, el: null, map: null, layer: null, lastSig: "", moved: false, idleT: null}; }
   var MAPS = {scanner: makeMap("scanner"), events: makeMap("events")};
   CC._cntMaps = MAPS; /* for checks from the console: CC._cntMaps.scanner.map.getCenter() */
   function mapEl(M) {
@@ -296,25 +301,37 @@
     var topt = {maxZoom: 16, maxNativeZoom: 16, updateWhenZooming: false, updateWhenIdle: true, keepBuffer: 4};
     L.tileLayer(ESRI + "Base/MapServer/tile/{z}/{y}/{x}", Object.assign({attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}, topt)).addTo(m);
     L.tileLayer(ESRI + "Reference/MapServer/tile/{z}/{y}/{x}", Object.assign({pane: "overlayPane", opacity: 0.9}, topt)).addTo(m);
-    var Snap = L.Control.extend({options: {position: "topleft"}, onAdd: function () {
-      var b = L.DomUtil.create("a", "sc-snap leaflet-bar-part"); b.href = "#"; b.title = "Snap back to Potsdam"; b.setAttribute("role", "button"); b.setAttribute("aria-label", "Snap back to Potsdam");
-      b.innerHTML = iconHtml(CROSS, 15);
-      var bar = L.DomUtil.create("div", "leaflet-bar sc-snap-bar"); bar.appendChild(b);
-      L.DomEvent.on(b, "click", function (e) { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); homeView(M, true); });
+    /* Heat canvas sits under the label tiles so street names stay readable on top of the colour. */
+    m.createPane("heat"); var hp = m.getPane("heat"); hp.style.zIndex = 250; hp.style.pointerEvents = "none";
+    M.cv = document.createElement("canvas"); M.cv.className = "sc-heat-cv"; hp.appendChild(M.cv);
+    var Tools = L.Control.extend({options: {position: "topleft"}, onAdd: function () {
+      var bar = L.DomUtil.create("div", "leaflet-bar sc-snap-bar");
+      function btn(title, d, fn, cls) {
+        var b = L.DomUtil.create("a", "sc-snap leaflet-bar-part " + (cls || ""), bar); b.href = "#"; b.title = title; b.setAttribute("role", "button"); b.setAttribute("aria-label", title);
+        b.innerHTML = iconHtml(d, 15);
+        L.DomEvent.on(b, "click", function (e) { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); fn(); });
+        L.DomEvent.disableClickPropagation(b); return b;
+      }
+      btn("Snap back to Potsdam", CROSS, function () { homeView(M, true); });
+      btn("Show the whole county", COUNTY_ICON, function () { countyView(M); });
+      M.fsBtn = btn("Full screen", EXPAND, function () { setFull(M, !M.full); }, "sc-fs-btn");
       return bar;
     }});
-    m.addControl(new Snap());
-    M.map = m; M.layer = L.layerGroup().addTo(m);
+    m.addControl(new Tools());
+    M.map = m; M.layer = L.layerGroup().addTo(m); M.homeLayer = L.layerGroup().addTo(m);
+    m.on("moveend zoomend resize", function () { drawHeat(M); });
+    m.on("click", function (e) { if (M.pick) M.pick(e.latlng); });
     /* Any pan or zoom by hand starts the quiet timer; when it runs out the map snaps home. */
     function touched() {
       M.moved = true; if (M.idleT) clearTimeout(M.idleT);
       M.idleT = setTimeout(function () { M.idleT = null; if (M.moved && !el.querySelector(".leaflet-popup")) homeView(M, true); }, IDLE_SNAP_MS);
     }
+    M.touch = touched;
     m.on("dragstart", touched); m.on("zoomstart", function (e) { if (!M._prog) touched(); });
     el.addEventListener("wheel", touched, {passive: true});
     /* Keep the map sized to its box when the window or layout changes (no grey strips). */
     if (window.ResizeObserver) new ResizeObserver(function () { if (!M.map) return; if (M.needHome) homeView(M, false); else if (el.clientWidth > 10) M.map.invalidateSize({pan: false}); }).observe(el);
-    homeView(M, false);
+    homeView(M, false); drawHeat(M);
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
   function whenStr(t, dateOnly) {
@@ -322,19 +339,63 @@
     return dateOnly || (!d.getHours() && !d.getMinutes()) ? ds : ds + ", " + d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
   }
   function timeStr(t) { return new Date(t).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}); }
-  function drawMarkers(M, points, winKey) {
-    if (!M.map) return;
-    var sig = points.map(function (p) { return p.id; }).join("|") + "|" + winKey;
-    if (sig === M.lastSig) return; M.lastSig = sig;
-    M.layer.clearLayers();
-    points.forEach(function (p) {
-      var ic = L.divIcon({className: "sc-pin-wrap", html: '<span class="sc-pin" style="--pc:' + p.type.c + '">' + iconHtml(p.type.d, 13) + "</span>", iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12]});
-      var mk = L.marker([p.lat, p.lng], {icon: ic, keyboard: true, title: p.type.l + ": " + p.what, riseOnHover: true});
-      mk.bindPopup('<div class="sc-pop"><b style="color:' + p.type.c + '">' + esc(p.type.l) + "</b><p>" + esc(p.what) + "</p><dl><dt>Where</dt><dd>" + esc(p.where) + "</dd><dt>When</dt><dd>" + esc(p.when) +
-        "</dd><dt>Source</dt><dd>" + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + esc(p.src || "Open source") + "</a>" : esc(p.src || "Not given")) + "</dd></dl></div>", {maxWidth: 280, autoPanPadding: [20, 20]});
-      mk.addTo(M.layer);
+  /* Heat map: one soft layer of colour per type. The most common type is painted first (underneath) and
+     rarer types on top with a stronger glow, so a single fire still shows through a field of sick calls.
+     Every incident also gets a small solid dot in its type colour with a dark rim, so each hue stays
+     readable where layers overlap, and the dot opens the details. */
+  function rgbOf(hex) { var n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function drawHeat(M) {
+    var m = M.map, cv = M.cv; if (!m || !cv) return;
+    var sz = m.getSize(), dpr = window.devicePixelRatio || 1;
+    if (sz.x < 2 || sz.y < 2) return;
+    if (cv.width !== Math.round(sz.x * dpr) || cv.height !== Math.round(sz.y * dpr)) { cv.width = Math.round(sz.x * dpr); cv.height = Math.round(sz.y * dpr); cv.style.width = sz.x + "px"; cv.style.height = sz.y + "px"; }
+    L.DomUtil.setPosition(cv, m.containerPointToLayerPoint([0, 0]));
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz.x, sz.y);
+    var pts = M.heatPts || []; if (!pts.length) return;
+    var r = Math.max(15, Math.min(58, 30 * Math.pow(2, (m.getZoom() - 13) * 0.6)));
+    var by = {}; pts.forEach(function (p) { (by[p.type.k] = by[p.type.k] || {t: p.type, a: []}).a.push(p); });
+    Object.keys(by).sort(function (a, b) { return by[b].a.length - by[a].a.length; }).forEach(function (k, i) {
+      var c = rgbOf(by[k].t.c), al = Math.min(0.85, 0.4 + 0.1 * i);
+      by[k].a.forEach(function (p) {
+        var q = m.latLngToContainerPoint([p.lat, p.lng]); if (q.x < -r || q.y < -r || q.x > sz.x + r || q.y > sz.y + r) return;
+        var gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r), rg = "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",";
+        gr.addColorStop(0, rg + al + ")"); gr.addColorStop(0.45, rg + (al * 0.5) + ")"); gr.addColorStop(1, rg + "0)");
+        g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r, 0, 6.2832); g.fill();
+      });
     });
   }
+  function drawMarkers(M, points, winKey) {
+    if (!M.map) return;
+    M.heatPts = points;
+    var sig = points.map(function (p) { return p.id; }).join("|") + "|" + winKey;
+    if (sig !== M.lastSig) {
+      M.lastSig = sig; M.layer.clearLayers();
+      points.forEach(function (p) {
+        var mk = L.circleMarker([p.lat, p.lng], {radius: 4.5, color: "#0b0d12", weight: 1.5, fillColor: p.type.c, fillOpacity: 1, keyboard: true, title: p.type.l + ": " + p.what});
+        mk.bindPopup('<div class="sc-pop"><b style="color:' + p.type.c + '">' + esc(p.type.l) + "</b><p>" + esc(p.what) + "</p><dl><dt>Where</dt><dd>" + esc(p.where) + "</dd><dt>When</dt><dd>" + esc(p.when) +
+          "</dd><dt>Source</dt><dd>" + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + esc(p.src || "Open source") + "</a>" : esc(p.src || "Not given")) + "</dd></dl></div>", {maxWidth: 280, autoPanPadding: [20, 20]});
+        mk.addTo(M.layer);
+      });
+    }
+    drawHeat(M);
+  }
+  function countyView(M) {
+    if (!M.map) return; M.moved = true;
+    try { M.map.invalidateSize({pan: false}); M.map.fitBounds(COUNTY, {padding: [6, 6], animate: true}); } catch (e) {}
+    if (M.touch) M.touch();
+  }
+  /* Full screen: the map box fills the window (works on phones too, where element fullscreen is not offered). Esc leaves. */
+  function setFull(M, on) {
+    if (!M.box) return; on = !!on; if (on === !!M.full) return; M.full = on;
+    /* The box moves to <body> while full, so no page container can crop or offset it; a marker holds its place. */
+    if (on) { M.ph = document.createComment("sc-fs"); M.box.parentNode.insertBefore(M.ph, M.box); document.body.appendChild(M.box); }
+    else if (M.ph && M.ph.parentNode) { M.ph.parentNode.insertBefore(M.box, M.ph); M.ph.remove(); M.ph = null; }
+    else if (M.box.parentNode === document.body) M.box.remove();
+    M.box.classList.toggle("sc-fs", on);
+    if (M.fsBtn) { M.fsBtn.innerHTML = iconHtml(on ? COMPRESS : EXPAND, 15); M.fsBtn.title = on ? "Exit full screen" : "Full screen"; M.fsBtn.setAttribute("aria-label", M.fsBtn.title); }
+    [60, 300].forEach(function (d) { setTimeout(function () { if (M.map) { M.map.invalidateSize({pan: false}); drawHeat(M); } }, d); });
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") Object.keys(MAPS).forEach(function (k) { if (MAPS[k].full) setFull(MAPS[k], false); }); });
 
   /* ---------- liveness ----------
      Every feed card carries a dot and an age, so stale data is obvious at a glance.
@@ -438,6 +499,8 @@
   }
   function loading(c, what) { return X.modPlaceholder(c.err ? "Couldn't load the " + what : X.readingText(what, c), c.err || null); }
   function mountMap(M, box, paint) {
+    if (M.full) setFull(M, false);
+    M.box = box; M.pick = null;
     box._b.insertBefore(mapEl(M), box._b.firstChild);
     withLeaflet(function () { ensureMap(M); M.lastSig = ""; paint(); setTimeout(function () { if (!M.moved) homeView(M, false); }, 80); });
     setTimeout(function () { if (LEAF.state === "failed" && M.el) M.el.innerHTML = '<div class="sc-map-ph">Map library could not load. The feed and stats still work.</div>'; }, 8000);
@@ -448,10 +511,14 @@
     var raf = null;
     return function () { if (raf) return; raf = requestAnimationFrame(function () { raf = null; paint(); }); };
   }
-  function legend(note, pts, byKey, inc, fm, unplaced) {
-    var legendTypes = {}; pts.forEach(function (p) { legendTypes[p.type.k] = (legendTypes[p.type.k] || 0) + 1; });
+  function legend(note, pts, byKey, inc, fm, unplaced, M, repaint) {
+    var counts = {}; pts.forEach(function (p) { counts[p.type.k] = (counts[p.type.k] || 0) + 1; });
     note.replaceChildren();
-    Object.keys(legendTypes).forEach(function (k) { var t = byKey[k]; note.appendChild(h("span", {class: "sc-lg"}, h("i", {style: "color:" + t.c}, icon(t.d, 11)), t.l + " " + legendTypes[k])); });
+    Object.keys(byKey).forEach(function (k) {
+      if (!counts[k]) return; var t = byKey[k], off = M.hidden[k];
+      note.appendChild(h("button", {type: "button", class: "sc-lg tg" + (off ? " off" : ""), "aria-pressed": off ? "false" : "true", title: (off ? "Show " : "Hide ") + t.l,
+        onclick: function () { M.hidden[k] = !M.hidden[k]; repaint(); }}, h("i", {class: "sc-sw", style: "background:" + t.c}), t.l + " " + counts[k]));
+    });
     if (!pts.length) note.appendChild(h("span", {class: "sc-lg muted"}, inc && fm ? "Nothing placed in this window" : "Reading the feeds"));
     if (unplaced) note.appendChild(h("span", {class: "sc-lg muted"}, unplaced + " more without a place"));
   }
@@ -462,17 +529,79 @@
     var nw = box._b.querySelector(".sc-feed"); if (nw && top) nw.scrollTop = top;
   }
 
+  /* ---------- Near home (Scanner) ----------
+     Privacy: the house is never written into this code, the sheet or any request. The person drops a pin on
+     the map by hand; the pin lives only in this browser (localStorage) and every distance is worked out here.
+     Strict rule: only incidents whose street address was confirmed on the map (a street-level match, not a town
+     centre) are counted. Everything else is left out and the box says how many. */
+  var HOME_KEY = "cc_home_v1", CLARKSON = [44.6640, -74.9990], MI = 1.609344;
+  function homeGet() { try { var o = JSON.parse(localStorage.getItem(HOME_KEY) || "null"); return o && isFinite(o.lat) && isFinite(o.lng) ? o : null; } catch (e) { return null; } }
+  function homeSet(o) { try { if (o) localStorage.setItem(HOME_KEY, JSON.stringify(o)); else localStorage.removeItem(HOME_KEY); } catch (e) {} }
+  function drawHome(M) {
+    if (!M.map || !M.homeLayer) return; M.homeLayer.clearLayers();
+    var hm = homeGet(); if (!hm) return;
+    L.marker([hm.lat, hm.lng], {interactive: false, keyboard: false, icon: L.divIcon({className: "sc-pin-wrap", html: '<span class="sc-home">' + iconHtml(HOUSE, 15) + "</span>", iconSize: [28, 28], iconAnchor: [14, 14]})}).addTo(M.homeLayer);
+  }
+  function endPick(M) { M.pick = null; if (M.el) M.el.classList.remove("picking"); var b = M.el && M.el.querySelector(".sc-pickbar"); if (b) b.remove(); }
+  function startPick(M, repaint) {
+    if (!M.map) return; endPick(M);
+    var bar = h("div", {class: "sc-pickbar"}, h("span", null, "Tap your house on the map"), h("button", {type: "button", onclick: function (e) { e.stopPropagation(); endPick(M); }}, "Cancel"));
+    M.el.appendChild(bar); M.el.classList.add("picking");
+    L.DomEvent.disableClickPropagation(bar);
+    M.moved = true; M.map.setView(CLARKSON, 15, {animate: true});
+    M.pick = function (ll) { homeSet({lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6)}); endPick(M); drawHome(M); repaint(); };
+  }
+  function proximity(box, pts, windowN, M, repaint) {
+    var hm = homeGet(), exact = pts.filter(function (p) { return p.exact; }), left = windowN - exact.length;
+    var win = SC.win === 24 ? "24 hours" : SC.win === 168 ? "7 days" : "30 days";
+    box.querySelector(".sc-box-h span").textContent = "Near home, " + win;
+    var act = [];
+    if (hm) act.push(h("button", {type: "button", class: "sc-mini", onclick: function () { startPick(M, repaint); }}, "Move pin"), h("button", {type: "button", class: "sc-mini", onclick: function () { homeSet(null); drawHome(M); repaint(); }}, "Remove"));
+    box._r.replaceChildren.apply(box._r, act);
+    var onBag = exact.filter(function (p) { return /baghdad/i.test(p.addr || ""); });
+    var side = exact.filter(function (p) { return /baghdad/i.test(p.addr || "") || km(CLARKSON[0], CLARKSON[1], p.lat, p.lng) <= 2.5; });
+    var note = h("div", {class: "sc-note"}, "Confirmed addresses only. " + left + " left out.");
+    if (!hm) {
+      box._b.replaceChildren(h("div", {class: "sc-prox-empty"},
+        h("span", {class: "sc-prox-ic"}, icon(HOUSE, 26)),
+        h("p", null, "Drop a pin on your house. It stays in this browser only and is never saved to a sheet or sent anywhere."),
+        h("button", {type: "button", class: "sc-cta", onclick: function () { startPick(M, repaint); }}, icon(HOUSE, 14), "Place home pin"),
+        h("div", {class: "sc-prox-bag"}, chipRow(onBag.length, side.length))), note);
+      return;
+    }
+    var near = exact.map(function (p) { var d = km(hm.lat, hm.lng, p.lat, p.lng); return {p: p, d: d}; }).sort(function (a, b) { return a.d - b.d; });
+    var R = [0.25, 0.5, 1].map(function (mi) { return near.filter(function (n) { return n.d <= mi * MI; }).length; });
+    var S = 200, c = S / 2, rad = 92, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 " + S + " " + S); svg.setAttribute("class", "sc-radar"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Incidents within one mile of home, drawn by distance and direction");
+    var html = "";
+    [0.25, 0.5, 1].forEach(function (mi) { html += '<circle cx="' + c + '" cy="' + c + '" r="' + (rad * mi) + '" class="rg"/><text x="' + c + '" y="' + (c - rad * mi + 9) + '" class="rl" text-anchor="middle">' + (mi === 1 ? "1 mi" : mi === 0.5 ? "1/2" : "1/4") + "</text>"; });
+    html += '<path d="M' + c + " " + (c - rad) + "V" + (c + rad) + "M" + (c - rad) + " " + c + "H" + (c + rad) + '" class="rx"/>';
+    near.filter(function (n) { return n.d <= MI; }).forEach(function (n) {
+      var dx = (n.p.lng - hm.lng) * Math.cos(hm.lat * Math.PI / 180) * 111.32, dy = (n.p.lat - hm.lat) * 110.57, k = rad / MI;
+      html += '<circle cx="' + (c + dx * k).toFixed(1) + '" cy="' + (c - dy * k).toFixed(1) + '" r="5" fill="' + n.p.type.c + '" class="rd"><title>' + esc(n.p.type.l + ", " + (n.d / MI).toFixed(2) + " mi, " + n.p.when) + "</title></circle>";
+    });
+    html += '<circle cx="' + c + '" cy="' + c + '" r="6" class="rh"/>';
+    svg.innerHTML = html;
+    var rows = [["1/4 mile", R[0], "#7aa7ff"], ["1/2 mile", R[1], "#7aa7ff"], ["1 mile", R[2], "#7aa7ff"], ["Baghdad Rd", onBag.length, "#ffd23f"], ["Clarkson side", side.length, "#2ee6a6"]], mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
+    var list = h("div", {class: "sc-pl"}, rows.map(function (r) {
+      return h("div", {class: "sc-pl-r", title: r[0] + ": " + r[1]}, h("span", null, r[0]), h("span", {class: "sc-pl-t"}, h("u", {style: "width:" + (r[1] / mx * 100) + "%;background:" + r[2]})), h("b", null, String(r[1])));
+    }));
+    var nr = near[0], nearest = nr ? h("div", {class: "sc-prox-near"}, h("i", {style: "background:" + nr.p.type.c}), h("span", null, "Nearest " + (nr.d / MI).toFixed(2) + " mi, " + nr.p.type.l.toLowerCase() + ", " + agoL(nr.p.t))) : h("div", {class: "sc-prox-near muted"}, "None confirmed nearby");
+    box._b.replaceChildren(h("div", {class: "sc-prox"}, svg, h("div", {class: "sc-prox-r"}, list, nearest)), note);
+  }
+  function chipRow(a, b) { return h("span", {class: "sc-lg muted"}, "Baghdad Rd " + a + ", Clarkson side " + b); }
+
   /* ================= Scanner page ================= */
-  var SC = {win: 24};
+  var SC = {win: 168};
   CC.views.LocalCENTCOM = function (api) {
     var F = frame("scanner", api), M = MAPS.scanner;
     var winBtns = F.seg("Map window", [[24, "24 h"], [168, "7 days"], [720, "30 days"]], function () { return SC.win; }, function (v) { SC.win = v; paint(); });
-    var bMap = F.box("sc-b-map", "Map, last 24 hours", winBtns);
+    var bMap = F.box("sc-b-map", "Heat map, last 7 days", winBtns);
     var mapNote = h("div", {class: "sc-map-legend"}); bMap._b.appendChild(mapNote);
     var bType = F.box("sc-b-type", "Incidents this month");
     var bTrend = F.box("sc-b-trend", "Trend, last 8 weeks");
     var bProf = F.box("sc-b-prof", "Typical call");
-    var bWhere = F.box("sc-b-where", "Where calls come from");
+    var bWhere = F.box("sc-b-where", "Near home");
     var bClock = F.box("sc-b-clock", "When calls come in");
     var bFeed = F.box("sc-b-feed", "Live feed");
     var schedule = scheduler(paint);
@@ -485,7 +614,7 @@
       var monthName = d0.toLocaleDateString("en-US", {month: "long"});
 
       /* ---- map: incidents only ---- */
-      bMap.querySelector(".sc-box-h span").textContent = "Map, last " + (SC.win === 24 ? "24 hours" : SC.win === 168 ? "7 days" : "30 days");
+      bMap.querySelector(".sc-box-h span").textContent = "Heat map, last " + (SC.win === 24 ? "24 hours" : SC.win === 168 ? "7 days" : "30 days");
       var pts = [], unplaced = 0, since = now - SC.win * 3600000;
       (inc || []).forEach(function (x, i) {
         if (x.t < since) return;
@@ -496,10 +625,11 @@
           if (g) { lat = g.lat; lng = g.lng; wh = x.addr + ", " + tn; exact = true; }
           else wh = x.addr + ", " + tn + (g === false ? " (address not found on the map, pinned at the town centre)" : " (locating the address, pinned at the town centre for now)");
         }
-        pts.push({id: "s" + x.t + i + (exact ? "x" : ""), lat: lat, lng: lng, type: x.type, what: x.text, where: wh, when: whenStr(x.t), src: x.src, link: x.link});
+        pts.push({id: "s" + x.t + i + (exact ? "x" : ""), t: x.t, exact: exact, addr: x.addr, lat: lat, lng: lng, type: x.type, what: x.text, where: wh, when: whenStr(x.t), src: x.src, link: x.link});
       });
-      try { drawMarkers(M, pts, "s" + SC.win); } catch (e) { console.warn("[cntcom] markers", e); }
-      legend(mapNote, pts, TYPE_BY, inc, true, unplaced);
+      var shown = pts.filter(function (p) { return !M.hidden[p.type.k]; });
+      try { drawMarkers(M, shown, "s" + SC.win + Object.keys(M.hidden).filter(function (k) { return M.hidden[k]; }).join("")); drawHome(M); } catch (e) { console.warn("[cntcom] markers", e); }
+      legend(mapNote, pts, TYPE_BY, inc, true, unplaced, M, paint);
 
       /* ---- incidents by type, this month ---- */
       var month = (inc || []).filter(function (x) { return x.t >= monthStart; });
@@ -551,13 +681,9 @@
           h("div", {class: "sc-prof-row"}, h("span", null, "Medical"), h("span", {class: "sc-split"}, h("u", {style: "flex:" + medN + ";background:#5aa9e6"}), h("u", {style: "flex:" + (inc.length - medN) + ";background:var(--line)"})), h("b", null, Math.round(medN / inc.length * 100) + "%"))));
       } else bProf._b.replaceChildren(inc ? X.modPlaceholder("No calls logged yet") : loading(X.caches.scanner, "scanner feed"));
 
-      /* ---- where ---- */
-      if (inc) {
-        var tw = {}; inc.forEach(function (x) { var n = x.place ? (x.place.name.indexOf("Potsdam") > -1 || /Clarkson|SUNY Potsdam|Downtown/.test(x.place.name) ? "Potsdam" : x.place.name) : "Not stated"; tw[n] = (tw[n] || 0) + 1; });
-        var trows = Object.keys(tw).sort(function (a, b) { return tw[b] - tw[a]; }).slice(0, 6).map(function (k, i) { return {l: k, v: tw[k], c: k === "Not stated" ? "var(--muted)" : ["#c96a6a", "#d98c5f", "#e0b23e", "#6bbf59", "#4fbfb0", "#5b9bd5"][i % 6]}; });
-        bWhere._r.textContent = Object.keys(tw).filter(function (k) { return k !== "Not stated"; }).length + " towns";
-        bWhere._b.replaceChildren(hbars(trows, inc.length));
-      } else bWhere._b.replaceChildren(loading(X.caches.scanner, "scanner feed"));
+      /* ---- near home: confirmed street addresses only ---- */
+      if (inc) proximity(bWhere, pts, inc.filter(function (x) { return x.t >= since; }).length, M, paint);
+      else bWhere._b.replaceChildren(loading(X.caches.scanner, "scanner feed"));
 
       /* ---- clock: hour of day x day of week ---- */
       if (inc) {
@@ -611,7 +737,7 @@
   CC.views.LocalCENTCOMEvents = function (api) {
     var F = frame("events", api), M = MAPS.events;
     var winBtns = F.seg("Map window", [[1, "Today"], [7, "7 days"], [30, "30 days"]], function () { return EV.win; }, function (v) { EV.win = v; paint(); });
-    var bMap = F.box("sc-b-map", "Map, next 7 days", winBtns);
+    var bMap = F.box("sc-b-map", "Heat map by kind, next 7 days", winBtns);
     var mapNote = h("div", {class: "sc-map-legend"}); bMap._b.appendChild(mapNote);
     var bType = F.box("sc-b-type", "Next 30 days by kind");
     var bTrend = F.box("sc-b-trend", "Events per week");
@@ -631,15 +757,16 @@
       var upcoming = list.filter(function (e) { return e.t >= t0; });
 
       /* ---- map: events from today through the window ---- */
-      bMap.querySelector(".sc-box-h span").textContent = "Map, " + (EV.win === 1 ? "today" : "next " + EV.win + " days");
+      bMap.querySelector(".sc-box-h span").textContent = "Heat map by kind, " + (EV.win === 1 ? "today" : "next " + EV.win + " days");
       var pts = [], unplaced = 0, until = t0 + EV.win * DAY;
       upcoming.forEach(function (e, i) {
         if (e.t >= until) return;
         if (!e.pl) { unplaced++; return; }
         pts.push({id: "e" + i + e.title.slice(0, 12), lat: e.pl.lat, lng: e.pl.lng, type: e.type, what: e.title, where: e.place || e.pl.name, when: whenStr(e.t), src: e.src, link: e.link});
       });
-      try { drawMarkers(M, pts, "e" + EV.win); } catch (e) { console.warn("[cntcom] markers", e); }
-      legend(mapNote, pts, ETYPE_BY, true, fm, unplaced);
+      var shown = pts.filter(function (p) { return !M.hidden[p.type.k]; });
+      try { drawMarkers(M, shown, "e" + EV.win + Object.keys(M.hidden).filter(function (k) { return M.hidden[k]; }).join("")); } catch (e) { console.warn("[cntcom] markers", e); }
+      legend(mapNote, pts, ETYPE_BY, true, fm, unplaced, M, paint);
 
       /* ---- next 30 days by kind ---- */
       if (fm) {
