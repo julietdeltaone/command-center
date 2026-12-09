@@ -17,8 +17,9 @@
   var GROUPS = {
     health: {
       pages: {Health: "health"},
-      views: ["Health", "HealthData", "HealthHistory"],
-      files: ["cc-body-fig.js", "cc-body3d.js", "cc-body.js", "cc-health.js", "cc-health-more.js", "cc-health-food.js", "cc-health-history.js"]
+      views: ["Health", "HealthData", "HealthHistory", "HealthWorkout", "HealthFood", "HealthSleep"],
+      sub: {workout: {view: "HealthWorkout", cat: "Health", back: "health", label: "Workout"}, food: {view: "HealthFood", cat: "Health", back: "health", label: "Food"}, sleep: {view: "HealthSleep", cat: "Health", back: "health", label: "Sleep"}},
+      files: ["cc-body-fig.js", "cc-body3d.js", "cc-body.js", "cc-health.js", "cc-health-more.js", "cc-health-food.js", "cc-health-history.js", "cc-health-sleep.js", "cc-health-sections.js"]
     },
     /* Sub-pages: sub = CC.subPages entries, labels = CC.catLabel entries, props = other CC values the
        rail reads before the real file has run. Copied from the top of each file. */
