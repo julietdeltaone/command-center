@@ -25,7 +25,7 @@
   var ORDER = ["Expiring", "Sent", "Signed", "Interested", "Contacted"];
   var CLOSED = ["Expired", "Declined", "Ended"];
   var C = {rows: null, header: null, err: null}, API = null, repaintCb = null;
-  var SHOW_CLOSED = false, OPEN = null, BUSY = false, FLASH = null, LAYER = null, leaveT = null, cardEl = null;
+  var pageEl = null, FILTER = "open", SHOW_CLOSED = false, OPEN = null, BUSY = false, FLASH = null, LAYER = null, leaveT = null, cardEl = null;
 
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -66,7 +66,7 @@
     var hd = C.header.map(function (x) { return String(x || "").trim().toLowerCase(); });
     function col(n) { return hd.indexOf(n); }
     var ix = {name: col("partner"), biz: col("business"), contact: col("contact"), phone: col("phone"), status: col("status"), contacted: col("contacted"),
-      sent: col("ask sent, no reply yet"), start: col("start"), ends: col("ends"), notes: col("notes")};
+      sent: col("agreement sent") >= 0 ? col("agreement sent") : col("ask sent, no reply yet"), start: col("start"), ends: col("ends"), notes: col("notes")};
     function g(r, k) { return ix[k] >= 0 && r[ix[k]] != null ? String(r[ix[k]]).trim() : ""; }
     var out = [];
     C.rows.forEach(function (r, i) {
@@ -164,7 +164,7 @@
   function watchLeave() {
     clearInterval(leaveT);
     if (!OPEN && !FLASH) return;
-    leaveT = setInterval(function () { if (!cardEl || !cardEl.isConnected) { OPEN = null; FLASH = null; if (LAYER) LAYER.innerHTML = ""; clearInterval(leaveT); } }, 400);
+    leaveT = setInterval(function () { if ((!cardEl || !cardEl.isConnected) && (!pageEl || !pageEl.isConnected)) { OPEN = null; FLASH = null; if (LAYER) LAYER.innerHTML = ""; clearInterval(leaveT); } }, 400);
   }
   function contactLink(v) {
     if (!v) return h("span", {class: "fp-mut"}, "Not set");
@@ -237,7 +237,7 @@
 
   /* api: the view api; repaint: called when data lands. Returns the card element. */
   function card(api, repaint) {
-    API = api; repaintCb = function () { paint(); if (OPEN) paintPanel(); repaint && repaint(); };
+    API = api; repaintCb = function () { paint(); pagePaint(); if (OPEN) paintPanel(); repaint && repaint(); };
     var w = writer();
     cardEl = h("section", {class: "hc fp-card", "aria-label": "Film Partners"},
       h("div", {class: "hc-h"}, h("h3", null, "Film Partners"),
@@ -246,10 +246,122 @@
           h("a", {href: sheetLink(null), target: "_blank", rel: "noopener", class: "bz3-link"}, "Open sheet ↗"))),
       h("div", {class: "hc-b fp-body"}));
     paint();
+    ensureLoad();
+    return cardEl;
+  }
+  function ensureLoad() {
     var t = Date.now(), stale = !!(C.rows && C.ts && t - C.ts > 600000);
     if (C.err && C._try && t - C._try > 300000) C.err = null;
     if (!C.rows ? !C.err : stale) { C._try = t; load(stale); }
-    return cardEl;
   }
+
+  /* ---------- Partners page (Business > Partners) ----------
+     Dec 9 (JD): a table of partners, enriched with stats. Same data and same detail panel as the card.
+     Joining is a verbal yes in chat: Signed means "said yes to being listed", nothing is signed.
+     Expiring and Expired only appear when a row has a Start date; with no contract term most rows never will. */
+  var NUDGE_DAYS = 7;
+  function ago(t) { var d = t == null ? null : Math.round((sod(now()) - sod(t)) / DAY); return d; }
+  function agoTxt(d) { return d == null ? "" : d <= 0 ? "Today" : d === 1 ? "Yesterday" : d + " days ago"; }
+  function nudgeDue(p) { var d = ago(p.contacted); return p.eff === "Contacted" && d != null && d >= NUDGE_DAYS; }
+  function tally(list) {
+    var c = {total: list.length, books: 0, interested: 0, waiting: 0, closed: 0, nudge: 0, Contacted: 0, Interested: 0, Sent: 0, Signed: 0};
+    list.forEach(function (p) {
+      if (p.eff === "Contacted" || p.eff === "Interested" || p.eff === "Sent") c[p.eff]++;
+      if (p.eff === "Signed" || p.eff === "Expiring") { c.books++; c.Signed++; }
+      else if (p.eff === "Interested") c.interested++;
+      else if (p.eff === "Contacted" || p.eff === "Sent") c.waiting++;
+      else c.closed++;
+      if (nudgeDue(p)) c.nudge++;
+    });
+    var asked = list.filter(function (p) { return p.eff !== "Contacted" || p.contacted != null; }).length;
+    var replied = list.filter(function (p) { return p.eff !== "Contacted"; }).length;
+    c.reply = asked ? Math.round(replied / asked * 100) : null;
+    return c;
+  }
+  function ring(pct) {
+    var R = 26, L = 2 * Math.PI * R, on = pct == null ? 0 : L * pct / 100;
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 64 64"); svg.setAttribute("class", "fpp-ring"); svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = '<circle cx="32" cy="32" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="7"/><circle cx="32" cy="32" r="' + R + '" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + on.toFixed(1) + " " + L.toFixed(1) + '" transform="rotate(-90 32 32)"/>';
+    return svg;
+  }
+  function tile(label, n, sub, cls, share) {
+    return h("div", {class: "fpp-tile " + cls + (n ? " on" : "")}, h("span", null, label), h("b", null, String(n)), h("small", null, sub),
+      h("span", {class: "fpp-bar", "aria-hidden": "true"}, h("u", {style: "width:" + Math.round((share || 0) * 100) + "%"})));
+  }
+  var FILTERS = [["open", "Open"], ["Signed", "On the books"], ["Interested", "Interested"], ["waiting", "Waiting"], ["closed", "Closed"], ["all", "All"]];
+  function inFilter(p, f) {
+    if (f === "all") return true;
+    if (f === "open") return CLOSED.indexOf(p.eff) < 0;
+    if (f === "Signed") return p.eff === "Signed" || p.eff === "Expiring";
+    if (f === "Interested") return p.eff === "Interested";
+    if (f === "waiting") return p.eff === "Contacted" || p.eff === "Sent";
+    return CLOSED.indexOf(p.eff) > -1;
+  }
+  function trow(p) {
+    var d = ago(p.contacted), due = nudgeDue(p), wait = (p.eff === "Contacted" || p.eff === "Sent") && d != null;
+    var tr = h("tr", {class: "fpp-r fp-" + p.eff.toLowerCase(), tabindex: "0", onclick: function () { OPEN = {row: p.row}; paintPanel(); },
+      onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); OPEN = {row: p.row}; paintPanel(); } }},
+      h("td", {class: "fpp-c-n"}, h("b", null, p.name), p.biz && p.biz !== p.name ? h("small", null, p.biz) : null),
+      h("td", null, chip(p.eff), due ? h("span", {class: "fpp-due"}, "Nudge due") : null),
+      h("td", {class: "fpp-c-d"}, p.contacted != null ? h("b", null, short(p.contacted)) : h("span", {class: "fp-mut"}, "Not set"), p.contacted != null ? h("small", null, agoTxt(d)) : null),
+      h("td", {class: "fpp-c-w"}, wait ? h("span", {class: "fp-meter" + (due ? " due" : ""), title: d + " days since the message"}, h("u", {style: "width:" + Math.min(100, d / NUDGE_DAYS * 100) + "%"})) : h("span", {class: "fp-mut"}, "")),
+      h("td", {class: "fpp-c-c"}, contactLink(p.contact)),
+      h("td", {class: "fpp-c-p"}, p.phone ? p.phone : h("span", {class: "fp-mut"}, "")),
+      h("td", {class: "fpp-c-t"}, p.notes || ""));
+    return tr;
+  }
+  function pagePaint() {
+    if (!pageEl) return;
+    var body = pageEl.querySelector(".fpp-body"), list = partners();
+    body.innerHTML = "";
+    if (!list) { body.appendChild(h("div", {class: "fp-empty"}, C.err ? "Could not read Film Partners. " + C.err : "Reading Film Partners")); return; }
+    var c = tally(list), tot = Math.max(1, c.total);
+    var funnel = [["Contacted", c.Contacted, "var(--muted)"], ["Interested", c.Interested, "var(--accent)"], ["Sent", c.Sent, "var(--amber)"], ["Signed", c.Signed, "var(--green)"]];
+    var fsum = funnel.reduce(function (a, f) { return a + f[1]; }, 0);
+    var shown = list.filter(function (p) { return inFilter(p, FILTER); });
+    shown.sort(function (a, b) {
+      var oa = ORDER.indexOf(a.eff), ob = ORDER.indexOf(b.eff); if (oa < 0) oa = 99; if (ob < 0) ob = 99;
+      if (oa !== ob) return oa - ob;
+      return a.order - b.order;
+    });
+    add(body, [
+      h("div", {class: "fpp-tiles"},
+        tile("On the books", c.books, "said yes to being listed", "good", c.books / tot),
+        tile("Interested", c.interested, "replied with interest", "acc", c.interested / tot),
+        tile("Waiting", c.waiting, c.nudge ? c.nudge + " due a nudge after " + NUDGE_DAYS + " days" : "no reply yet", "warn", c.waiting / tot),
+        tile("Closed", c.closed, "declined or ended", "mut", c.closed / tot),
+        h("div", {class: "fpp-tile fpp-rate" + (c.reply != null ? " on" : "")}, h("div", null, h("span", null, "Reply rate"), h("b", null, c.reply == null ? "None yet" : c.reply + "%"), h("small", null, "of partners messaged")), ring(c.reply))),
+      h("div", {class: "fpp-funnel"},
+        h("div", {class: "fpp-fh"}, h("span", null, "Where open partners stand")),
+        h("div", {class: "fpp-fbar", role: "img", "aria-label": funnel.map(function (f) { return f[0] + " " + f[1]; }).join(", ")},
+          fsum ? funnel.filter(function (f) { return f[1]; }).map(function (f) { return h("i", {style: "flex:" + f[1] + ";background:" + f[2]}); }) : h("i", {style: "flex:1;background:var(--line)"})),
+        h("div", {class: "fpp-fleg"}, funnel.map(function (f) { return h("span", null, h("i", {style: "background:" + f[2]}), f[0] === "Sent" ? "Sent (ask out)" : f[0] === "Signed" ? "On the books" : f[0], " ", h("b", null, String(f[1]))); }))),
+      h("div", {class: "fpp-filters", role: "tablist"}, FILTERS.map(function (f) {
+        var n = list.filter(function (p) { return inFilter(p, f[0]); }).length;
+        return h("button", {type: "button", class: "fpp-chip" + (FILTER === f[0] ? " on" : ""), "aria-pressed": String(FILTER === f[0]), onclick: function () { FILTER = f[0]; pagePaint(); }}, f[1] + " ", h("b", null, String(n)));
+      })),
+      shown.length ? h("div", {class: "fpp-tw"}, h("table", {class: "fpp-t"},
+        h("thead", null, h("tr", null, ["Partner", "Status", "Contacted", "Reply wait", "Contact", "Phone", "Notes"].map(function (x, i) { return h("th", {class: ["fpp-c-n", "", "fpp-c-d", "fpp-c-w", "fpp-c-c", "fpp-c-p", "fpp-c-t"][i]}, x); }))),
+        h("tbody", null, shown.map(trow))))
+        : h("div", {class: "fpp-empty"}, h("b", null, list.length ? "Nothing in this view" : "No partners yet"),
+            h("span", null, list.length ? "Pick another filter above." : "A photographer goes on this list when they say yes to JD's message. Luna adds the first row after JD approves a message and it is sent.")),
+      h("div", {class: "fp-foot"}, "On the books means a partner said yes to being listed. Nothing is signed to join. A short contract is made per wedding, when one books.")
+    ]);
+  }
+  CC.views.Partners = function (api) {
+    API = api; repaintCb = function () { paint(); pagePaint(); if (OPEN) paintPanel(); };
+    var w = writer();
+    pageEl = h("div", {class: "hp-wrap hp-canvas fpp"},
+      h("div", {class: "hp-head"},
+        h("div", {class: "crumb-left"}, "Business · Film Partners"),
+        h("button", {type: "button", class: "hp-next", onclick: function () { if (writer()) { OPEN = {row: "new"}; paintPanel(); } else window.open(sheetLink(null), "_blank", "noopener"); }}, w ? "Add partner" : "Add in sheet ↗"),
+        h("a", {href: sheetLink(null), target: "_blank", rel: "noopener", class: "hp-next"}, "Open sheet ↗"),
+        api.go ? h("button", {type: "button", class: "hp-next", onclick: function () { api.go("business"); }}, "Back to Business") : null),
+      h("div", {class: "fpp-body"}));
+    pagePaint(); ensureLoad();
+    return pageEl;
+  };
+  CC.catLabel = CC.catLabel || {}; CC.catLabel["Partners"] = "Partners";
+  CC.subPages = CC.subPages || {}; CC.subPages.partners = {view: "Partners", cat: "Partners", back: "business", label: ""};
   CC.partners = {card: card, list: function () { return partners(); }, counts: function () { var l = partners(); return l ? counts(l) : null; }, _parse: parseDate};
 })();
