@@ -59,6 +59,18 @@
   function nowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
   function todayKey() { return keyOf(new Date()); }
 
+  /* Extra nutrients (Dec 9, JD): optional columns M onward of the Food Log tab, found by header name so the
+     order never matters. Blank = not logged, never zero. Until a column is filled, three are read from the item text so past days already show:
+     creatine grams ("Creatine monohydrate (2 scoops, 10g)"), caffeine mg ("160 mg caffeine"), and fiber for the
+     psyllium husk row (4 g, the label value). Everything else stays blank until the column has it. */
+  var NUTS = [
+    {k: "fiber", col: "fiber_g", l: "Fiber", u: "g", goal: 30, dir: 1, c: "#7bd88f", fromText: function (t) { return /psyllium/i.test(t) ? 4 : null; }},
+    {k: "sugar", col: "sugar_g", l: "Sugar", u: "g", goal: 36, dir: -1, c: "#ff7aa8"},
+    {k: "creatine", col: "creatine_g", l: "Creatine", u: "g", goal: 5, dir: 1, c: "#b18cff", fromText: function (t) { if (!/creatine/i.test(t)) return null; var m = /(\d+(?:\.\d+)?)\s*g\b/i.exec(t); return m ? +m[1] : null; }},
+    {k: "caffeine", col: "caffeine_mg", l: "Caffeine", u: "mg", goal: 400, dir: -1, c: "#ffb454", fromText: function (t) { var m = /(\d+)\s*mg(?:\s+of)?\s+caffeine/i.exec(t) || /caffeine\s*(\d+)\s*mg/i.exec(t); return m ? +m[1] : null; }},
+    {k: "sodium", col: "sodium_mg", l: "Sodium", u: "mg", goal: 2300, dir: -1, c: "#6fb7ff"},
+    {k: "water", col: "water_oz", l: "Water", u: "oz", goal: 100, dir: 1, c: "#3bdcff"}
+  ];
   function load(api, cb) {
     if (C.rows || C.err) { cb(); return; } C.cbs.push(cb); if (C.loading) return; C.loading = true;
     var su = sheetsUrl(api), LS = CC.loadStats; if (LS) LS.started++;
@@ -79,12 +91,14 @@
   var MEMO = {src: null, m: null};
   function model() {
     if (MEMO.src === C.all && MEMO.m) return MEMO.m;
-    var by = {}, plan = {}, last = null;
+    var by = {}, plan = {}, last = null, XC = {};
+    var hdr = (C.all && C.all[0]) || []; NUTS.forEach(function (n) { hdr.forEach(function (name, ci) { if (String(name).trim().toLowerCase() === n.col) XC[n.k] = ci; }); });
     (C.all || []).forEach(function (r, i) {
       var k = i > 0 ? dayKey(r[0]) : null, item = String(r[2] || "").trim();
       if (k && item && !/day total/i.test(item)) {
-        var d = by[k] || (by[k] = {k: k, t: keyMs(k), items: [], cal: 0, p: 0, c: 0, f: 0, untimed: 0});
-        var o = {time: String(r[1] || ""), min: minOf(r[1]), item: item, cal: num(r[3]) || 0, p: num(r[4]) || 0, c: num(r[5]) || 0, f: num(r[6]) || 0};
+        var d = by[k] || (by[k] = {k: k, t: keyMs(k), items: [], cal: 0, p: 0, c: 0, f: 0, untimed: 0, x: {}});
+        var o = {time: String(r[1] || ""), min: minOf(r[1]), item: item, cal: num(r[3]) || 0, p: num(r[4]) || 0, c: num(r[5]) || 0, f: num(r[6]) || 0, x: {}};
+        NUTS.forEach(function (n) { var ci = XC[n.k], v = ci != null ? num(r[ci]) : null; if (v == null && n.fromText) v = n.fromText(item); if (v != null) { o.x[n.k] = v; d.x[n.k] = (d.x[n.k] || 0) + v; } });
         d.items.push(o); d.cal += o.cal; d.p += o.p; d.c += o.c; d.f += o.f; if (o.min == null) d.untimed += o.cal;
       }
       var lab = String(r[8] || "").trim().toLowerCase(); if (lab && lab !== "weight plan") plan[lab] = {v: String(r[9] || ""), d: String(r[10] || "")};
@@ -274,27 +288,61 @@
 
   /* ---------- 3. Food log for one day (rings + macros + entries), day arrows ---------- */
   function foodCard(api) {
-    var body = h("div", {class: "hx-col"}), right = h("span"), el = card("Food log", right, body, "fd-card fd-food");
+    var body = h("div", {class: "fd-hero"}), el = card("Food log", null, body, "fd-card fd-food fd-hero-card");
     function paint() {
-      body.innerHTML = ""; right.innerHTML = "";
+      body.innerHTML = "";
       if (!C.rows) { body.appendChild(wait("the food log")); return; }
       var M = model(), keys = M.keys;
       if (!keys.length) { body.appendChild(h("div", {class: "hc-empty"}, "No food logged yet")); return; }
       if (!ST.day || keys.indexOf(ST.day) < 0) ST.day = keys[keys.length - 1];
-      var i = keys.indexOf(ST.day), d = M.days[ST.day], budget = M.budget, ptarget = M.ptarget;
-      right.appendChild(h("span", {class: "fd-nav"}, h("button", {type: "button", "aria-label": "Previous day", disabled: i === 0 ? "" : null, onclick: function () { ST.day = keys[i - 1]; paint(); }}, "‹"),
-        h("span", {class: "fd-cal"}, h("i", null, fmtDay(d.t, {month: "short"})), h("b", null, String(new Date(d.t).getDate()))), h("span", null, fmtDay(d.t, {weekday: "short"})),
-        h("button", {type: "button", "aria-label": "Next day", disabled: i === keys.length - 1 ? "" : null, onclick: function () { ST.day = keys[i + 1]; paint(); }}, "›")));
+      var d = M.days[ST.day], budget = M.budget, ptarget = M.ptarget, tk = todayKey();
+      /* day tabs: the newest days as calendar chips, each with a fill for how much of the budget was eaten */
+      var shown = Math.max(3, Math.min(keys.length, ST.tabs || (window.innerWidth < 600 ? 5 : window.innerWidth < 900 ? 7 : 10))), first = Math.max(0, keys.length - shown - (ST.off || 0)), last = keys.length - (ST.off || 0), vis = keys.slice(first, last);
+      var tabs = h("div", {class: "fd-tabs", role: "tablist", "aria-label": "Day"},
+        h("button", {type: "button", class: "fd-tab-arrow", "aria-label": "Earlier days", disabled: first <= 0 ? "" : null, onclick: function () { ST.off = Math.min(keys.length - shown, (ST.off || 0) + 3); paint(); }}, "‹"),
+        h("div", {class: "fd-tab-row"}, vis.map(function (k) {
+          var dd = M.days[k], on = k === ST.day, f = Math.min(1, dd.cal / budget);
+          return h("button", {type: "button", role: "tab", class: "fd-tab" + (on ? " on" : "") + (dd.cal > budget ? " over" : ""), "aria-selected": on ? "true" : "false", title: fmtDay(dd.t) + ": " + fmt(dd.cal) + " cal", onclick: function () { ST.day = k; paint(); }},
+            h("small", null, k === tk ? "Today" : fmtDay(dd.t, {weekday: "short"})), h("b", null, String(new Date(dd.t).getDate())), h("em", null, h("i", {style: "height:" + Math.round(f * 100) + "%"})));
+        })),
+        h("button", {type: "button", class: "fd-tab-arrow", "aria-label": "Later days", disabled: (ST.off || 0) <= 0 ? "" : null, onclick: function () { ST.off = Math.max(0, (ST.off || 0) - 3); paint(); }}, "›"));
+      body.appendChild(tabs);
       var left = budget - d.cal, over = left < 0;
       body.appendChild(h("div", {class: "fd-top"},
         ring(d.cal / budget, over ? "var(--red)" : "var(--accent)", fmt(d.cal), over ? fmt(-left) + " over budget" : fmt(left) + " left of " + fmt(budget)),
         ring(d.p / ptarget, d.p >= ptarget ? "var(--green)" : "var(--amber)", Math.round(d.p) + " g", "protein, goal " + ptarget + " g+"),
         h("div", {class: "fd-macros"},
-          [["Carbs", d.c, COL.c], ["Fat", d.f, COL.f]].map(function (m) { return h("div", null, h("span", null, m[0]), h("b", null, Math.round(m[1]) + " g"), meter(Math.min(1, m[1] / 250), m[2])); }))));
-      body.appendChild(h("div", {class: "fd-log", role: "list"}, d.items.map(function (o) {
-        return h("div", {class: "fd-row", role: "listitem"}, h("span", {class: "fd-t"}, o.time.replace("~", "")), h("span", {class: "fd-i", title: o.item}, o.item),
-          h("span", {class: "fd-c"}, h("em", {class: "fd-cb", style: "width:" + Math.min(40, o.cal / 20).toFixed(0) + "px"}), Math.round(o.cal) + " cal"), h("span", {class: "fd-p"}, Math.round(o.p) + "g protein"));
+          [["Carbs", d.c, COL.c, 250], ["Fat", d.f, COL.f, 80]].map(function (m) { return h("div", null, h("span", null, m[0]), h("b", null, Math.round(m[1]) + " g"), meter(Math.min(1, m[1] / m[3]), m[2])); }))));
+      body.appendChild(h("div", {class: "fd-chips"}, NUTS.map(function (n) {
+        var v = d.x[n.k], has = v != null;
+        return h("div", {class: "fd-chip" + (has ? "" : " off"), style: "--c:" + n.c, title: n.l + (has ? ": " + Math.round(v * 10) / 10 + " " + n.u + " of " + n.goal + " " + n.u : ": not logged this day")},
+          h("span", null, n.l), h("b", null, has ? Math.round(v * 10) / 10 + " " + n.u : "—"), meter(has ? v / n.goal : 0, n.c));
       })));
+      body.appendChild(h("div", {class: "fd-log", role: "list"}, d.items.map(function (o) {
+        var tags = NUTS.filter(function (n) { return o.x[n.k] != null && o.x[n.k] > 0; }).map(function (n) { return h("i", {class: "fd-tag", style: "--c:" + n.c, title: n.l + " " + o.x[n.k] + " " + n.u}, n.l.charAt(0)); });
+        return h("div", {class: "fd-row", role: "listitem"}, h("span", {class: "fd-t"}, o.time.replace("~", "")), h("span", {class: "fd-i", title: o.item}, o.item, tags),
+          h("span", {class: "fd-c"}, h("em", {class: "fd-cb", style: "width:" + Math.min(40, o.cal / 20).toFixed(0) + "px"}), Math.round(o.cal)), h("span", {class: "fd-p"}, Math.round(o.p) + "g"));
+      })));
+    }
+    el._paint = paint; return el;
+  }
+
+  /* ---------- Nutrients: fiber, sugar, creatine, caffeine, sodium, water over the last 14 days ---------- */
+  function nutrientsCard(api) {
+    var body = h("div", {class: "fd-nut"}), el = card("Fiber, sugar, creatine and more", null, body, "fd-card fd-nutc");
+    function paint() {
+      body.innerHTML = "";
+      if (!C.rows) { body.appendChild(wait("the food log")); return; }
+      var M = model(), keys = []; for (var i = 13, t0 = keyMs(todayKey()); i >= 0; i--) keys.push(keyOf(new Date(t0 - i * 864e5 + 12 * 36e5)));
+      NUTS.forEach(function (n) {
+        var vals = keys.map(function (k) { var d = M.days[k]; return d && d.x[n.k] != null ? d.x[n.k] : null; }), got = vals.filter(function (v) { return v != null; });
+        var mx = Math.max.apply(null, got.concat([n.goal])) * 1.1, avg = got.length ? got.reduce(function (a, b) { return a + b; }, 0) / got.length : null;
+        var hit = got.filter(function (v) { return n.dir > 0 ? v >= n.goal : v <= n.goal; }).length;
+        body.appendChild(h("div", {class: "fd-nrow", style: "--c:" + n.c},
+          h("div", {class: "fd-nl"}, h("b", null, n.l), h("small", null, got.length ? "avg " + Math.round(avg * 10) / 10 + " " + n.u + (n.dir > 0 ? " · goal " : " · limit ") + n.goal : "not logged yet")),
+          h("div", {class: "fd-nb", role: "img", "aria-label": n.l + " per day, last 14 days"}, vals.map(function (v, j) { return h("i", {class: v == null ? "nil" : (n.dir > 0 ? v >= n.goal : v <= n.goal) ? "ok" : "no", style: v == null ? null : "height:" + Math.max(6, v / mx * 100).toFixed(0) + "%", title: fmtDay(keyMs(keys[j]), {month: "short", day: "numeric"}) + ": " + (v == null ? "not logged" : Math.round(v * 10) / 10 + " " + n.u)}); })),
+          h("small", {class: "fd-nh"}, got.length ? hit + "/" + got.length : "")));
+      });
     }
     el._paint = paint; return el;
   }
@@ -439,27 +487,20 @@
     el._paint = paint; return el;
   }
 
-  var prev = CC.views.Health;
-  if (!prev) return;
-  CC.views.Health = function (api) {
-    var page = prev(api), body = page.querySelector(".hv2-body");
-    if (!body) return page;
+  /* The Food section is its own page now (Dec 9, JD). cc-health-sections.js calls CC.foodSection(api). */
+  CC.foodSection = function (api) {
     SUBS.length = 0; ST.at = null;
-    var cards = [hourlyCard(api), byTimeCard(api), foodCard(api), dailyCard(api), windowCard(api), macroCard(api), weightCard(api)];
-    var head = h("div", {class: "fd-sec-h"}, h("h2", null, "Food"), h("span", {class: "fd-sec-r"}));
-    var grid = h("div", {class: "fd-grid"}, cards), sec = h("div", {class: "fd-sec", role: "region", "aria-label": "Food"}, head, grid);
-    if (body.nextSibling) page.insertBefore(sec, body.nextSibling); else page.appendChild(sec);
+    var cards = [foodCard(api), hourlyCard(api), nutrientsCard(api), dailyCard(api), byTimeCard(api), windowCard(api), macroCard(api), weightCard(api)];
+    var grid = h("div", {class: "fd-grid fd-page", role: "region", "aria-label": "Food"}, cards), pill = h("span", {class: "fd-pill"});
     function paintHead() {
-      var r = head.querySelector(".fd-sec-r"); r.innerHTML = "";
+      pill.innerHTML = "";
       if (!C.rows) return;
-      var M = model(), tk = todayKey(), d = M.days[tk], last = d && d.last != null ? d.last : null;
-      r.appendChild(h("span", {class: "fd-pill"}, h("i", {class: last != null ? "on" : ""}), last != null ? "Last entry " + clock(last) + ", " + Math.max(0, Math.round((nowMin() - last) / 60 * 10) / 10) + " h ago" : "Nothing logged yet today"));
+      var M = model(), d = M.days[todayKey()], last = d && d.last != null ? d.last : null;
+      pill.appendChild(h("i", {class: last != null ? "on" : ""})); pill.appendChild(document.createTextNode(last != null ? "Last entry " + clock(last) + ", " + Math.max(0, Math.round((nowMin() - last) / 60 * 10) / 10) + " h ago" : "Nothing logged yet today"));
     }
     function all() { cards.forEach(function (c) { c._paint(); }); paintHead(); }
-    all();
-    load(api, all);
-    /* keep "now" moving while the page is open */
-    var tick = setInterval(function () { if (!document.body.contains(sec)) { clearInterval(tick); return; } if (C.rows) { var p = cards[0]; p._paint(); if (ST.at == null) cards[1]._paint(); paintHead(); } }, 60000);
-    return page;
+    all(); load(api, all);
+    var tick = setInterval(function () { if (!document.body.contains(grid)) { clearInterval(tick); return; } if (C.rows) { cards[1]._paint(); if (ST.at == null) cards[4]._paint(); paintHead(); } }, 60000);
+    return {el: grid, pill: pill};
   };
 })();
