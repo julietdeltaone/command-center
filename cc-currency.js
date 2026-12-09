@@ -67,6 +67,9 @@
     jobs: {label: "Job Leads", cats: ["Career"], pages: ["jobs"], sources: [
       {label: "Job Leads Data", sheet: "1vx4B-tQTa1WfhnkVQi3mF_RcotsQTVWKrX0bNeCdY4E", live: 36, ok: 72}
     ]},
+    docs: {label: "Documents", cats: [], pages: ["docs"], sources: [
+      {label: "Personal Documents Data", sheet: "1JW6_vKDwD8KbTkZQ_r1YZ6mvgpNBiehEWFpG9ogsfM8", stamp: false, why: "edited by hand; dates come from the documents themselves"}
+    ]},
     social: {label: "Social", cats: ["Social"], pages: ["social"], sources: [
       {label: "Unfollower log", sheet: "1Azc5F5FcXWJjFyqhdz50B8j4szYrwJmv3u5t3bQZKbg", stamp: false, why: "each row is an unfollow dated when found; there is no check time, so the routines prove the check ran"},
       {label: "Social tracker", sheet: "1FMaZUjc2wp4GAJQMgciyGWtBfVykMbWvFHf2Nn4pJnU", live: 36, ok: 96}

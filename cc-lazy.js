@@ -35,6 +35,10 @@
       sub: {jobs: {view: "JobLeads", cat: "JobLeads", back: "personal", label: ""}}, labels: {JobLeads: "Job Leads"},
       views: ["JobLeads"], files: ["cc-jobs.js"]
     },
+    docs: {
+      sub: {docs: {view: "Documents", cat: "Documents", back: "personal", label: ""}}, labels: {Documents: "Documents"},
+      views: ["Documents"], files: ["cc-docs.js"]
+    },
     macro: {
       sub: {macrofactor: {view: "MacroLegacy", cat: "Health", back: "health", label: "MacroFactor 2023-24"}},
       views: ["MacroLegacy"], files: ["cc-macro-legacy.js"]

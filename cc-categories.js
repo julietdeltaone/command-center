@@ -1800,6 +1800,7 @@
       body.appendChild(mod("Upcoming", null, null, upBody));
       body.appendChild(heatModule(deviceRows, msgRows, photoRows));
       /* Order in the crumb bar: Faith, Job Leads, Information. Job Leads is its own page (cc-jobs.js, lazy). */
+      headWrap.insertBefore(persBtn("Documents →", function () { api.go("docs"); }), headWrap.firstChild);
       headWrap.insertBefore(persBtn("Job Leads →", function () { api.go("jobs"); }), headWrap.firstChild);
       headWrap.insertBefore(persBtn("Faith →", function () { PERS.section = "faith"; paint(); }), headWrap.firstChild);
       void faithBody;
