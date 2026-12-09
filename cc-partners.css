@@ -124,3 +124,8 @@
 .fpp-empty b{color:var(--text);font-size:15px}
 @media (max-width:900px){.fpp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.fpp-rate{grid-column:1/-1}}
 @media (max-width:700px){.fpp-c-w,.fpp-c-p,.fpp-c-t,.fpp-c-c{display:none}.fpp-t th,.fpp-t td{padding:9px 10px}}
+
+/* Dec 9 statuses: Interested is the main green stage, Partnered is the contract stage */
+.fp-row.fp-interested,.fpp-r.fp-interested{--c:var(--green)}.fp-row.fp-partnered,.fpp-r.fp-partnered{--c:var(--accent)}
+.fp-st.fp-interested i{background:var(--green)}.fp-st.fp-partnered i{background:var(--accent)}
+.fp-st.fp-partnered{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}

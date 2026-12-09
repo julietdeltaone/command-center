@@ -158,7 +158,7 @@ function add_(req) {
    Dates are "YYYY-MM-DD" or "". Ends and Days left are formulas and are never written. Expiring and Expired are
    automatic from the dates, but the dropdown still accepts all eight values. Notes replace the old note. */
 var PARTNERS_TAB = "Film Partners";
-var PARTNER_STATUSES = ["Contacted", "Interested", "Sent", "Signed", "Expiring", "Expired", "Declined", "Ended"];
+var PARTNER_STATUSES = ["Contacted", "Interested", "Partnered", "Declined", "Ended", "Sent", "Signed", "Expiring", "Expired"]; /* last four are old values, still accepted */
 var PARTNER_TEXT = {partner: ["Partner", 80], business: ["Business", 80], contact: ["Contact", 120], phone: ["Phone", 40], notes: ["Notes", 300]};
 var PARTNER_DATES = {contacted: "Contacted", sent: "Agreement sent", start: "Start"};
 
