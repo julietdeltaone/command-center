@@ -1200,13 +1200,13 @@ function buildNav(){
   rail.appendChild(mark);
   var bg=badges();
   function navBtn(id,label,svgInner){
-    var btn=h("button",{"aria-selected":String(id===TAB||((id==="business"&&(TAB==="leads"||TAB==="queue"))||(id==="personal"&&TAB==="jobs"))),title:label,onclick:function(){go(id)}});
+    var btn=h("button",{"aria-selected":String(id===TAB||((id==="business"&&(TAB==="leads"||TAB==="queue"||TAB==="partners"))||(id==="personal"&&TAB==="jobs"))),title:label,onclick:function(){go(id)}});
     btn.innerHTML='<svg viewBox="0 0 24 24">'+svgInner+'</svg>';
     btn.appendChild(h("span",{class:"rlab"+(String(label).length>8?" rl-long":"")},label));
     var b=h("span",{class:"rn"});if(bg[id])b.textContent=bg[id];else b.style.display="none";
     btn.appendChild(b);
     rail.appendChild(btn);
-    var mb=h("button",{"aria-current":String(id===TAB||((id==="business"&&(TAB==="leads"||TAB==="queue"))||(id==="personal"&&TAB==="jobs"))),onclick:function(){go(id)}});
+    var mb=h("button",{"aria-current":String(id===TAB||((id==="business"&&(TAB==="leads"||TAB==="queue"||TAB==="partners"))||(id==="personal"&&TAB==="jobs"))),onclick:function(){go(id)}});
     mb.innerHTML='<svg viewBox="0 0 24 24">'+svgInner+'</svg>';
     mb.appendChild(h("span",null,label));
     var mb2=h("span",{class:"badge"});if(bg[id])mb2.textContent=bg[id];mb.appendChild(mb2);

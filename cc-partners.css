@@ -73,3 +73,54 @@
   .fp-meter{display:none}.fp-e{grid-column:1}.fp-row .fp-st{grid-row:1/3;grid-column:2}
   .fp-r2,.fp-r3{grid-template-columns:1fr}
 }
+
+/* Partners page (cc-partners.js, Dec 9 2026). Scoped under .fpp. */
+.fpp{display:flex;flex-direction:column;gap:12px}
+.fpp-body{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fpp-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.fpp-tile{--c:var(--line2);display:flex;flex-direction:column;gap:2px;min-width:0;padding:11px 14px 12px;border:1px solid var(--line);border-radius:14px;box-shadow:inset 3px 0 0 var(--c);position:relative}
+.fpp-tile.good{--c:var(--green)}.fpp-tile.acc{--c:var(--accent)}.fpp-tile.warn{--c:var(--amber)}.fpp-tile.mut{--c:var(--muted)}
+.fpp-tile:not(.on){--c:var(--line2)}
+.fpp-tile>span:first-child,.fpp-rate span{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fpp-tile b{font-size:28px;font-weight:700;line-height:1.15;color:var(--text)}
+.fpp-tile.on b{color:var(--c)}
+.fpp-tile small{font-size:11px;color:var(--muted);line-height:1.3}
+.fpp-bar{display:block;height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}
+.fpp-bar u{display:block;height:100%;background:var(--c)}
+.fpp-rate{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;--c:var(--accent)}
+.fpp-rate>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fpp-rate b{font-size:22px}
+.fpp-ring{width:58px;height:58px;flex:0 0 auto}
+.fpp-funnel{border:1px solid var(--line);border-radius:14px;padding:11px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.fpp-fh span{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fpp-fbar{display:flex;gap:3px;height:12px}
+.fpp-fbar i{display:block;border-radius:99px;min-width:12px}
+.fpp-fleg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--muted)}
+.fpp-fleg span{display:inline-flex;align-items:center;gap:6px}
+.fpp-fleg i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.fpp-fleg b{color:var(--text)}
+.fpp-filters{display:flex;flex-wrap:wrap;gap:6px}
+.fpp-chip{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:99px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+.fpp-chip b{color:var(--text);font-weight:600;margin-left:2px}
+.fpp-chip:hover{border-color:var(--line2);color:var(--text)}
+.fpp-chip.on{border-color:var(--accent);color:var(--text)}
+.fpp-chip:focus-visible,.fpp-r:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fpp-tw{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fpp-t{width:100%;border-collapse:collapse;font-size:13px}
+.fpp-t th{text-align:left;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--line)}
+.fpp-t td{padding:10px 14px;border-top:1px solid var(--line);vertical-align:middle}
+.fpp-t tbody tr:first-child td{border-top:0}
+.fpp-r{cursor:pointer;box-shadow:inset 3px 0 0 var(--c,var(--line2))}
+.fpp-r:hover{background:color-mix(in srgb,var(--text) 4%,transparent)}
+.fpp-r.fp-expiring{--c:var(--red)}.fpp-r.fp-sent{--c:var(--amber)}.fpp-r.fp-signed{--c:var(--green)}.fpp-r.fp-interested{--c:var(--accent)}.fpp-r.fp-contacted{--c:var(--muted)}
+.fpp-r.fp-expired,.fpp-r.fp-declined,.fpp-r.fp-ended{opacity:.65}
+.fpp-c-n b,.fpp-c-d b{display:block;font-weight:600}
+.fpp-c-n small,.fpp-c-d small{display:block;font-size:11px;color:var(--muted)}
+.fpp-c-w{width:110px}.fpp-c-t{max-width:260px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpp-c-c a{color:var(--accent);text-decoration:none;word-break:break-all}.fpp-c-c a:hover{text-decoration:underline}
+.fpp-due{margin-left:8px;font-size:11px;color:var(--amber)}
+.fp-meter.due u{background:var(--amber)}
+.fpp-empty{border:1px dashed var(--line2);border-radius:14px;padding:34px 20px;display:flex;flex-direction:column;gap:6px;text-align:center;align-items:center;color:var(--muted);font-size:13px}
+.fpp-empty b{color:var(--text);font-size:15px}
+@media (max-width:900px){.fpp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.fpp-rate{grid-column:1/-1}}
+@media (max-width:700px){.fpp-c-w,.fpp-c-p,.fpp-c-t,.fpp-c-c{display:none}.fpp-t th,.fpp-t td{padding:9px 10px}}
