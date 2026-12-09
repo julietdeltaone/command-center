@@ -68,3 +68,29 @@ table.hp-grid tbody tr.sel{outline:2px solid var(--accent,#6bbf59);outline-offse
 .hp-trend-arrow.good{color:#6bbf59}
 .hp-trend-arrow.watch{color:#e0a53c}
 .hp-trend-arrow.n{color:var(--muted)}
+
+/* Currency audit (cc-currency.js): header chip, popover, rail and wall dots. */
+.cur-dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;background:var(--cc,#8a93a6);box-sizing:border-box}
+.cur-live{--cc:#2ee6a6}.cur-recent{--cc:#ffb000}.cur-stale{--cc:#ff3b30}.cur-none,.cur-wait{--cc:#8a93a6}
+.cur-dot.cur-ring{background:transparent;border:2px solid var(--cc)}
+.cur-live:not(.cur-ring){box-shadow:0 0 0 3px color-mix(in srgb,#2ee6a6 22%,transparent)}
+.cur-stale:not(.cur-ring){box-shadow:0 0 0 3px color-mix(in srgb,#ff3b30 25%,transparent)}
+.cur-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:999px;background:transparent;color:var(--text,#e8ecf4);font:600 12px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer}
+.cur-chip:hover,.cur-chip[aria-expanded=true]{background:color-mix(in srgb,var(--text,#fff) 8%,transparent)}
+.cur-chip:focus-visible{outline:2px solid var(--accent,#5b9bd5);outline-offset:2px}
+.cur-chip-stale{border-color:#ff3b30}.cur-chip-recent{border-color:#ffb000}
+#rail > button.cur-host{position:relative}
+#rail > button .cur-dot{position:absolute;top:7px;right:9px;width:8px;height:8px}
+.ov-cat-icon.cur-host{position:relative;overflow:visible}
+.ov-cat-icon .cur-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border:2px solid #12151c}
+.ov-cat-icon .cur-dot.cur-ring{background:#12151c;border-color:var(--cc)}
+.cur-pop{position:fixed;z-index:2147483000;max-height:min(70vh,560px);overflow:auto;background:#12151c;border:1px solid var(--line,rgba(255,255,255,.16));border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);color:var(--text,#e8ecf4)}
+.cur-pop-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line,rgba(255,255,255,.12));font-size:13px}
+.cur-pop-h b{flex:1}
+.cur-x{background:none;border:1px solid var(--line,rgba(255,255,255,.2));color:inherit;border-radius:8px;padding:4px 9px;font:600 11px inherit;font-family:inherit;cursor:pointer}
+.cur-rows{display:flex;flex-direction:column}
+.cur-row{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line,rgba(255,255,255,.08))}
+.cur-row .cur-dot{margin-top:4px}
+.cur-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cur-main b{font-size:12.5px}.cur-main span{font-size:12px;opacity:.85}.cur-main em{font-size:11px;font-style:normal;opacity:.55}
+.cur-foot{padding:10px 14px;font-size:11px;opacity:.6}
