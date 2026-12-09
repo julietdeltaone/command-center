@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <!-- ════════════════════════════════════════════════════════════════════════
-     BUILD VERSION — single source of truth: 20261209.9
-     Bump this (date.N, +1 each push) AND find/replace every "?v=20261209.9"
+     BUILD VERSION — single source of truth: 20261209.10
+     Bump this (date.N, +1 each push) AND find/replace every "?v=20261209.10"
      below AND the BUILD constant near the top of the main script, together,
      in the same commit, whenever index.html or any cc-*/views/* file changes.
      Browsers and GitHub Pages' CDN cache by the exact URL including the
@@ -302,26 +302,26 @@ body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;bac
      Loaded after the shell's own <style> above so these win the cascade for
      shared :root tokens, then the per-module stylesheets each builder's view
      relies on. -->
-<link rel="stylesheet" href="cc-design.css?v=20261209.9">
-<link rel="stylesheet" href="cc-skin.css?v=20261209.9">
-<link rel="stylesheet" href="cc-widgets.css?v=20261209.9">
-<link rel="stylesheet" href="cc-pages.css?v=20261209.9">
-<link rel="stylesheet" href="cc-sources2.css?v=20261209.9">
-<link rel="stylesheet" href="views/views.css?v=20261209.9">
-<link rel="stylesheet" href="cc-v2.css?v=20261209.9">
-<link rel="stylesheet" href="cc-agents.css?v=20261209.9">
-<link rel="stylesheet" href="cc-watch.css?v=20261209.9">
-<link rel="stylesheet" href="cc-queue.css?v=20261209.9">
-<link rel="stylesheet" href="cc-leads.css?v=20261209.9">
-<link rel="stylesheet" href="cc-jobs.css?v=20261209.9">
-<link rel="stylesheet" href="cc-partners.css?v=20261209.9">
-<link rel="stylesheet" href="cc-shared.css?v=20261209.9">
+<link rel="stylesheet" href="cc-design.css?v=20261209.10">
+<link rel="stylesheet" href="cc-skin.css?v=20261209.10">
+<link rel="stylesheet" href="cc-widgets.css?v=20261209.10">
+<link rel="stylesheet" href="cc-pages.css?v=20261209.10">
+<link rel="stylesheet" href="cc-sources2.css?v=20261209.10">
+<link rel="stylesheet" href="views/views.css?v=20261209.10">
+<link rel="stylesheet" href="cc-v2.css?v=20261209.10">
+<link rel="stylesheet" href="cc-agents.css?v=20261209.10">
+<link rel="stylesheet" href="cc-watch.css?v=20261209.10">
+<link rel="stylesheet" href="cc-queue.css?v=20261209.10">
+<link rel="stylesheet" href="cc-leads.css?v=20261209.10">
+<link rel="stylesheet" href="cc-jobs.css?v=20261209.10">
+<link rel="stylesheet" href="cc-partners.css?v=20261209.10">
+<link rel="stylesheet" href="cc-shared.css?v=20261209.10">
 <!-- 2026-11-24 audit: cc-biz.css and cc-systems.css stopped loading, not deleted — see the matching
      note by the script tags below. -->
 
 </head>
 <body>
-<script src="cc-loader.js?v=20261209.9" onerror="void 0"></script>
+<script src="cc-loader.js?v=20261209.10" onerror="void 0"></script>
 
 <div class="shell">
 <nav class="rail" id="rail"></nav>
@@ -357,10 +357,10 @@ body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 "use strict";
 
 /* ══════════ GLOBAL CC NAMESPACE (for external view scripts) ══════════ */
-var BUILD="20261209.9"; // keep in sync with every ?v= query string in this file — see the note at the top of <head>
+var BUILD="20261209.10"; // keep in sync with every ?v= query string in this file — see the note at the top of <head>
 try{var bv=document.getElementById("bver");if(bv){var bm=/^(\d{4})(\d\d)(\d\d)\.(\d+)$/.exec(BUILD),MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   /* 2026-11-28, JD's call: "make the version number easier to read". Same number, readable form:
-     20261209.9 shows as "Build Nov 28 · 1"; the raw string stays in the tooltip. */
+     20261209.10 shows as "Build Nov 28 · 1"; the raw string stays in the tooltip. */
   bv.innerHTML="";bv.appendChild(document.createTextNode(bm?"Build "+MON[+bm[2]-1]+" "+(+bm[3])+" · ":"Build "));var bn=document.createElement("b");bn.textContent=bm?bm[4]:BUILD;bv.appendChild(bn);bv.title="Build "+BUILD+" loaded in this browser"}}catch(e){}
 window.CC = window.CC || {};
 CC.views = CC.views || {};
@@ -1407,14 +1407,14 @@ function connectScreen(note){
 
 function disconnect(){
   if(!confirm("Disconnect from data source? You can reconnect anytime."))return;
-  clearCfg();
-  if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null}
+  clearCfg();clearPayload();cacheShownAt=null;
+  if(refreshTimer){clearTimeout(refreshTimer);refreshTimer=null}
   connectScreen();
 }
 
 function showError(err){
   var msg=err&&err.message?err.message:String(err);
-  if(msg==="Bad key"){connectScreen("That key was not accepted.");return}
+  if(msg==="Bad key"){clearPayload();cacheShownAt=null;connectScreen("That key was not accepted.");return}
   var app=document.getElementById("app");
   app.insertBefore(h("div",{class:"error"},"Could not load: "+msg),app.firstChild);
 }
@@ -1489,7 +1489,8 @@ function tickTopStats(){
   var n=new Date();
   setTxt(TBS.calM,n.toLocaleDateString("en-US",{month:"short"}));setTxt(TBS.calD,String(n.getDate()));
   setTxt(TBS.time,n.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}));setTxt(TBS.day,n.toLocaleDateString("en-US",{weekday:"long"}));
-  if(lastLoadTime&&refreshTimer){var left=Math.max(0,REFRESH_MS-(Date.now()-lastLoadTime)),m=Math.floor(left/60000),sec=Math.floor(left%60000/1000);
+  if(cacheShownAt){setTxt(TBS.rfTx,"Updating");TBS.ring.setAttribute("stroke-dasharray","0 100");paintSavedAge()}
+  else if(lastLoadTime&&refreshTimer){var left=Math.max(0,REFRESH_MS-(Date.now()-lastLoadTime)),m=Math.floor(left/60000),sec=Math.floor(left%60000/1000);
     setTxt(TBS.rfTx,m+":"+(sec<10?"0":"")+sec);TBS.ring.setAttribute("stroke-dasharray",Math.round(left/REFRESH_MS*100)+" 100")}
   else{setTxt(TBS.rfTx,lastLoadTime?"Paused":"Waiting");TBS.ring.setAttribute("stroke-dasharray","0 100")}
 }
@@ -1518,6 +1519,50 @@ function paintTopStats(){
 }
 CC.paintTopStats=paintTopStats;
 
+/* ══════════ SAVED PAYLOAD (Dec 9, JD: open instantly, refresh behind) ══════════
+   The last good answer from the data source is saved in this browser with its time. On open the page paints
+   from it at once, shows "Saved N min ago", then fetches fresh data and quietly repaints (loadData already
+   repaints only when the answer changed). localStorage first (instant, synchronous); if the answer is too big
+   for it, IndexedDB holds it instead (a few ms slower to read). Nothing leaves this browser. */
+var PAYLOAD_KEY="cc_payload_v1",PAYLOAD_MAX=4e6,cacheShownAt=null;
+function idbOpen(cb){try{var q=indexedDB.open("cc_payload",1);q.onupgradeneeded=function(){q.result.createObjectStore("kv")};q.onsuccess=function(){cb(q.result)};q.onerror=function(){cb(null)}}catch(e){cb(null)}}
+function idbPut(v){idbOpen(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").put(v,PAYLOAD_KEY)}catch(e){}})}
+function idbGet(cb){idbOpen(function(db){if(!db)return cb(null);try{var g=db.transaction("kv").objectStore("kv").get(PAYLOAD_KEY);g.onsuccess=function(){cb(g.result||null)};g.onerror=function(){cb(null)}}catch(e){cb(null)}})}
+function savePayload(data,cfg){
+  var rec={ts:Date.now(),u:cfg.url,data:data},raw;
+  try{raw=JSON.stringify(rec)}catch(e){return}
+  if(raw.length<PAYLOAD_MAX){try{localStorage.setItem(PAYLOAD_KEY,raw);return}catch(e){}}
+  try{localStorage.removeItem(PAYLOAD_KEY)}catch(e){}
+  idbPut(rec);
+}
+function clearPayload(){try{localStorage.removeItem(PAYLOAD_KEY)}catch(e){}idbOpen(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").delete(PAYLOAD_KEY)}catch(e){}})}
+function readPayload(cfg,cb){
+  var rec=null;try{rec=JSON.parse(localStorage.getItem(PAYLOAD_KEY)||"null")}catch(e){}
+  function ok(r){return r&&r.data&&r.ts&&r.u===cfg.url}
+  if(ok(rec))return cb(rec);
+  idbGet(function(r){cb(ok(r)?r:null)});
+}
+function ageWords(ts){var m=Math.floor((Date.now()-ts)/60000);return m<1?"just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)+" days ago"}
+function paintSavedAge(){
+  if(!cacheShownAt)return;
+  var li=document.getElementById("live-ind");if(li){li.textContent="Saved";li.className="live off"}
+  setTxt(document.getElementById("refreshed"),"Saved "+ageWords(cacheShownAt)+", updating");
+}
+function showSaved(rec){
+  if(!rec)return;
+  if(D)return; /* live data already arrived */
+  _dataSig=dataSig(rec.data);D=normalizeData(rec.data);window.D=D;cacheShownAt=rec.ts;
+  document.getElementById("dbtn").hidden=false;
+  buildNav();render();paintSavedAge();paintTopStats();
+}
+/* One refresh clock for everything: the next pull is always REFRESH_MS after the last good one, so the
+   countdown, the Refresh button and the background pull agree (was a fixed interval that ignored them). */
+function scheduleRefresh(){
+  if(refreshTimer)clearTimeout(refreshTimer);
+  var wait=lastLoadTime?Math.max(1000,REFRESH_MS-(Date.now()-lastLoadTime)):REFRESH_MS;
+  refreshTimer=setTimeout(function(){refreshTimer=null;loadData()},wait);
+}
+
 /* ══════════ LOAD DATA ══════════ */
 function loadData(){
   var cfg=getCfg();
@@ -1534,7 +1579,7 @@ function loadData(){
        away and rebuild it with its entrance animation every time, even when nothing had changed. Now an
        unchanged answer only updates the header, and a changed one repaints quietly (no animation). */
     var sig=dataSig(j.data),had=!!D;
-    lastLoadTime=Date.now();
+    lastLoadTime=Date.now();cacheShownAt=null;savePayload(j.data,cfg);scheduleRefresh();
     if(had&&sig===_dataSig){
       var li0=document.getElementById("live-ind");li0.textContent="Live";li0.className="live";
       document.getElementById("refreshed").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
@@ -1553,12 +1598,9 @@ function loadData(){
     buildNav();if(had)softRender();else render();
     paintTopStats();
 
-    // Start auto-refresh
-    if(!refreshTimer){
-      refreshTimer=setInterval(function(){loadData()},REFRESH_MS);
-    }
   }).catch(function(err){
     showError(err);
+    scheduleRefresh(); /* keep trying every 5 minutes after a failed pull */
     // If we had data before, keep showing it
     if(D){
       var li=document.getElementById("live-ind");
@@ -1571,7 +1613,7 @@ function loadData(){
 (function(){
   try{var t=localStorage.getItem("cc_theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}
   document.getElementById("tbtn").addEventListener("click",toggleTheme);
-  document.getElementById("rbtn").addEventListener("click",function(){D=null;render();loadData()});
+  document.getElementById("rbtn").addEventListener("click",function(){D=null;_dataSig=null;cacheShownAt=null;render();loadData()});
   document.getElementById("dbtn").addEventListener("click",disconnect);
   document.getElementById("navback").addEventListener("click",goBack);
   var _nh=document.getElementById("navhome");if(_nh)_nh.addEventListener("click",function(){if(TAB!=="wall")go("wall")});
@@ -1579,7 +1621,8 @@ function loadData(){
   try{history.replaceState({cc:"wall"},"","#/wall")}catch(e){}
   updateNavBtns();
   initQuickLinkDnd();
-  buildNav();render();loadData();
+  var _cfg0=getCfg();if(_cfg0)readPayload(_cfg0,showSaved);
+  if(!D){buildNav();render()}loadData();
   /* Dec 7 (JD): direct links. A bookmark or /business/ opens the page named in the URL hash instead of always
      landing on Overview. Back from there returns to Overview. Unknown names fall back to Overview (go() guards). */
   if(_start&&_start!=="wall"){var _gs=function(){go(_start)};if(document.readyState==="complete")_gs();else window.addEventListener("load",_gs)}
@@ -1594,12 +1637,9 @@ function loadData(){
   // Auto-lock on visibility change (pause refresh when hidden)
   document.addEventListener("visibilitychange",function(){
     if(document.hidden){
-      if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null}
-    }else{
-      if(getCfg()&&!refreshTimer){
-        loadData();
-        refreshTimer=setInterval(function(){loadData()},REFRESH_MS);
-      }
+      if(refreshTimer){clearTimeout(refreshTimer);refreshTimer=null}
+    }else if(getCfg()){
+      if(!lastLoadTime||Date.now()-lastLoadTime>=REFRESH_MS)loadData();else scheduleRefresh();
     }
   });
 })();
@@ -1612,42 +1652,42 @@ function loadData(){
      before any of them touch the page) but lets the browser fetch all 18 files in parallel
      instead of one at a time, which used to be a big chunk of the time before the page became
      interactive. -->
-<script defer src="cc-sheetfetch.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-fresh.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-inbox.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-motion.js?v=20261209.9" onerror="void 0"></script>
+<script defer src="cc-sheetfetch.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-fresh.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-inbox.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-motion.js?v=20261209.10" onerror="void 0"></script>
 <!-- 2026-11-24 audit: views/business.js, views/bizcharts.js, views/bizleads.js and cc-biz.js stopped
      loading here. Each one set CC.views.Business in turn, and every one of them was then silently
      overwritten by the next script in this list — the last word was always cc-active.js, so none of
      this work ever reached the live page (see Messages, 2026-11-24, for the full trace). Files are
      untouched on disk; nobody edited another builder's file to fix this, only index.html's load list.
      cc-active.js now owns Business outright and only needs CC.crm/CC.nurture (loaded below) to count. -->
-<script defer src="views/timeline.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="views/system.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="views/shooting.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-widgets.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-nurture.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-crm.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-partners.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-active.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-sources2.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-map.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-records.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-sheets.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-build.js?v=20261209.9" onerror="void 0"></script>
+<script defer src="views/timeline.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="views/system.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="views/shooting.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-widgets.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-nurture.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-crm.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-partners.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-active.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-sources2.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-map.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-records.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-sheets.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-build.js?v=20261209.10" onerror="void 0"></script>
 <!-- cc-systems.js stopped loading too: it registers CC.views.Systems (trailing "s"), but the router
      only ever looks up CC.views.System (views/system.js, Argus) for the System tab — the key never
      matched, so this file has been dead code since it was added. Archived, not deleted. -->
-<script defer src="cc-lazy.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-viz.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-faith.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-categories.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-sentcom.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-railmeter.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-pages.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-know.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-watch.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-currency.js?v=20261209.9" onerror="void 0"></script>
-<script defer src="cc-source.js?v=20261209.9" onerror="void 0"></script>
+<script defer src="cc-lazy.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-viz.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-faith.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-categories.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-sentcom.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-railmeter.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-pages.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-know.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-watch.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-currency.js?v=20261209.10" onerror="void 0"></script>
+<script defer src="cc-source.js?v=20261209.10" onerror="void 0"></script>
 </body>
 </html>
