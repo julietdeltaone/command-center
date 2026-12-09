@@ -5,12 +5,11 @@
 
    Sheet: Marketing (1IGZJ67j...), tab Film Partners (gid 3000061), one row per photographer, newest at top.
      Columns: Partner | Business | Contact | Phone | Status | Contacted | Agreement sent | Start | Ends (formula) | Days left (formula) | Notes
-   Status dropdown: Contacted, Interested, Sent, Signed, Expiring, Expired, Declined, Ended.
-   Expiring and Expired are automatic: a Signed (or Expiring) row turns Expiring at 30 days or less left and
-   Expired once past its end date, so the sheet's dropdown value never has to be touched for those two.
+   Status dropdown (Dec 9, JD): Contacted, Interested, Partnered, Declined, Ended. Interested = said yes (main stage, green).
+   Partnered = worked together under a contract. Old values still read: Signed/Expiring/Expired = Interested, Sent = Contacted.
 
-   Card: counts for Signed, Waiting (Sent) and Expiring; list ordered Expiring, Sent, Signed, Interested,
-   Contacted; Expired, Declined and Ended hidden until "Show closed" is pressed. Tap a partner for contact
+   Card: counts for Interested, Waiting (Contacted) and Partnered; list ordered Partnered, Interested,
+   Contacted; Declined and Ended hidden until "Show closed" is pressed. Tap a partner for contact
    and dates. Editing goes through the CC Queue Writer (same Config rows as the Growth Queue), op
    partner_update / partner_add; without them the panel is view only and links to the row in the sheet.
    Dec 8 change (JD): the one-time sign-up is a simple ask to be on the books for JD's bookkeeping, not a terms
@@ -21,9 +20,12 @@
   "use strict";
   var CC = window.CC = window.CC || {views: {}, subviews: {}};
   var SHEET = "1IGZJ67jDmd9nA3isiAdZwfWl1cD0X_D-LoO4nBPPWlw", GID = "3000061", CAP = 500, DAY = 86400000;
-  var STATUSES = ["Contacted", "Interested", "Sent", "Signed", "Expiring", "Expired", "Declined", "Ended"];
-  var ORDER = ["Expiring", "Sent", "Signed", "Interested", "Contacted"];
-  var CLOSED = ["Expired", "Declined", "Ended"];
+  /* Dec 9 (JD): Interested is the main stage (said yes, green). Partnered = actually did business under a contract.
+     Older values map: Signed, Expiring, Expired -> Interested; Sent -> Contacted. No contract term, so no expiry. */
+  var STATUSES = ["Contacted", "Interested", "Partnered", "Declined", "Ended"];
+  var ORDER = ["Partnered", "Interested", "Contacted"];
+  var CLOSED = ["Declined", "Ended"];
+  var LEGACY = {Signed: "Interested", Expiring: "Interested", Expired: "Interested", Sent: "Contacted"};
   var C = {rows: null, header: null, err: null}, API = null, repaintCb = null;
   var pageEl = null, FILTER = "open", SHOW_CLOSED = false, OPEN = null, BUSY = false, FLASH = null, LAYER = null, leaveT = null, cardEl = null;
 
@@ -72,17 +74,16 @@
     C.rows.forEach(function (r, i) {
       var name = noEmoji(g(r, "name")), biz = noEmoji(g(r, "biz"));
       if (!name && !biz) return;
-      var st = g(r, "status"); if (STATUSES.indexOf(st) < 0) st = "Contacted";
+      var st = g(r, "status"); if (LEGACY[st]) st = LEGACY[st]; if (STATUSES.indexOf(st) < 0) st = "Contacted";
       var start = parseDate(g(r, "start")), ends = parseDate(g(r, "ends")); if (ends == null && start != null) ends = plusYear(start);
       var d = dLeft(ends), eff = st;
-      if ((st === "Signed" || st === "Expiring" || st === "Expired") && d != null) eff = d < 0 ? "Expired" : d <= 30 ? "Expiring" : "Signed";
       out.push({row: i + 2, order: i, name: name || biz, rawName: g(r, "name"), biz: biz, contact: noEmoji(g(r, "contact")), phone: g(r, "phone"), st: st, eff: eff,
         contacted: parseDate(g(r, "contacted")), sent: parseDate(g(r, "sent")), start: start, ends: ends, d: d, notes: noEmoji(g(r, "notes"))});
     });
     return out;
   }
   function counts(list) {
-    var c = {Signed: 0, Sent: 0, Expiring: 0};
+    var c = {Partnered: 0, Interested: 0, Contacted: 0};
     list.forEach(function (p) { if (c[p.eff] != null) c[p.eff]++; });
     return c;
   }
@@ -125,16 +126,10 @@
   /* ---------- visuals ---------- */
   function chip(st) { return h("span", {class: "fp-st fp-" + st.toLowerCase()}, h("i"), st); }
   function endTxt(p) {
-    if (p.eff === "Expired") return p.ends != null ? "Ended " + short(p.ends) : "Expired";
-    if (p.ends == null) return p.eff === "Signed" || p.eff === "Expiring" ? "No start date" : "";
-    return "Ends " + short(p.ends) + (p.d != null && p.d >= 0 && p.eff === "Expiring" ? " · " + p.d + "d" : "");
+    if (p.eff === "Partnered") return "Contract on file";
+    return p.contacted != null ? "Contacted " + short(p.contacted) : "";
   }
-  function meter(p) {
-    /* year bar: how much of the signed year is left */
-    if (p.ends == null || p.d == null || (p.eff !== "Signed" && p.eff !== "Expiring")) return h("span");
-    var pct = Math.max(0, Math.min(100, p.d / 365 * 100));
-    return h("span", {class: "fp-meter", title: p.d + " days left"}, h("u", {style: "width:" + pct + "%"}));
-  }
+  function meter() { return h("span"); }
   function stat(label, n, cls, sub) {
     return h("div", {class: "fp-stat " + cls + (n ? " on" : "")}, h("span", null, label), h("b", null, String(n)), h("small", null, sub));
   }
@@ -152,9 +147,9 @@
     if (!list) { body.appendChild(h("div", {class: "fp-empty"}, C.err ? "Could not read Film Partners. " + C.err : "Reading Film Partners")); return; }
     var c = counts(list), shown = visible(list), closed = list.filter(function (p) { return CLOSED.indexOf(p.eff) > -1; }).length;
     add(body, [
-      h("div", {class: "fp-stats"}, stat("Signed", c.Signed, "good", "on the books"), stat("Waiting", c.Sent, "warn", "ask sent, no reply yet"), stat("Expiring", c.Expiring, "bad", "30 days or less")),
+      h("div", {class: "fp-stats"}, stat("Interested", c.Interested, "good", "said yes"), stat("Waiting", c.Contacted, "warn", "no reply yet"), stat("Partnered", c.Partnered, "acc", "worked together")),
       h("div", {class: "fp-list"}, shown.length ? shown.map(row) : h("div", {class: "fp-empty"}, list.length ? "Nothing open. Closed partners are hidden." : "No partners yet. Add the first one in the sheet.")),
-      h("div", {class: "fp-foot"}, "Signed means a partner said yes to being on the books. Terms are set per booking."),
+      h("div", {class: "fp-foot"}, "Interested means a partner said yes. Partnered means we have worked together under a contract."),
       closed ? h("button", {type: "button", class: "fp-toggle", onclick: function () { SHOW_CLOSED = !SHOW_CLOSED; paint(); }}, SHOW_CLOSED ? "Hide closed (" + closed + ")" : "Show closed (" + closed + ")") : null
     ]);
   }
@@ -257,19 +252,18 @@
 
   /* ---------- Partners page (Business > Partners) ----------
      Dec 9 (JD): a table of partners, enriched with stats. Same data and same detail panel as the card.
-     Joining is a verbal yes in chat: Signed means "said yes to being listed", nothing is signed.
-     Expiring and Expired only appear when a row has a Start date; with no contract term most rows never will. */
+     Joining is a verbal yes in chat: Interested means "said yes", nothing is signed. */
   var NUDGE_DAYS = 7;
   function ago(t) { var d = t == null ? null : Math.round((sod(now()) - sod(t)) / DAY); return d; }
   function agoTxt(d) { return d == null ? "" : d <= 0 ? "Today" : d === 1 ? "Yesterday" : d + " days ago"; }
   function nudgeDue(p) { var d = ago(p.contacted); return p.eff === "Contacted" && d != null && d >= NUDGE_DAYS; }
   function tally(list) {
-    var c = {total: list.length, books: 0, interested: 0, waiting: 0, closed: 0, nudge: 0, Contacted: 0, Interested: 0, Sent: 0, Signed: 0};
+    var c = {total: list.length, books: 0, interested: 0, waiting: 0, closed: 0, nudge: 0, Contacted: 0, Interested: 0, Partnered: 0};
     list.forEach(function (p) {
-      if (p.eff === "Contacted" || p.eff === "Interested" || p.eff === "Sent") c[p.eff]++;
-      if (p.eff === "Signed" || p.eff === "Expiring") { c.books++; c.Signed++; }
+      if (p.eff === "Contacted" || p.eff === "Interested" || p.eff === "Partnered") c[p.eff]++;
+      if (p.eff === "Partnered") c.books++;
       else if (p.eff === "Interested") c.interested++;
-      else if (p.eff === "Contacted" || p.eff === "Sent") c.waiting++;
+      else if (p.eff === "Contacted") c.waiting++;
       else c.closed++;
       if (nudgeDue(p)) c.nudge++;
     });
@@ -288,17 +282,17 @@
     return h("div", {class: "fpp-tile " + cls + (n ? " on" : "")}, h("span", null, label), h("b", null, String(n)), h("small", null, sub),
       h("span", {class: "fpp-bar", "aria-hidden": "true"}, h("u", {style: "width:" + Math.round((share || 0) * 100) + "%"})));
   }
-  var FILTERS = [["open", "Open"], ["Signed", "On the books"], ["Interested", "Interested"], ["waiting", "Waiting"], ["closed", "Closed"], ["all", "All"]];
+  var FILTERS = [["open", "Open"], ["Interested", "Interested"], ["Partnered", "Partnered"], ["waiting", "Waiting"], ["closed", "Closed"], ["all", "All"]];
   function inFilter(p, f) {
     if (f === "all") return true;
     if (f === "open") return CLOSED.indexOf(p.eff) < 0;
-    if (f === "Signed") return p.eff === "Signed" || p.eff === "Expiring";
+    if (f === "Partnered") return p.eff === "Partnered";
     if (f === "Interested") return p.eff === "Interested";
-    if (f === "waiting") return p.eff === "Contacted" || p.eff === "Sent";
+    if (f === "waiting") return p.eff === "Contacted";
     return CLOSED.indexOf(p.eff) > -1;
   }
   function trow(p) {
-    var d = ago(p.contacted), due = nudgeDue(p), wait = (p.eff === "Contacted" || p.eff === "Sent") && d != null;
+    var d = ago(p.contacted), due = nudgeDue(p), wait = p.eff === "Contacted" && d != null;
     var tr = h("tr", {class: "fpp-r fp-" + p.eff.toLowerCase(), tabindex: "0", onclick: function () { OPEN = {row: p.row}; paintPanel(); },
       onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); OPEN = {row: p.row}; paintPanel(); } }},
       h("td", {class: "fpp-c-n"}, h("b", null, p.name), p.biz && p.biz !== p.name ? h("small", null, p.biz) : null),
@@ -316,7 +310,7 @@
     body.innerHTML = "";
     if (!list) { body.appendChild(h("div", {class: "fp-empty"}, C.err ? "Could not read Film Partners. " + C.err : "Reading Film Partners")); return; }
     var c = tally(list), tot = Math.max(1, c.total);
-    var funnel = [["Contacted", c.Contacted, "var(--muted)"], ["Interested", c.Interested, "var(--accent)"], ["Sent", c.Sent, "var(--amber)"], ["Signed", c.Signed, "var(--green)"]];
+    var funnel = [["Contacted", c.Contacted, "var(--muted)"], ["Interested", c.Interested, "var(--green)"], ["Partnered", c.Partnered, "var(--accent)"]];
     var fsum = funnel.reduce(function (a, f) { return a + f[1]; }, 0);
     var shown = list.filter(function (p) { return inFilter(p, FILTER); });
     shown.sort(function (a, b) {
@@ -326,8 +320,8 @@
     });
     add(body, [
       h("div", {class: "fpp-tiles"},
-        tile("On the books", c.books, "said yes to being listed", "good", c.books / tot),
-        tile("Interested", c.interested, "replied with interest", "acc", c.interested / tot),
+        tile("Interested", c.interested, "said yes", "good", c.interested / tot),
+        tile("Partnered", c.books, "worked together, contract", "acc", c.books / tot),
         tile("Waiting", c.waiting, c.nudge ? c.nudge + " due a nudge after " + NUDGE_DAYS + " days" : "no reply yet", "warn", c.waiting / tot),
         tile("Closed", c.closed, "declined or ended", "mut", c.closed / tot),
         h("div", {class: "fpp-tile fpp-rate" + (c.reply != null ? " on" : "")}, h("div", null, h("span", null, "Reply rate"), h("b", null, c.reply == null ? "None yet" : c.reply + "%"), h("small", null, "of partners messaged")), ring(c.reply))),
@@ -335,7 +329,7 @@
         h("div", {class: "fpp-fh"}, h("span", null, "Where open partners stand")),
         h("div", {class: "fpp-fbar", role: "img", "aria-label": funnel.map(function (f) { return f[0] + " " + f[1]; }).join(", ")},
           fsum ? funnel.filter(function (f) { return f[1]; }).map(function (f) { return h("i", {style: "flex:" + f[1] + ";background:" + f[2]}); }) : h("i", {style: "flex:1;background:var(--line)"})),
-        h("div", {class: "fpp-fleg"}, funnel.map(function (f) { return h("span", null, h("i", {style: "background:" + f[2]}), f[0] === "Sent" ? "Sent (ask out)" : f[0] === "Signed" ? "On the books" : f[0], " ", h("b", null, String(f[1]))); }))),
+        h("div", {class: "fpp-fleg"}, funnel.map(function (f) { return h("span", null, h("i", {style: "background:" + f[2]}), f[0], " ", h("b", null, String(f[1]))); }))),
       h("div", {class: "fpp-filters", role: "tablist"}, FILTERS.map(function (f) {
         var n = list.filter(function (p) { return inFilter(p, f[0]); }).length;
         return h("button", {type: "button", class: "fpp-chip" + (FILTER === f[0] ? " on" : ""), "aria-pressed": String(FILTER === f[0]), onclick: function () { FILTER = f[0]; pagePaint(); }}, f[1] + " ", h("b", null, String(n)));
@@ -345,7 +339,7 @@
         h("tbody", null, shown.map(trow))))
         : h("div", {class: "fpp-empty"}, h("b", null, list.length ? "Nothing in this view" : "No partners yet"),
             h("span", null, list.length ? "Pick another filter above." : "A photographer goes on this list when they say yes to JD's message. Luna adds the first row after JD approves a message and it is sent.")),
-      h("div", {class: "fp-foot"}, "On the books means a partner said yes to being listed. Nothing is signed to join. A short contract is made per wedding, when one books.")
+      h("div", {class: "fp-foot"}, "Interested means a partner said yes. Nothing is signed to join. Partnered means we have worked together under a contract.")
     ]);
   }
   CC.views.Partners = function (api) {
