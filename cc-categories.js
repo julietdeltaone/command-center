@@ -119,6 +119,7 @@
     });
   }
 
+  CC.loadSheet = loadSheet;
   /* ───────── generic grid table (reusable paintSheetTable equivalent) ───────── */
   function paintGrid(gridWrap, state, opts) {
     if (state.obs) { state.obs.disconnect(); state.obs = null; }
@@ -190,6 +191,12 @@
       var split = h("div", {class: "hp-data-split"});
       page.appendChild(split);
       var activeId = tabs[0].id;
+      /* Dec 9: a button can ask for a tab by id (CC.infoStart[view] = id), used once. */
+      CC.infoStart = CC.infoStart || {};
+      if (viewName && CC.infoStart[viewName]) {
+        var want = CC.infoStart[viewName]; CC.infoStart[viewName] = null;
+        if (tabs.some(function (t) { return t.id === want; })) activeId = want;
+      }
       function paintTabs() {
         tabBar.innerHTML = "";
         tabs.forEach(function (t) {
@@ -205,10 +212,17 @@
         paintTabs();
         split.innerHTML = ""; split.className = "hp-data-split";
         var gridWrap = h("div", {class: "hp-grid-wrap"});
+        /* Dec 9: tabs can paint widgets instead of a table (render), or widgets above the table (above).
+           Both come from cc-personal.js as CC.persWidgets[name](wrap, cache, api). */
+        var aboveWrap = null;
+        if (tabDef.above) { aboveWrap = h("div", {class: "pw-above"}); split.appendChild(aboveWrap); }
         split.appendChild(gridWrap);
         var cache = tabDef._cache || (tabDef._cache = {rows: null, header: null, err: null, loading: false});
         var state = tabDef._state || (tabDef._state = {sortIdx: null, sortDir: -1, selRow: null, obs: null});
         function repaint() {
+          var PW = CC.persWidgets || {};
+          if (tabDef.render && PW[tabDef.render]) { gridWrap.innerHTML = ""; PW[tabDef.render](gridWrap, cache, api, tabDef); return; }
+          if (aboveWrap && PW[tabDef.above]) { aboveWrap.innerHTML = ""; if (cache.rows) PW[tabDef.above](aboveWrap, cache, api, tabDef); }
           var colDefs = tabDef.cols ? tabDef.cols(cache.header || []) : autoColumns(cache.header || []);
           /* tabs flagged dedupe show one row per id (CENTCOM Feed has repeat appends) */
           var rowsIn = cache.rows && tabDef.dedupe && cache.header ? dedupeFeed(cache.rows, cache.header) : cache.rows;
@@ -1799,7 +1813,8 @@
       body.appendChild(mod("Phone, day to day", null, h("span", {class: "pv2-sub"}, "Orion readings, last 7 days"), devBody, false));
       body.appendChild(mod("Upcoming", null, null, upBody));
       body.appendChild(heatModule(deviceRows, msgRows, photoRows));
-      /* Order in the crumb bar: Faith, Job Leads, Information. Job Leads is its own page (cc-jobs.js, lazy). */
+      /* Order in the crumb bar: Faith, Job Leads, Education, Information. Job Leads is its own page (cc-jobs.js, lazy). */
+      headWrap.insertBefore(persBtn("Education →", function () { api.go("education"); }), headWrap.firstChild);
       headWrap.insertBefore(persBtn("Job Leads →", function () { api.go("jobs"); }), headWrap.firstChild);
       headWrap.insertBefore(persBtn("Faith →", function () { PERS.section = "faith"; paint(); }), headWrap.firstChild);
       void faithBody;
@@ -1857,24 +1872,19 @@
       return autoColumns(header).filter(function (c, i) { return skip.indexOf(String(header[i]).toLowerCase()) < 0; });
     };
   }
+  /* Dec 9 (JD): not everything is a table. Reminders, Network, Location, Device, Alarms and Events are drawn as
+     widgets on one "At a glance" tab (cc-personal.js). Subscriptions stays a table, with category, frequency and
+     colour. Certification Tracker is gone (it was a Clarkson staff roster). Expenses moved to Business as Business
+     Expenses. The MBA funding plan is replaced by the Education page. */
   CC.views.PersonalData = infoPage(PERS_SHEET, [
+    {id: "glance", label: "At a glance", gid: PERS_GID.reminders, render: "glance"},
+    {id: "subs", label: "Subscriptions", gid: "1974662941", sheetId: "1HHZsMDO_QeSRGm5oJe6TxTlo1HRBnmwZzZU75TdQvFA", render: "subs"},
     {id: "messages", label: "Messages", gid: PERS_GID.messages, cols: colsSkip(["sender", "text"])},
     {id: "msgCounts", label: "Message Counts", gid: PERS_GID.msgCounts},
     {id: "msgSummaries", label: "Message Summaries", gid: PERS_GID.msgSummaries},
     {id: "notes", label: "Notes", gid: PERS_GID.notes},
     {id: "photos", label: "Photos", gid: PERS_GID.photos, cols: colsSkip(["location"])},
-    {id: "music", label: "Music", gid: PERS_GID.music},
-    {id: "alarms", label: "Alarms", gid: PERS_GID.alarms},
-    {id: "reminders", label: "Reminders", gid: PERS_GID.reminders},
-    {id: "device", label: "Device Status", gid: PERS_GID.device},
-    {id: "network", label: "Network", gid: PERS_GID.network},
-    {id: "location", label: "Location & Context", gid: PERS_GID.location, cols: colsSkip(["parked_car_location", "parked_car_notes"])},
-    {id: "events", label: "Upcoming Events", gid: PERS_GID.events},
-    /* Nov 29 (JD): Subscriptions, Expenses, MBA plan and Certification tracker live under Personal. Routines come later. */
-    {id: "subs", label: "Subscriptions", gid: "1974662941", sheetId: "1HHZsMDO_QeSRGm5oJe6TxTlo1HRBnmwZzZU75TdQvFA"},
-    {id: "expenses", label: "Expenses", gid: "1284435507", sheetId: "1YxgeLcbeBxmpIuAQ5yJhnm7TlluskW1aEpYO8GUXyfo"},
-    {id: "mba", label: "MBA Funding Plan", gid: "1070892939", sheetId: "1SQpLSTntYGTjSFNvoAlnS5a2R5pwtjvFcMMcIykhZ2w"},
-    {id: "cert", label: "Certification Tracker", gid: "1387660855", sheetId: "143pgnhR6MNi17JUsBRLWqizvfqBFQ0o8w2yCVtk_2Mw"}
+    {id: "music", label: "Music", gid: PERS_GID.music}
   ], "PersonalData");
 
   /* Nov 29 (JD): drone flight logs get a Business section (route business-data, opened from the Business page head). */
@@ -1883,7 +1893,11 @@
     y2020: "1tuCeVmn-kNpicXiV-GljeEVM7_Ntt4qERs3o8k2uDbg", y2021: "1pBY-ET9iXBPA_wndHaXpUyTrlsnyp3as_TRVq-uj31Y",
     y2023: "1Q4gmhEwe0IwjcJvPSBUyeWpqjDfNn5k609c0qtC95DU", jd: "1pw3fvp_MCbrE-UFO2pjO6w6E65kCGc8Uc6Gvc2lmk18"
   };
+  var BEXP = "1K7cbAiKJXZST-dWqTFbDI6BQ4-L-31GnhY-wY4eQoAM";
   CC.views.BusinessData = infoPage(DRONE.log2026, [
+    /* Dec 9 (JD): Expenses moved here from Personal and is now Business Expenses (profit and loss). Private sheet, read live. */
+    {id: "bexp", label: "Business Expenses", gid: "1284435507", sheetId: BEXP, render: "bexp"},
+    {id: "bneed", label: "Needs Review", gid: "9101", sheetId: BEXP, render: "bneed"},
     {id: "d26", label: "Flight Log 2026", gid: "2100131996", sheetId: DRONE.log2026},
     {id: "dmini", label: "DJI Mini 5 (2026)", gid: "1292543474", sheetId: DRONE.log2026},
     {id: "dsum", label: "Stats & Summary", gid: "62553967", sheetId: DRONE.log2026},
