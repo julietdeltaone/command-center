@@ -1631,3 +1631,10 @@ a.b4-stamp:hover{background:color-mix(in srgb,var(--c) 10%,transparent)}
 .sc-pl{gap:5px}
 .sc-prox .sc-radar{max-height:150px}
 .sc-b-where .sc-note{font-size:10.5px;margin-top:auto}
+.sc-fresh{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.sc-box-h>.sc-box-r{margin-left:0}
+.sc-lv.dot{padding:0}.sc-lv.dot i{margin:0}
+.sc-box-h>.sc-fresh,.sc-box-h>.sc-fresh *{text-transform:none;letter-spacing:0;font-weight:600;overflow:visible;text-overflow:clip}
+.sc-fresh .sc-lv{font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:999px}
+.sc-b-type .sc-fresh .sc-lv>span,.sc-b-trend .sc-fresh .sc-lv>span,.sc-b-prof .sc-fresh .sc-lv>span,.sc-b-where .sc-fresh .sc-lv>span,.sc-b-clock .sc-fresh .sc-lv>span{display:none}
+.sc-b-type .sc-fresh .sc-lv,.sc-b-trend .sc-fresh .sc-lv,.sc-b-prof .sc-fresh .sc-lv,.sc-b-where .sc-fresh .sc-lv,.sc-b-clock .sc-fresh .sc-lv{padding:5px;gap:0}

@@ -435,6 +435,32 @@
     return h("span", {class: "sc-read"}, liveTag(t, 10 * 60000, 60 * 60000, "Sheet read"));
   }
 
+
+  /* ---------- currency audit ----------
+     Every box carries a small indicator in its header that answers "is this section up to date?".
+     It checks three things and shows the worst: (1) when this page last read the sheet tab (the page re-reads every
+     5 minutes, so over 10 minutes is a warning and over 30 is stale), (2) how old the newest item behind the box is
+     (Scanner: live under 2 h, recent under 24 h; Events: live under 12 h, recent under 3 days), and (3) whether
+     any address is still being located. A dot beside the age shows the newest item on its own. Hover for the full reading.
+     The page header gets one chip that rolls all boxes up, so one glance says whether anything needs a look. */
+  var LV_RANK = {live: 0, ok: 1, none: 2, stale: 3}, LV_COL = {live: "#2ee6a6", ok: "#ffb000", stale: "#ff3b30", none: "#8a93a6"};
+  function stampBox(box, cache, newestT, liveMs, okMs, pending, noun) {
+    var rt = cache && cache.ts, rl = liveLevel(rt, 10 * 60000, 30 * 60000), nl = liveLevel(newestT, liveMs, okMs), lv = nl;
+    if (LV_RANK[rl] > LV_RANK[lv]) lv = rl;
+    var words = {live: "current", ok: "recent", stale: "stale", none: "no reading"}, tip = [];
+    tip.push("Sheet read " + (rt ? agoL(rt) : "not yet") + " (" + words[rl] + ")");
+    tip.push("Newest " + (noun || "item") + " " + (newestT ? agoL(newestT) : "unknown") + " (" + words[nl] + ")");
+    if (pending) { tip.push(pending + " street " + (pending === 1 ? "address" : "addresses") + " still being located"); if (LV_RANK[lv] < 1) lv = "ok"; }
+    box._lv = lv;
+    box._f.replaceChildren(h("span", {class: "sc-lv sc-lv-" + lv, title: tip.join(". ") + ".", "data-live": rt ? rt + ",600000,1800000" : null}, h("i"), h("span", {"data-ago": rt || null}, rt ? agoS(rt) : "...")));
+    return lv;
+  }
+  function rollup(boxes) {
+    var bad = boxes.filter(function (b) { return LV_RANK[b._lv || "none"] >= 2; }).length, warn = boxes.filter(function (b) { return b._lv === "ok"; }).length;
+    var worst = bad ? "stale" : warn ? "ok" : "live";
+    return chip("Sections", bad ? bad + " of " + boxes.length + " need a look" : warn ? "all current, " + warn + " recent" : "all " + boxes.length + " current", LV_COL[worst]);
+  }
+
   /* ---------- small chart helpers ---------- */
   function hbars(rows, total) {
     var mx = Math.max.apply(null, rows.map(function (r) { return r.v; }).concat([1]));
@@ -479,7 +505,8 @@
       var gid = active === "scanner" ? X.gids.scanner : X.gids.feed;
       var el = h("section", {class: "hp-mod sc-box " + cls, "data-src": "https://docs.google.com/spreadsheets/d/" + X.sheet + "/edit#gid=" + gid,
         "data-src-label": "CENTCOM › " + (active === "scanner" ? "Scanner" : "Feed")}, h("div", {class: "sc-box-h"}, h("span", null, title), r), b);
-      el._b = b; el._r = r; grid.appendChild(el); return el;
+      var f = h("span", {class: "sc-fresh"}); el.firstChild.appendChild(f);
+      el._b = b; el._r = r; el._f = f; grid.appendChild(el); return el;
     }
     function seg(label, opts, get, set) {
       var s = h("div", {class: "sc-seg", role: "group", "aria-label": label});
@@ -716,7 +743,7 @@
 
       /* ---- live feed: dispatch calls only, newest first. Time sits in a fixed column on the right
          with a liveness dot and the age of the post under it. ---- */
-      bFeed._r.replaceChildren(readTag(X.caches.scanner));
+      bFeed._r.replaceChildren();
       if (!inc) bFeed._b.replaceChildren(loading(X.caches.scanner, "scanner feed"));
       else fillFeed(bFeed, inc.length ? h("div", {class: "sc-feed"}, inc.slice(0, 60).map(function (x) {
         var where = x.addr ? x.addr + (x.place ? ", " + x.place.name.replace(/^.*, /, "") : "") : x.place ? x.place.name : "Place not stated";
@@ -738,6 +765,9 @@
         chip(monthName, inc ? String(month.length) : "…", "#e0b23e"),
         chip("Last call", lastInc ? agoL(lastInc.t) : "…", lastInc ? lastInc.type.c : null, lastInc ? lastInc.t : null),
         chip("Sources", X.caches.sources.rows ? String(X.caches.sources.rows.length) : "…", "#8a93a6"));
+      var sBoxes = [bMap, bType, bTrend, bProf, bWhere, bClock, bFeed], pend = GEO.q.length + (GEO.busy ? 1 : 0);
+      sBoxes.forEach(function (b) { stampBox(b, X.caches.scanner, lastInc ? lastInc.t : null, 2 * 3600000, DAY, b === bMap || b === bWhere ? pend : 0, "incident"); });
+      F.sum.appendChild(rollup(sBoxes));
 
       wallCard(inc, fm, month, monthName);
     }
@@ -857,7 +887,7 @@
 
       /* ---- activity feed: the date always sits in the same calendar block on the left; liveness and
          last update sit in a fixed column on the right. ---- */
-      bFeed._r.replaceChildren(readTag(X.caches.feed), listSeg);
+      bFeed._r.replaceChildren(listSeg);
       bFeed.querySelector(".sc-box-h span").textContent = EV.list === "up" ? "Activity feed" : "Activity feed, past week";
       if (!fm) bFeed._b.replaceChildren(loading(X.caches.feed, "local feed"));
       else {
@@ -886,6 +916,9 @@
         chip("Next 7 days", weekN != null ? String(weekN) : "…", "#5b9bd5"),
         chip("Newest update", newest ? agoL(newest) : "…", "#8d6fd1", newest || null),
         fm && fm.bad ? chip("Held back", fm.bad + (fm.bad === 1 ? " bad date" : " bad dates"), "#8a93a6") : null]);
+      var eBoxes = [bMap, bType, bTrend, bProf, bWhere, bClock, bFeed];
+      eBoxes.forEach(function (b) { stampBox(b, X.caches.feed, newest || null, 12 * 3600000, 3 * DAY, 0, "update"); });
+      F.sum.appendChild(rollup(eBoxes));
 
       if (fm && X.caches.scanner.rows) { var inc = scannerModel(), mS = monthStart; wallCard(inc, fm, inc.filter(function (x) { return x.t >= mS; }), monthName); }
     }
