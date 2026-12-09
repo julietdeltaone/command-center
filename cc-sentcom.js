@@ -352,16 +352,32 @@
     L.DomUtil.setPosition(cv, m.containerPointToLayerPoint([0, 0]));
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz.x, sz.y);
     var pts = M.heatPts || []; if (!pts.length) return;
-    var r = Math.max(15, Math.min(58, 30 * Math.pow(2, (m.getZoom() - 13) * 0.6)));
+    /* True density heat map. Per type, every incident adds a soft gaussian-shaped puff to an alpha field (half resolution,
+       so it is smooth and cheap); overlapping puffs add up, so busy areas get deeper. The field is then coloured: faint
+       density fades out along an irregular contour, the dense core runs lighter. Contours follow where incidents
+       really cluster, so the shapes are organic, not circles. Common types are painted first, rare ones on top. */
+    var K = 0.5, w = Math.max(2, Math.round(sz.x * K)), hh = Math.max(2, Math.round(sz.y * K));
+    var r = Math.max(24, Math.min(90, 40 * Math.pow(2, (m.getZoom() - 13) * 0.6))) * K;
+    var fa = M.fa || (M.fa = document.createElement("canvas")), fc = fa.getContext("2d", {willReadFrequently: true});
+    if (fa.width !== w || fa.height !== hh) { fa.width = w; fa.height = hh; }
     var by = {}; pts.forEach(function (p) { (by[p.type.k] = by[p.type.k] || {t: p.type, a: []}).a.push(p); });
-    Object.keys(by).sort(function (a, b) { return by[b].a.length - by[a].a.length; }).forEach(function (k, i) {
-      var c = rgbOf(by[k].t.c), al = Math.min(0.85, 0.4 + 0.1 * i);
+    Object.keys(by).sort(function (a, b) { return by[b].a.length - by[a].a.length; }).forEach(function (k) {
+      fc.clearRect(0, 0, w, hh);
       by[k].a.forEach(function (p) {
-        var q = m.latLngToContainerPoint([p.lat, p.lng]); if (q.x < -r || q.y < -r || q.x > sz.x + r || q.y > sz.y + r) return;
-        var gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r), rg = "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",";
-        gr.addColorStop(0, rg + al + ")"); gr.addColorStop(0.45, rg + (al * 0.5) + ")"); gr.addColorStop(1, rg + "0)");
-        g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r, 0, 6.2832); g.fill();
+        var q = m.latLngToContainerPoint([p.lat, p.lng]), x = q.x * K, y = q.y * K; if (x < -r || y < -r || x > w + r || y > hh + r) return;
+        var gr = fc.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, "rgba(0,0,0,0.30)"); gr.addColorStop(0.2, "rgba(0,0,0,0.24)"); gr.addColorStop(0.4, "rgba(0,0,0,0.12)"); gr.addColorStop(0.65, "rgba(0,0,0,0.035)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+        fc.fillStyle = gr; fc.fillRect(x - r, y - r, r * 2, r * 2);
       });
+      var img = fc.getImageData(0, 0, w, hh), d = img.data, c = rgbOf(by[k].t.c);
+      for (var i = 0; i < d.length; i += 4) {
+        var v = d[i + 3] / 255; if (v < 0.04) { d[i + 3] = 0; continue; }
+        var e = Math.min(1, (v - 0.04) / 0.5), lift = Math.max(0, (v - 0.55)) * 0.9;
+        d[i] = c[0] + (255 - c[0]) * lift; d[i + 1] = c[1] + (255 - c[1]) * lift; d[i + 2] = c[2] + (255 - c[2]) * lift;
+        d[i + 3] = Math.round(255 * 0.88 * Math.pow(e, 0.85));
+      }
+      fc.putImageData(img, 0, 0);
+      g.imageSmoothingEnabled = true; g.drawImage(fa, 0, 0, w, hh, 0, 0, sz.x, sz.y);
     });
   }
   function drawMarkers(M, points, winKey) {
@@ -371,7 +387,7 @@
     if (sig !== M.lastSig) {
       M.lastSig = sig; M.layer.clearLayers();
       points.forEach(function (p) {
-        var mk = L.circleMarker([p.lat, p.lng], {radius: 4.5, color: "#0b0d12", weight: 1.5, fillColor: p.type.c, fillOpacity: 1, keyboard: true, title: p.type.l + ": " + p.what});
+        var mk = L.circleMarker([p.lat, p.lng], {radius: 3, color: "#0b0d12", weight: 1, opacity: 0.7, fillColor: p.type.c, fillOpacity: 0.95, keyboard: true, title: p.type.l + ": " + p.what});
         mk.bindPopup('<div class="sc-pop"><b style="color:' + p.type.c + '">' + esc(p.type.l) + "</b><p>" + esc(p.what) + "</p><dl><dt>Where</dt><dd>" + esc(p.where) + "</dd><dt>When</dt><dd>" + esc(p.when) +
           "</dd><dt>Source</dt><dd>" + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + esc(p.src || "Open source") + "</a>" : esc(p.src || "Not given")) + "</dd></dl></div>", {maxWidth: 280, autoPanPadding: [20, 20]});
         mk.addTo(M.layer);
@@ -558,8 +574,8 @@
     var act = [];
     if (hm) act.push(h("button", {type: "button", class: "sc-mini", onclick: function () { startPick(M, repaint); }}, "Move pin"), h("button", {type: "button", class: "sc-mini", onclick: function () { homeSet(null); drawHome(M); repaint(); }}, "Remove"));
     box._r.replaceChildren.apply(box._r, act);
-    var onBag = exact.filter(function (p) { return /baghdad/i.test(p.addr || ""); });
-    var side = exact.filter(function (p) { return /baghdad/i.test(p.addr || "") || km(CLARKSON[0], CLARKSON[1], p.lat, p.lng) <= 2.5; });
+    var onBag = exact.filter(function (p) { return /bagh?dad/i.test(p.addr || ""); });
+    var side = exact.filter(function (p) { return /bagh?dad/i.test(p.addr || "") || km(CLARKSON[0], CLARKSON[1], p.lat, p.lng) <= 2.5; });
     var note = h("div", {class: "sc-note"}, "Confirmed addresses only. " + left + " left out.");
     if (!hm) {
       box._b.replaceChildren(h("div", {class: "sc-prox-empty"},
@@ -582,14 +598,14 @@
     });
     html += '<circle cx="' + c + '" cy="' + c + '" r="6" class="rh"/>';
     svg.innerHTML = html;
-    var rows = [["1/4 mile", R[0], "#7aa7ff"], ["1/2 mile", R[1], "#7aa7ff"], ["1 mile", R[2], "#7aa7ff"], ["Baghdad Rd", onBag.length, "#ffd23f"], ["Clarkson side", side.length, "#2ee6a6"]], mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
+    var rows = [["1/4 mile", R[0], "#7aa7ff"], ["1/2 mile", R[1], "#7aa7ff"], ["1 mile", R[2], "#7aa7ff"], ["Bagdad Rd", onBag.length, "#ffd23f"], ["Clarkson side", side.length, "#2ee6a6"]], mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
     var list = h("div", {class: "sc-pl"}, rows.map(function (r) {
       return h("div", {class: "sc-pl-r", title: r[0] + ": " + r[1]}, h("span", null, r[0]), h("span", {class: "sc-pl-t"}, h("u", {style: "width:" + (r[1] / mx * 100) + "%;background:" + r[2]})), h("b", null, String(r[1])));
     }));
     var nr = near[0], nearest = nr ? h("div", {class: "sc-prox-near"}, h("i", {style: "background:" + nr.p.type.c}), h("span", null, "Nearest " + (nr.d / MI).toFixed(2) + " mi, " + nr.p.type.l.toLowerCase() + ", " + agoL(nr.p.t))) : h("div", {class: "sc-prox-near muted"}, "None confirmed nearby");
     box._b.replaceChildren(h("div", {class: "sc-prox"}, svg, h("div", {class: "sc-prox-r"}, list, nearest)), note);
   }
-  function chipRow(a, b) { return h("span", {class: "sc-lg muted"}, "Baghdad Rd " + a + ", Clarkson side " + b); }
+  function chipRow(a, b) { return h("span", {class: "sc-lg muted"}, "Bagdad Rd " + a + ", Clarkson side " + b); }
 
   /* ================= Scanner page ================= */
   var SC = {win: 168};
