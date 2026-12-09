@@ -87,7 +87,7 @@
   CC.paintFaithPage = function (headWrap, tilesWrap, body, ctx) {
     injectCss();
     headWrap.innerHTML = ""; tilesWrap.innerHTML = ""; tilesWrap.style.display = "none";
-    headWrap.appendChild(h("button", {type: "button", class: "hp-next", onclick: function () { tilesWrap.style.display = ""; ctx.back(); }}, "← Personal"));
+    headWrap.appendChild(h("button", {type: "button", class: "hp-next", "data-pers-btn": "1", onclick: function () { tilesWrap.style.display = ""; ctx.back(); }}, "← Personal"));
     body.innerHTML = ""; body.className = "hp-canvas-body"; body.style.gridTemplateColumns = "1fr"; body.style.gridTemplateRows = "1fr";
     var api = ctx.api, host = h("div", {class: "fz"}); body.appendChild(host);
 

@@ -1680,7 +1680,7 @@
     function paintFaith() {
       if (CC.paintFaithPage) { CC.paintFaithPage(headWrap, tilesWrap, body, {api: api, back: function () { PERS.section = null; paint(); }}); return; }
       headWrap.innerHTML = "";
-      headWrap.appendChild(h("button", {type: "button", class: "hp-next", onclick: function () { PERS.section = null; paint(); }}, "← Personal"));
+      headWrap.appendChild(h("button", {type: "button", class: "hp-next", "data-pers-btn": "1", onclick: function () { PERS.section = null; paint(); }}, "← Personal"));
       tilesWrap.innerHTML = "";
       tilesWrap.appendChild(tileGrid([
         tile("Sermons", "—", "connect a faith sheet to track"),
@@ -1695,10 +1695,16 @@
         "Bible study sessions and prayer journal entries will show here once connected.")));
     }
 
+    /* Dec 9: the header buttons are hoisted into the crumb bar (index.html hoistHeadActions), so clearing
+       headWrap does not remove them. Each repaint added another set (Faith, Information, Faith, Information).
+       They carry data-pers-btn so every paint can clear the old ones first. */
+    function persBtn(label, fn) { return h("button", {type: "button", class: "hp-next", "data-pers-btn": "1", onclick: fn}, label); }
+    function clearPersBtns() { Array.prototype.slice.call(document.querySelectorAll("[data-pers-btn]")).forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); }); }
     function paint() {
+      clearPersBtns();
       if (PERS.section === "faith") { paintFaith(); return; }
       headWrap.innerHTML = "";
-      headWrap.appendChild(h("button", {type: "button", class: "hp-next", onclick: function () { api.go("personal-data"); }}, "Information →"));
+      headWrap.appendChild(persBtn("Information →", function () { api.go("personal-data"); }));
 
       var tiles = [];
       var msgRows = realRows(PC.messages.rows), photoRows = realRows(PC.photos.rows),
@@ -1793,7 +1799,9 @@
       body.appendChild(mod("Phone, day to day", null, h("span", {class: "pv2-sub"}, "Orion readings, last 7 days"), devBody, false));
       body.appendChild(mod("Upcoming", null, null, upBody));
       body.appendChild(heatModule(deviceRows, msgRows, photoRows));
-      headWrap.insertBefore(h("button", {type: "button", class: "hp-next", onclick: function () { PERS.section = "faith"; paint(); }}, "Faith →"), headWrap.firstChild);
+      /* Order in the crumb bar: Faith, Job Leads, Information. Job Leads is its own page (cc-jobs.js, lazy). */
+      headWrap.insertBefore(persBtn("Job Leads →", function () { api.go("jobs"); }), headWrap.firstChild);
+      headWrap.insertBefore(persBtn("Faith →", function () { PERS.section = "faith"; paint(); }), headWrap.firstChild);
       void faithBody;
 
       (function () {
