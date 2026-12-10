@@ -70,6 +70,9 @@
     docs: {label: "Documents", cats: [], pages: ["docs"], sources: [
       {label: "Personal Documents Data", sheet: "1JW6_vKDwD8KbTkZQ_r1YZ6mvgpNBiehEWFpG9ogsfM8", stamp: false, why: "edited by hand; dates come from the documents themselves"}
     ]},
+    education: {label: "Education", cats: [], pages: ["education"], sources: [
+      {label: "Education Data", sheet: "1iZKf0D8Y2EUy5B4I6VW8xNNAtL14AMLt0VzQHD3IVg4", gid: "11", stamp: false, why: "edited by hand when a record arrives, no time stamp column"}
+    ]},
     social: {label: "Social", cats: ["Social"], pages: ["social"], sources: [
       {label: "Unfollower log", sheet: "1Azc5F5FcXWJjFyqhdz50B8j4szYrwJmv3u5t3bQZKbg", stamp: false, why: "each row is an unfollow dated when found; there is no check time, so the routines prove the check ran"},
       {label: "Social tracker", sheet: "1FMaZUjc2wp4GAJQMgciyGWtBfVykMbWvFHf2Nn4pJnU", live: 36, ok: 96}

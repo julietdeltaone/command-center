@@ -39,6 +39,10 @@
       sub: {docs: {view: "Documents", cat: "Documents", back: "personal", label: ""}}, labels: {Documents: "Documents"},
       views: ["Documents"], files: ["cc-docs.js"]
     },
+    education: {
+      sub: {education: {view: "Education", cat: "Education", back: "personal", label: ""}}, labels: {Education: "Education"},
+      views: ["Education"], files: ["cc-education.js"]
+    },
     macro: {
       sub: {macrofactor: {view: "MacroLegacy", cat: "Health", back: "health", label: "MacroFactor 2023-24"}},
       views: ["MacroLegacy"], files: ["cc-macro-legacy.js"]
