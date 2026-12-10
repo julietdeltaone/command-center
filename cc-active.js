@@ -487,7 +487,8 @@
       CC.views.Leads ? h("button", {type: "button", class: "hp-next", onclick: function () { api.go("leads"); }}, "Leads →") : null,
       CC.views.GrowthQueue ? h("button", {type: "button", class: "hp-next", onclick: function () { api.go("queue"); }}, "Growth Queue →") : null,
       CC.views.Partners ? h("button", {type: "button", class: "hp-next", onclick: function () { api.go("partners"); }}, "Partners →") : null,
-      h("button", {type: "button", class: "hp-next", onclick: function () { api.go("business-data"); }}, "Flight logs →"),
+      h("button", {type: "button", class: "hp-next", onclick: function () { CC.infoStart = CC.infoStart || {}; CC.infoStart.BusinessData = "bexp"; api.go("business-data"); }}, "Expenses →"),
+      h("button", {type: "button", class: "hp-next", onclick: function () { CC.infoStart = CC.infoStart || {}; CC.infoStart.BusinessData = "d26"; api.go("business-data"); }}, "Flight logs →"),
       ldUrl ? h("a", {href: ldUrl, target: "_blank", rel: "noopener", class: "hp-next"}, "Open Ledger ↗") : null,
       lsUrl ? h("a", {href: lsUrl, target: "_blank", rel: "noopener", class: "hp-next"}, "Ledger sheet ↗") : null));
     var body = h("div", {class: "b4-grid"});
