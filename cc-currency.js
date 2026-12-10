@@ -67,6 +67,9 @@
     jobs: {label: "Job Leads", cats: ["Career"], pages: ["jobs"], sources: [
       {label: "Job Leads Data", sheet: "1vx4B-tQTa1WfhnkVQi3mF_RcotsQTVWKrX0bNeCdY4E", live: 36, ok: 72}
     ]},
+    docs: {label: "Documents", cats: [], pages: ["docs"], sources: [
+      {label: "Personal Documents Data", sheet: "1JW6_vKDwD8KbTkZQ_r1YZ6mvgpNBiehEWFpG9ogsfM8", stamp: false, why: "edited by hand; dates come from the documents themselves"}
+    ]},
     education: {label: "Education", cats: [], pages: ["education"], sources: [
       {label: "Education Data", sheet: "1iZKf0D8Y2EUy5B4I6VW8xNNAtL14AMLt0VzQHD3IVg4", gid: "11", stamp: false, why: "edited by hand when a record arrives, no time stamp column"}
     ]},

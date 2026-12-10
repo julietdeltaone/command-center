@@ -1813,8 +1813,9 @@
       body.appendChild(mod("Phone, day to day", null, h("span", {class: "pv2-sub"}, "Orion readings, last 7 days"), devBody, false));
       body.appendChild(mod("Upcoming", null, null, upBody));
       body.appendChild(heatModule(deviceRows, msgRows, photoRows));
-      /* Order in the crumb bar: Faith, Job Leads, Education, Information. Job Leads is its own page (cc-jobs.js, lazy). */
+      /* Order in the crumb bar: Faith, Job Leads, Documents, Education, Information. Job Leads is its own page (cc-jobs.js, lazy). */
       headWrap.insertBefore(persBtn("Education →", function () { api.go("education"); }), headWrap.firstChild);
+      headWrap.insertBefore(persBtn("Documents →", function () { api.go("docs"); }), headWrap.firstChild);
       headWrap.insertBefore(persBtn("Job Leads →", function () { api.go("jobs"); }), headWrap.firstChild);
       headWrap.insertBefore(persBtn("Faith →", function () { PERS.section = "faith"; paint(); }), headWrap.firstChild);
       void faithBody;

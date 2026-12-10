@@ -1,0 +1,23 @@
+/* Documents page (cc-docs.js). Dark Swiss, no emojis. */
+.dc{display:flex;flex-direction:column;gap:14px;padding:0 4px}
+.dc .dc-sub{font-size:12px;color:var(--mute,#8a8f98)}
+.dc-stamp{font-size:11px;color:var(--mute,#8a8f98);margin-left:auto;margin-right:12px}
+.dc-body{display:flex;flex-direction:column;gap:14px}
+.dc-top{display:grid;grid-template-columns:1.4fr 1fr 1fr .6fr;gap:12px}
+.dc-tile{border:1px solid rgba(255,255,255,.09);border-left:3px solid rgba(255,255,255,.18);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.02)}
+.dc-tile.good{border-left-color:#4cc38a}.dc-tile.watch{border-left-color:#d9c25a}.dc-tile.warn{border-left-color:#f0a23a}.dc-tile.bad{border-left-color:#ee5d5d}
+.dc-lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute,#8a8f98)}
+.dc-big{font-size:28px;font-weight:600;line-height:1.1}
+.dc-tile small{font-size:12px;color:var(--mute,#8a8f98)}
+.dc-table{display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.09);border-radius:8px;overflow:hidden}
+.dc-row{display:grid;grid-template-columns:2fr 2fr 1.2fr .8fr;gap:16px;align-items:center;padding:12px 14px;border-top:1px solid rgba(255,255,255,.06)}
+.dc-row:first-child{border-top:0}
+.dc-who,.dc-when{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dc-who small,.dc-when small{font-size:12px;color:var(--mute,#8a8f98);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-meter{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.dc-meter u{display:block;height:100%;border-radius:4px;background:#4cc38a}
+.dc-meter.watch u{background:#d9c25a}.dc-meter.warn u{background:#f0a23a}.dc-meter.bad u{background:#ee5d5d}
+.dc-chip{justify-self:start;font-size:11px;font-weight:600;padding:3px 9px;border-radius:10px;border:1px solid currentColor}
+.dc-chip.good{color:#4cc38a}.dc-chip.watch{color:#d9c25a}.dc-chip.warn{color:#f0a23a}.dc-chip.bad{color:#ee5d5d}
+.dc-empty{padding:40px;text-align:center;color:var(--mute,#8a8f98)}
+@media (max-width:720px){.dc-top{grid-template-columns:1fr 1fr}.dc-row{grid-template-columns:1fr 1fr;gap:8px}.dc-meter{grid-column:1/3;order:3}}

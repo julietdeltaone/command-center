@@ -35,6 +35,10 @@
       sub: {jobs: {view: "JobLeads", cat: "JobLeads", back: "personal", label: ""}}, labels: {JobLeads: "Job Leads"},
       views: ["JobLeads"], files: ["cc-jobs.js"]
     },
+    docs: {
+      sub: {docs: {view: "Documents", cat: "Documents", back: "personal", label: ""}}, labels: {Documents: "Documents"},
+      views: ["Documents"], files: ["cc-docs.js"]
+    },
     education: {
       sub: {education: {view: "Education", cat: "Education", back: "personal", label: ""}}, labels: {Education: "Education"},
       views: ["Education"], files: ["cc-education.js"]
