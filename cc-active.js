@@ -504,11 +504,14 @@
     var right = h("span", null, m.src === "sheet" ? "" : "Snapshot (sheet not read) · ",
       h("a", {href: sheetLink(SOCW_SHEET, SOCW_CHANNELS_GID), target: "_blank", rel: "noopener", class: "bz3-link"}, "Open sheet ↗"));
     var worst = m.channels.concat(m.website).filter(function (r) { return r.d != null; }).sort(function (a, b) { return b.d / b.target - a.d / a.target; })[0];
+    /* The Website tab can hold a dozen items: show the three furthest past their goal, the rest stay in the sheet (no scrolling, no overprint). */
+    var webShown = m.website.slice().sort(function (a, b) { return (b.d == null ? -1 : b.d / b.target) - (a.d == null ? -1 : a.d / a.target); }).slice(0, 3);
     var body = h("div", {class: "bz3-socw"},
       h("div", {class: "bz3-eb"}, "Days since last post"),
       m.channels.map(socwRow),
       h("div", {class: "bz3-eb"}, "Days since last website update"),
-      m.website.map(socwRow),
+      webShown.map(socwRow),
+      m.website.length > webShown.length ? h("div", {class: "bz3-more"}, "+" + (m.website.length - webShown.length) + " more site changes in the sheet") : null,
       h("div", {class: "hc-legend"}, h("span", null, h("i", {class: "sw", style: "background:var(--green)"}), "on schedule"), h("span", null, h("i", {class: "sw", style: "background:var(--amber)"}), "up to 2× late"), h("span", null, h("i", {class: "sw", style: "background:var(--red)"}), "more than 2× late"), h("span", null, h("i", {class: "sw dash"}), "no data yet")),
       worst && worst.k === "bad" ? h("div", {class: "hc-alarm bad"}, h("i"), h("span", null, worst.name + " has gone " + worst.d + " days without a" + (worst.kind === "post" ? " post" : "n update") + " (goal: every " + worst.target + ").")) : null);
     var node = card("Website & Listings Watch", right, body, "bz3-c-socw");

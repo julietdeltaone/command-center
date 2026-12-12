@@ -1371,7 +1371,9 @@ button.tbs:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .b4-ig-st{overflow:hidden}
 /* Website & Listings Watch: compact rows so all channels and the website row show; the legend and alarm drop first if the window is short */
 .b4-row3>.bz3-c-socw .bz3-socw{flex:1 1 0;min-height:0;overflow:hidden;justify-content:flex-start;gap:6px}
-.b4 .b4-row3 .bz3-c-socw .bz3-sw{flex:1 1 auto!important;grid-template-columns:minmax(0,1fr) 54px 56px;gap:8px;padding:5px 9px;min-height:0}
+.bz3-socw>*{flex-shrink:0}
+.bz3-more{font-size:11px;color:var(--muted)}
+.b4 .b4-row3 .bz3-c-socw .bz3-sw{flex:1 0 auto!important;grid-template-columns:minmax(0,1fr) 54px 56px;gap:8px;padding:5px 9px;min-height:min-content;overflow:hidden}
 .b4 .b4-row3 .bz3-c-socw .bz3-sw-n{gap:1px}
 .b4 .b4-row3 .bz3-c-socw .bz3-sw-n b{font-size:12.5px;line-height:1.2}
 .b4 .b4-row3 .bz3-c-socw .bz3-sw-n small{font-size:10.5px;line-height:1.25}
