@@ -240,7 +240,11 @@
       var hnd = c.ig_handle, rs = hnd && rows[hnd]; if (!rs) return;
       rs.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       var live = rs.filter(function (r) { return !/pull failed|carried|not pulled/i.test(r.activity || "") && r.followers != null; });
-      var last = live[live.length - 1]; if (!last || age(last.date) > 4) return;
+      /* Dec 12 2026: when the followers feed stalls (the Dec 11 publish rolled igActivity back to Nov 28), an account
+         with fresh posts in the IG Posts list stays on the posting boards; only its follower numbers go blank. */
+      var last = live[live.length - 1], stale = !last || age(last.date) > 4;
+      if (stale && !(posts[hnd] && posts[hnd].length)) return;
+      if (!last) last = rs[rs.length - 1];
       var f30 = null; live.forEach(function (x) { if (age(x.date) >= 30) f30 = x; });
       var mc = rs.filter(function (r) { return r.media_count != null; }), days = {}, links = {}, lp = posts[hnd];
       if (lp && lp.length) lp.forEach(function (p) { if (p.date) { days[p.date] = (days[p.date] || 0) + 1; if (p.permalink && !links[p.date]) links[p.date] = p.permalink; } });
@@ -248,7 +252,7 @@
       var span = mc.length > 1 ? dnum(mc[mc.length - 1].date) - dnum(mc[0].date) : (lp && lp.length ? 90 : 0);
       var p30 = span >= 28 ? Object.keys(days).reduce(function (t, d) { var a = age(d); return t + (a < 30 && a >= 0 ? days[d] : 0); }, 0) : null;
       list.push({id: c.id, me: c.id === JD_ID, name: cleanName(c.name), handle: hnd, url: "https://www.instagram.com/" + encodeURIComponent(hnd) + "/",
-        followers: last.followers, g30: f30 ? last.followers - f30.followers : null, posts30: p30, days: days, links: links,
+        followers: stale ? null : last.followers, g30: f30 && !stale ? last.followers - f30.followers : null, posts30: p30, days: days, links: links,
         from: mc.length ? dnum(mc[0].date) : asof, lastPost: (mc[mc.length - 1] || {}).last_media_date || null});
     });
     function top(key) {
@@ -300,8 +304,8 @@
     g.appendChild(h("span"));
     for (var n = start; n <= m.asof; n++) { var dd = new Date(n * DAY); g.appendChild(h("span", {class: "b4-wk"}, dd.getUTCDay() === 1 && n <= m.asof - 3 ? dshort(diso(n)) : "")); }
     g.appendChild(h("span", {class: "b4-wk b4-num"}, "30d"));
-    list.forEach(function (b) {
-      var me = b.me ? " me" : "";
+    list.forEach(function (b, ri) {
+      var me = b.me ? " me" : "", first = g.children.length;
       g.appendChild(h("a", {class: "b4-name" + me, href: b.url, target: "_blank", rel: "noopener", title: b.name + " on Instagram"}, b.me ? "You" : b.name));
       for (var n2 = start; n2 <= m.asof; n2++) {
         var d = diso(n2), k = b.days[d] || 0, na = n2 < b.from;
@@ -310,7 +314,9 @@
           : h("i", {class: "b4-c t0" + (na ? " na" : "") + me, title: tip}));
       }
       g.appendChild(h("b", {class: "b4-num" + me}, b.posts30 == null ? "…" : String(b.posts30)));
+      Array.prototype.slice.call(g.children, first).forEach(function (c) { c.setAttribute("data-r", ri); });
     });
+    g._rows = list.length;
     return g;
   }
   function igStats(m) {
@@ -341,19 +347,35 @@
             h("a", {href: x.url, target: "_blank", rel: "noopener"}, x.me ? "You" : x.name),
             h("em", {class: "b4-lbar"}, h("i", {style: "width:" + Math.max(4, Math.round(Math.abs(x[b.k]) / mx * 100)) + "%"})));
         })),
-        h("div", {class: "b4-you" + (b.me && b.me.place <= 3 ? " top" : "")}, b.me ? (b.me.place <= 3 ? "You're in the top three" : "You: " + b.me.place + " of " + b.me.of + ", " + b.f(b.me.v)) : "You: not ranked"));
+        h("div", {class: "b4-you" + (b.me && b.me.place <= 3 ? " top" : "")}, b.me ? (b.me.place <= 3 ? "You're in the top three" : "You: " + b.me.place + " of " + b.me.of + ", " + b.f(b.me.v)) : (!b.top.length && b.k !== "posts30" && m.stamps.followersThrough ? "Followers pull stalled since " + dshort(m.stamps.followersThrough) : "You: not ranked")));
     }));
   }
   function igCard(api) {
     var m = pulseModel(api);
     var link = h("a", {href: PULSE_SITE, target: "_blank", rel: "noopener", class: "b4-open", title: "Open Business Pulse"}, "Pulse ↗");
     if (!m) return h("section", {class: "hc b4-ig"}, h("div", {class: "hc-empty"}, PULSE.err || "Reading Business Pulse…"));
-    return h("section", {class: "hc b4-ig", "data-src": "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=570304817"},
+    var heat = heatMap(m), roll = h("span", {class: "b4-roll"}, "Rolling last 30 days, today at the right");
+    var card = h("section", {class: "hc b4-ig", "data-src": "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=570304817"},
       h("div", {class: "b4-ig-top"}, igStats(m), link),
-      h("div", {class: "b4-heat-w"}, heatMap(m),
-        h("div", {class: "b4-leg"}, h("span", {class: "b4-roll"}, "Rolling last 30 days, today at the right"), h("i", {class: "b4-c t0"}), "none", h("i", {class: "b4-c t1"}), "1", h("i", {class: "b4-c t2"}), "2", h("i", {class: "b4-c t3"}), "3+",
+      h("div", {class: "b4-heat-w"}, heat,
+        h("div", {class: "b4-leg"}, roll, h("i", {class: "b4-c t0"}), "none", h("i", {class: "b4-c t1"}), "1", h("i", {class: "b4-c t2"}), "2", h("i", {class: "b4-c t3"}), "3+",
           h("em", null, m.perma ? "click a square for the post" : "click a square for the account")),
         stampRow(m, nowOf(api))));
+    /* No inner scroll (JD, Dec 12): the grid shows the busiest accounts that fit (you first); the legend says how many. */
+    var busy = false;
+    function fitHeat() {
+      if (busy || !card.isConnected) return; busy = true;
+      var n = heat._rows; Array.prototype.forEach.call(heat.querySelectorAll("[data-r]"), function (c) { c.style.display = ""; });
+      var guard = 0;
+      while (n > 1 && card.scrollHeight > card.clientHeight + 1 && guard++ < 200) {
+        n--; Array.prototype.forEach.call(heat.querySelectorAll('[data-r="' + n + '"]'), function (c) { c.style.display = "none"; });
+      }
+      roll.textContent = n < heat._rows ? "Busiest " + n + " of " + heat._rows + " accounts, last 30 days" : "Rolling last 30 days, today at the right";
+      busy = false;
+    }
+    requestAnimationFrame(function () { requestAnimationFrame(fitHeat); });
+    if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(fitHeat); }).observe(card);
+    return card;
   }
   function leadCard(api) {
     var m = pulseModel(api);
@@ -393,23 +415,39 @@
     var newestMove = cm.moves.length ? cm.moves[0].t : null;
     return {rows: rows, hidden: hidden, nHidden: hidden.nolink + hidden.grade, cm: cm, newest: rows.length ? rows[0].t : null, newestMove: newestMove, nSoc: soc.length};
   }
+  var FEED = {start: 0, per: 0};
   function feedCard(api) {
-    var now = nowOf(api), fm = feedModel(api), cm = fm.cm, rows = fm.rows;
-    var counts = {}; rows.forEach(function (x) { if (x.t && now - x.t < 7 * DAY) counts[x.kind] = (counts[x.kind] || 0) + 1; });
+    var now = nowOf(api), fm = feedModel(api), cm = fm.cm, rows = fm.rows.slice(0, window.innerWidth <= 1100 ? 20 : 60);
+    var counts = {}; fm.rows.forEach(function (x) { if (x.t && now - x.t < 7 * DAY) counts[x.kind] = (counts[x.kind] || 0) + 1; });
     var KC = {Facebook: "#60a5fa", Instagram: "#f472b6"};
-    var list = h("div", {class: "b4-feed"}, rows.slice(0, 30).map(function (x) {
+    if (FEED.start >= rows.length) FEED.start = 0;
+    var list = h("div", {class: "b4-feed"}, rows.slice(FEED.start).map(function (x) {
       return h("div", {class: "b4-fi"},
-        h("div", {class: "b4-fh"}, h("i", {style: "background:" + (KC[x.kind] || kindCol(x.kind))}), h("b", null, x.kind), h("span", {title: x.t ? new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : ""}, x.t ? dshort(etIso(x.t)) + " · " + agoShort(x.t, now) : "")),
-        h("div", {class: "b4-ft"}, h("a", {href: x.link, target: "_blank", rel: "noopener", title: "Source: " + (x.src || "link") + " · " + (x.grade || "")}, x.text), h("small", {class: "b4-src"}, x.src || "", x.grade ? " · " + x.grade : "")));
+        h("div", {class: "b4-fh"}, h("i", {style: "background:" + (KC[x.kind] || kindCol(x.kind))}), h("b", null, x.kind), h("span", {title: x.t ? new Date(x.t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : ""}, x.t ? dshort(etIso(x.t)) + " \u00b7 " + agoShort(x.t, now) : "")),
+        h("div", {class: "b4-ft"}, h("a", {href: x.link, target: "_blank", rel: "noopener", title: "Source: " + (x.src || "link") + " \u00b7 " + (x.grade || "")}, x.text), h("small", {class: "b4-src"}, x.src || "", x.grade ? " \u00b7 " + x.grade : "")));
     }));
-    if (!rows.length) list.appendChild(h("div", {class: "hc-empty"}, cm.src === "loading" ? "Reading activity…" : "No verified activity yet."));
+    if (!rows.length) list.appendChild(h("div", {class: "hc-empty", "data-nofit": "1"}, cm.src === "loading" ? "Reading activity\u2026" : "No verified activity yet."));
+    /* Paged, never scrolled: the list shows the items that fit; Newer / Older step through the rest. */
+    var pager = h("div", {class: "b4-pager"});
+    function page(shown) {
+      FEED.per = shown;
+      pager.innerHTML = "";
+      if (!rows.length || (shown >= rows.length && FEED.start === 0)) return;
+      var from = FEED.start + 1, to = Math.min(rows.length, FEED.start + shown);
+      pager.appendChild(h("button", {type: "button", class: "b4-pg", "aria-label": "Newer items", disabled: FEED.start === 0 ? "" : null, onclick: function () { FEED.start = Math.max(0, FEED.start - Math.max(1, FEED.per)); repaintFeed(); }}, "\u2039 Newer"));
+      pager.appendChild(h("span", {class: "b4-pgn"}, from + "\u2013" + to + " of " + rows.length));
+      pager.appendChild(h("button", {type: "button", class: "b4-pg", "aria-label": "Older items", disabled: to >= rows.length ? "" : null, onclick: function () { FEED.start = Math.min(rows.length - 1, FEED.start + Math.max(1, FEED.per)); repaintFeed(); }}, "Older \u203a"));
+    }
     var foot = h("div", {class: "b4-feedfoot"},
       stamp("Newest item", fm.newest, now, 1.5, 3),
       stamp("Moves tab written", fm.newestMove, now, 3, 7, null, "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=" + COMP_MOVES_GID),
       fm.nHidden ? h("span", {class: "b4-hid", title: "Hidden: " + fm.hidden.nolink + " with no source link, " + fm.hidden.grade + " not Exact, Confirmed or Corroborated"}, fm.nHidden + " hidden: not verified") : null);
-    return h("section", {class: "hc b4-side", "data-src": "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=" + COMP_MOVES_GID},
-      h("div", {class: "hc-h"}, h("h3", null, "Activity"), h("span", {class: "hc-r"}, Object.keys(counts).length ? Object.keys(counts).map(function (k) { return counts[k] + " " + k.toLowerCase(); }).join(" · ") + " this week" : "")),
-      list, foot);
+    var sec = h("section", {class: "hc b4-side", "data-src": "https://docs.google.com/spreadsheets/d/" + COMP_SHEET + "/edit#gid=" + COMP_MOVES_GID},
+      h("div", {class: "hc-h"}, h("h3", null, "Activity"), h("span", {class: "hc-r"}, Object.keys(counts).length ? Object.keys(counts).map(function (k) { return counts[k] + " " + k.toLowerCase(); }).join(" \u00b7 ") + " this week" : "")),
+      list, pager, foot);
+    var run = CC.fitList ? CC.fitList(list, page) : null;
+    function repaintFeed() { if (!sec.isConnected) return; var n = feedCard(api); sec.replaceWith(n); }
+    return sec;
   }
   function ledgerStrip(api) {
     var L = ledgerTiles(api), ldUrl = cfg(api, "ledger_dashboard_url"), lsUrl = cfg(api, "ledger_sheet_url");
@@ -473,7 +511,9 @@
       m.website.map(socwRow),
       h("div", {class: "hc-legend"}, h("span", null, h("i", {class: "sw", style: "background:var(--green)"}), "on schedule"), h("span", null, h("i", {class: "sw", style: "background:var(--amber)"}), "up to 2× late"), h("span", null, h("i", {class: "sw", style: "background:var(--red)"}), "more than 2× late"), h("span", null, h("i", {class: "sw dash"}), "no data yet")),
       worst && worst.k === "bad" ? h("div", {class: "hc-alarm bad"}, h("i"), h("span", null, worst.name + " has gone " + worst.d + " days without a" + (worst.kind === "post" ? " post" : "n update") + " (goal: every " + worst.target + ").")) : null);
-    return {node: card("Website & Listings Watch", right, body, "bz3-c-socw"), model: m};
+    var node = card("Website & Listings Watch", right, body, "bz3-c-socw");
+    if (CC.fitList) CC.fitList(body);
+    return {node: node, model: m};
   }
 
   function card(title, right, body, cls) {

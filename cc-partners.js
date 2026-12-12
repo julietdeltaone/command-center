@@ -136,7 +136,7 @@
   function row(p) {
     return h("button", {type: "button", class: "fp-row fp-" + p.eff.toLowerCase(), onclick: function () { OPEN = {row: p.row}; paintPanel(); }},
       h("span", {class: "fp-n"}, h("b", null, p.name), p.biz && p.biz !== p.name ? h("small", null, p.biz) : null),
-      meter(p), h("span", {class: "fp-e"}, endTxt(p)), chip(p.eff));
+      h("span", {class: "fp-e"}, endTxt(p)), chip(p.eff));
   }
 
   /* ---------- card ---------- */
@@ -145,13 +145,16 @@
     var body = cardEl.querySelector(".fp-body"), list = partners();
     body.innerHTML = "";
     if (!list) { body.appendChild(h("div", {class: "fp-empty"}, C.err ? "Could not read Film Partners. " + C.err : "Reading Film Partners")); return; }
-    var c = counts(list), shown = visible(list), closed = list.filter(function (p) { return CLOSED.indexOf(p.eff) > -1; }).length;
+    var listEl, countEl, c = counts(list), shown = visible(list), closed = list.filter(function (p) { return CLOSED.indexOf(p.eff) > -1; }).length;
     add(body, [
       h("div", {class: "fp-stats"}, stat("Interested", c.Interested, "good", "said yes"), stat("Waiting", c.Contacted, "warn", "no reply yet"), stat("Partnered", c.Partnered, "acc", "worked together")),
-      h("div", {class: "fp-list"}, shown.length ? shown.map(row) : h("div", {class: "fp-empty"}, list.length ? "Nothing open. Closed partners are hidden." : "No partners yet. Add the first one in the sheet.")),
-      h("div", {class: "fp-foot"}, "Interested means a partner said yes. Partnered means we have worked together under a contract."),
-      closed ? h("button", {type: "button", class: "fp-toggle", onclick: function () { SHOW_CLOSED = !SHOW_CLOSED; paint(); }}, SHOW_CLOSED ? "Hide closed (" + closed + ")" : "Show closed (" + closed + ")") : null
+      listEl = h("div", {class: "fp-list"}, shown.length ? shown.map(row) : h("div", {class: "fp-empty", "data-nofit": "1"}, list.length ? "Nothing open. Closed partners are hidden." : "No partners yet. Add the first one in the sheet.")),
+      h("div", {class: "fp-foot"}, countEl = h("span", {class: "fp-count"}),
+        closed ? h("button", {type: "button", class: "fp-toggle", onclick: function () { SHOW_CLOSED = !SHOW_CLOSED; paint(); }}, SHOW_CLOSED ? "Hide closed (" + closed + ")" : "Show closed (" + closed + ")") : null,
+        API && API.go && CC.views.Partners ? h("button", {type: "button", class: "fp-toggle fp-all", onclick: function () { API.go("partners"); }}, "All partners \u2192") : null)
     ]);
+    /* No inner scroll (JD, Dec 12): the list shows the rows that fit; the rest are on the Partners page. */
+    if (CC.fitList && listEl && shown.length) CC.fitList(listEl, function (n, t) { countEl.textContent = n >= t ? t + (t === 1 ? " partner" : " partners") : "Showing " + n + " of " + t; });
   }
 
   /* ---------- detail / edit panel ---------- */
