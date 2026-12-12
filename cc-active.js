@@ -253,7 +253,7 @@
       var p30 = span >= 28 ? Object.keys(days).reduce(function (t, d) { var a = age(d); return t + (a < 30 && a >= 0 ? days[d] : 0); }, 0) : null;
       list.push({id: c.id, me: c.id === JD_ID, name: cleanName(c.name), handle: hnd, url: "https://www.instagram.com/" + encodeURIComponent(hnd) + "/",
         followers: stale ? null : last.followers, g30: f30 && !stale ? last.followers - f30.followers : null, posts30: p30, days: days, links: links,
-        from: mc.length ? dnum(mc[0].date) : asof, lastPost: (mc[mc.length - 1] || {}).last_media_date || null});
+        from: mc.length ? dnum(mc[0].date) : asof, lastPost: [(mc[mc.length - 1] || {}).last_media_date, lp && lp.length ? lp[0].date : null].filter(Boolean).sort().pop() || null});
     });
     function top(key) {
       var r = list.filter(function (b) { return b[key] != null; }).sort(function (a, b) { return b[key] - a[key] || a.name.localeCompare(b.name); });
@@ -478,6 +478,16 @@
   function socwModel(api) {
     var ch = asObjects(S_CH), web = asObjects(S_WEB), src = ch ? "sheet" : "seed", now = nowOf(api);
     ch = (ch || SOCW_SEED.channels).filter(function (r) { return r.channel; });
+    /* Dec 12 2026 (JD: "the Instagram post is stale, I've posted"): the Channels tab date for Instagram is typed by hand. The
+       newest of that and the Business Pulse IG Posts list for your own account wins, so a post shows up as soon as the daily pull sees it. */
+    try {
+      var pm = pulseModel(api), mine = pm && pm.list.filter(function (b) { return b.me; })[0];
+      if (mine && mine.lastPost) ch = ch.map(function (r) {
+        if (!/^instagram$/i.test(String(r.channel).trim()) || String(r.last_post || "").slice(0, 10) >= mine.lastPost) return r;
+        var o = {}; Object.keys(r).forEach(function (k) { o[k] = r[k]; });
+        o.last_post = mine.lastPost; o.source = "Business Pulse IG Posts"; o.checked = pm.stamps.postsPulled ? etIso(pm.stamps.postsPulled) : o.checked; return o;
+      });
+    } catch (e) {}
     web = (web || SOCW_SEED.website).filter(function (r) { return r.site; });
     /* The Website tab is an append-only change log: show the newest date for each site, not every row. */
     var newestBy = {}; web.forEach(function (r) { var k = r.site, t = ms(r.last_update) || 0; if (!newestBy[k] || t > newestBy[k].t) newestBy[k] = {t: t, r: r}; });
