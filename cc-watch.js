@@ -54,6 +54,8 @@
   function clock(t) { return new Date(t).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", timeZone: TZ}); }
 
   /* ───────── data ───────── */
+  /* JD, Dec 17 2026: a routine turns amber only once it has been overdue a full 24 hours; under that it stays green. */
+  var AMBER_AFTER = 24 * 3600000;
   function routines() {
     if (!C_R.rows) return null;
     var H = C_R.header, ix = {};
@@ -68,7 +70,7 @@
         else if (!o.cad) { o.cls = "idle"; o.why = "No schedule (on demand or one time)"; }
         else if (!o.t) { o.cls = "never"; o.why = "Has never reported a run"; }
         else if (qw && qw.out && o.t >= qw.lastEnd - o.cad * 60000 - grace) { o.cls = "good"; o.why = "Resting until " + qw.s + " AM (runs " + qw.s + " AM to " + (qw.e - 12) + " PM only), last ran " + ago(o.t); }
-        else if (now - o.t > o.cad * 60000 + grace) { o.cls = "warn"; o.why = "Late: last ran " + ago(o.t) + ", expected every " + span(o.cad); }
+        else if (now - o.t > o.cad * 60000 + grace + AMBER_AFTER) { o.cls = "warn"; o.why = "Late: last ran " + ago(o.t) + ", expected every " + span(o.cad); }
         else { o.cls = "good"; o.why = "On schedule, last ran " + ago(o.t); }
         o.fix = fixPlan(o, grace);
         return o;
