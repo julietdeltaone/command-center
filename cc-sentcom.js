@@ -473,6 +473,20 @@
     }));
   }
   function setKids(el, kids) { el.replaceChildren.apply(el, kids.filter(Boolean)); }
+  /* Sources roster quality: Luna's Dec 17 scoring pass added Score (0-100) and Score basis columns to CENTCOM Sources.
+     Returns {n, scored, avg} so the header can show how many sources are followed and how well they score. */
+  function sourceStats() {
+    var c = X.caches.sources; if (!c.rows) return null;
+    var iS = col(c.header, "Score"), sum = 0, k = 0;
+    if (iS != null) c.rows.forEach(function (r) { var v = parseFloat(r[iS]); if (isFinite(v)) { sum += v; k++; } });
+    return {n: c.rows.length, scored: k, avg: k ? Math.round(sum / k) : null};
+  }
+  function sourceChips() {
+    var st = sourceStats(), out = [chip("Sources", st ? String(st.n) : "\u2026", "#8a93a6")];
+    if (st && st.avg != null) out.push(chip("Source score", st.avg + " of 100", st.avg >= 60 ? "#4fbf8a" : st.avg >= 40 ? "#e0b23e" : "#c96a6a"));
+    return out;
+  }
+
   function chip(label, value, color, agoT) {
     return h("span", {class: "sc-chip"}, h("i", {style: color ? "background:" + color : ""}), h("span", null, label),
       h("b", agoT ? {"data-ago": agoT, "data-ago-suffix": " ago"} : null, value));
@@ -763,8 +777,8 @@
       F.sum.replaceChildren(
         chip("Last 24 h", inc ? String(day24) : "…", "#c96a6a"),
         chip(monthName, inc ? String(month.length) : "…", "#e0b23e"),
-        chip("Last call", lastInc ? agoL(lastInc.t) : "…", lastInc ? lastInc.type.c : null, lastInc ? lastInc.t : null),
-        chip("Sources", X.caches.sources.rows ? String(X.caches.sources.rows.length) : "…", "#8a93a6"));
+        chip("Last call", lastInc ? agoL(lastInc.t) : "…", lastInc ? lastInc.type.c : null, lastInc ? lastInc.t : null));
+      sourceChips().forEach(function (c) { F.sum.appendChild(c); });
       var sBoxes = [bMap, bType, bTrend, bProf, bWhere, bClock, bFeed], pend = GEO.q.length + (GEO.busy ? 1 : 0);
       sBoxes.forEach(function (b) { stampBox(b, X.caches.scanner, lastInc ? lastInc.t : null, 2 * 3600000, DAY, b === bMap || b === bWhere ? pend : 0, "incident"); });
       F.sum.appendChild(rollup(sBoxes));
@@ -915,7 +929,7 @@
         chip("Today", todayN != null ? String(todayN) : "…", "#4fbfb0"),
         chip("Next 7 days", weekN != null ? String(weekN) : "…", "#5b9bd5"),
         chip("Newest update", newest ? agoL(newest) : "…", "#8d6fd1", newest || null),
-        fm && fm.bad ? chip("Held back", fm.bad + (fm.bad === 1 ? " bad date" : " bad dates"), "#8a93a6") : null]);
+        fm && fm.bad ? chip("Held back", fm.bad + (fm.bad === 1 ? " bad date" : " bad dates"), "#8a93a6") : null].concat(sourceChips()));
       var eBoxes = [bMap, bType, bTrend, bProf, bWhere, bClock, bFeed];
       eBoxes.forEach(function (b) { stampBox(b, X.caches.feed, newest || null, 12 * 3600000, 3 * DAY, 0, "update"); });
       F.sum.appendChild(rollup(eBoxes));

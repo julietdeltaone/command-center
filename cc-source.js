@@ -79,7 +79,10 @@
         ["Network", "1229749398"], ["Location", "689801000"], ["Upcoming Events", "1828407225"], ["Events", "1828407225"]]],
       "records-files": ["recData", [["Inventory", "0"], ["Room", "0", "recRoom"], ["File", "0", "recFile"], ["Registry", "887367417", "recRegistry"]]],
       "local-centcom": ["centcom", [["Feed", "2064150175"], ["Packets", "2064150175"], ["Events", "1272955197"], ["Scanner", "110003510"], ["Sources", "643627581"],
-        ["Checks", "1055934024"], ["Posts", "0"], ["Chatter", "1858170486"]]],
+        ["Checks", "1055934024"], ["Posts", "0"], ["Chatter", "1858170486"],
+        ["Campus", "943674373"], ["Source Health", "1823685757"], ["Taxi Zero", "1935918800"], ["Expired", "1612369840"],
+        ["Watchdog", "1151750368"], ["Hockey", "568508913"], ["README", "1896588490"],
+        ["LOCOM Posts", "667452089"], ["LOCOM Events", "1628942083"], ["LOCOM Sources", "203919312"], ["LOCOM Checks", "232239629"]]],
       admin: ["admin", [["Routines", "0"], ["Run Log", "783423352"]]]
     },
     /* page id → category name in CC.catSheetUrl (whole-sheet fallback) */
